@@ -1,0 +1,143 @@
+{
+  "capability": "plan",
+  "version": 1,
+  "title": "Plan",
+  "description": "The order of an occasion and where it has got to: a rehearsal, a service, a show. A plan is a list of items, each with a title, a kind and a length. A driver for a planning service offers the next occasion and the item that is on now, so screens and rules can follow the order.",
+  "options": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "advances": {
+        "description": "True when the place in the order is kept by the driver and can be moved from here. False when it only follows a place kept somewhere else.",
+        "type": "boolean",
+        "default": false
+      }
+    }
+  },
+  "values": [
+    {
+      "key": "next/title",
+      "title": "Next occasion",
+      "description": "The title of the next occasion, or of the one that is running. Empty when there is none.",
+      "kind": "text",
+      "writable": false
+    },
+    {
+      "key": "next/starts",
+      "title": "Next occasion starts",
+      "description": "When it starts, as a date and time with its offset, such as 2026-03-01T10:00:00-06:00. Empty when there is none.",
+      "kind": "text",
+      "writable": false
+    },
+    {
+      "key": "updated",
+      "title": "Plan updated",
+      "description": "When the plan was last read from where it is kept, as a date and time. Empty when it never has been.",
+      "kind": "text",
+      "writable": false
+    },
+    {
+      "key": "now/running",
+      "title": "Plan running",
+      "description": "True while an item of the plan is on.",
+      "kind": "boolean",
+      "writable": false
+    },
+    {
+      "key": "now/by",
+      "title": "Followed by",
+      "description": "How the place in the order is known: button when someone moves it from here, clock when it is worked out from the start time and each item's length, live when it follows a place kept by the planning service. A place worked out from the clock is an estimate.",
+      "kind": "text",
+      "writable": false
+    },
+    {
+      "key": "now/items",
+      "title": "Items in the plan",
+      "kind": "number",
+      "writable": false,
+      "min": 0
+    },
+    {
+      "key": "now/item/number",
+      "title": "Item number",
+      "description": "Where the item that is on comes in the order, counted from 1. 0 when nothing is on.",
+      "kind": "number",
+      "writable": false,
+      "min": 0
+    },
+    {
+      "key": "now/item/title",
+      "title": "Item",
+      "description": "The title of the item that is on. Empty when nothing is on.",
+      "kind": "text",
+      "writable": false
+    },
+    {
+      "key": "now/item/kind",
+      "title": "Item kind",
+      "description": "What the item that is on is: song, header, media or item. Empty when nothing is on.",
+      "kind": "text",
+      "writable": false
+    },
+    {
+      "key": "now/item/key",
+      "title": "Item key",
+      "description": "The musical key of the item that is on, when it has one.",
+      "kind": "text",
+      "writable": false
+    },
+    {
+      "key": "now/item/length",
+      "title": "Item length",
+      "description": "How long the item that is on is planned to take. 0 when the plan does not say.",
+      "kind": "number",
+      "unit": "s",
+      "writable": false,
+      "min": 0
+    },
+    {
+      "key": "now/item/started",
+      "title": "Item started",
+      "description": "When the item that is on began, as a date and time. Empty when nothing is on.",
+      "kind": "text",
+      "writable": false
+    },
+    {
+      "key": "now/next/title",
+      "title": "Next item",
+      "description": "The title of the item after the one that is on. Before the first item, the first item. Empty after the last.",
+      "kind": "text",
+      "writable": false
+    },
+    {
+      "key": "now/next/kind",
+      "title": "Next item kind",
+      "kind": "text",
+      "writable": false
+    },
+    {
+      "key": "now/advance",
+      "title": "Next",
+      "description": "Send true to go on to the next item. Before the first item, it starts the plan. On the last item, it ends it.",
+      "kind": "trigger",
+      "writable": true,
+      "when": "advances"
+    },
+    {
+      "key": "now/back",
+      "title": "Back",
+      "description": "Send true to go back one item. After the plan has ended, it goes back to the last item.",
+      "kind": "trigger",
+      "writable": true,
+      "when": "advances"
+    },
+    {
+      "key": "now/restart",
+      "title": "Start over",
+      "description": "Send true to go back to before the first item, with nothing on.",
+      "kind": "trigger",
+      "writable": true,
+      "when": "advances"
+    }
+  ]
+}
