@@ -535,7 +535,8 @@
         if (m.type === "ack") {
           if (typeof m.ref === "number" && m.ref > answered) answered = m.ref;
           if (m.ok && !m.superseded) held = m.value;
-          if (m.ok && !m.superseded && m.ref === ref && !dragging) {
+          // The answer to the last thing sent settles it, unless a newer position is still waiting to go.
+          if (m.ok && !m.superseded && m.ref === ref && !dragging && queued === null) {
             value = m.value;
             paint();
             say("");

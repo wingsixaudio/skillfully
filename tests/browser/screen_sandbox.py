@@ -1080,11 +1080,16 @@ async def main():
         await pg.mouse.move(box["x"] + 4, box["y"] + box["height"] * .2, steps=8); await pg.mouse.up()
         # The board ends up where the thumb was let go, and the strip shows what the board holds.
         words = lambda v: ("+" if v > 0 else "") + f"{v:.1f}"
-        for _ in range(40):
-            level = (await state("sim-console"))["console/input/2/bus/1/level"]
-            if level > -90 and await two.locator(".num").inner_text() == words(level): break
+        # Waited for as an outcome: the board and the strip agree, and still agree a moment later. Agreeing once
+        # is not enough, since the last step of a drag can still be on its way when the one before it lands.
+        level, told, settled = None, "", 0
+        for _ in range(80):
+            now, said = (await state("sim-console"))["console/input/2/bus/1/level"], await two.locator(".num").inner_text()
+            settled = settled + 1 if (now, said) == (level, told) and now > -90 and said == words(now) else 0
+            level, told = now, said
+            if settled >= 3: break
             await pg.wait_for_timeout(100)
-        check("dragging a strip moves that input in Sam's own bus on the board", -20 < level < 5 and await two.locator(".num").inner_text() == words(level), f"{level} {await two.locator('.num').inner_text()}")
+        check("dragging a strip moves that input in Sam's own bus on the board", settled >= 3 and -20 < level < 5, f"{level} {told}")
         if shots: await pg.screenshot(path=f"{shots}/10d-canvas-sam.png")
         sf = next(f for f in pg.frames if "/screens/canvas/" in f.url)
         ack = await sf.evaluate(ASK, ["sim-console", "console/input/2/bus/5/level", 0])
