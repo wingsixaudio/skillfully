@@ -42,6 +42,10 @@ function fillings(range: Record<string, Span>): Record<string, number>[] {
 const fill = (key: string, with_: Record<string, number>): string =>
   key.replace(PLACE, (whole, name) => (name in with_ ? String(with_[name]) : whole));
 
+/** Every name a name with a range stands for, in order. A name with no range stands for itself. */
+export const namesOf = (ref: Ref): string[] =>
+  ref.range ? fillings(ref.range).map((filling) => fill(ref.key, filling)) : [ref.key];
+
 /** The values one name stands for. A name with no range stands for itself. */
 function spread<T extends Ref>(ref: T, origins: Origins): { ref: T; filling: Record<string, number> }[] {
   if (!ref.range) return [{ ref, filling: {} }];

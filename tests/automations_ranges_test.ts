@@ -432,3 +432,33 @@ Deno.test("values are saved under a name and put back later, by the same rule or
   assertEquals(would.map((w) => w.value), [-3, -6, -9, -12, false]);
   await hub.stop();
 });
+
+Deno.test("the page where a rule is written is told a value's numbered parts, and what a name with a range stands for", async () => {
+  const hub = await hubWithBoard();
+  const one = hub.automations.values({ find: pan(3, 2) }).values[0];
+  assertEquals([one.pattern, one.parts], ["console/input/{input}/bus/{bus}/pan", [{ name: "input", at: 3 }, {
+    name: "bus",
+    at: 2,
+  }]]);
+  // A value with nothing numbered in its name has no parts to make a range from.
+  assertEquals(hub.automations.values({ find: "tag/flag/live" }).values[0].parts, undefined);
+  const asked = hub.automations.values({
+    refs: [{ key: "no/such/thing" }, { ...PANS, range: { input: { from: 1, to: 8 }, bus: [1, 2] } }, {
+      key: pan(1),
+    }],
+  }).values;
+  // Each answer says which name it is for. A range is answered by its first value and said as the range.
+  assertEquals(asked.map((v) => [v.asked, v.key, v.label, v.ranged]), [
+    [1, pan(1, 1), "Send pan (input 1 to 8, bus 1, 2)", 16],
+    [2, pan(1, 1), "Send pan (input 1, bus 1)", undefined],
+  ]);
+  // Asked through the page, a range that would not pass as part of a rule is not answered for.
+  const r = (await hub.post("/admin/api/automation/values", {
+    refs: [{ ...PANS, range: { input: { from: 1, to: 48 }, bus: { from: 1, to: 16 } } }, {
+      ...PANS,
+      range: { input: [1, 2], bus: [1] },
+    }],
+  })).body as { values: { asked: number; ranged: number }[] };
+  assertEquals(r.values.map((v) => [v.asked, v.ranged]), [[1, 2]]);
+  await hub.stop();
+});

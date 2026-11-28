@@ -90,15 +90,20 @@ function notInForm(rule) {
     if (t && "holds" in t && !isPlain(t.holds)) return "a trigger with several conditions";
     if (t && "within" in t) return "a trigger with a time limit";
   }
-  for (const s of [...(rule.do || []), ...(rule.otherwise || [])]) {
-    if (s && "scale" in s) return "a step that scales";
-    if (s && "together" in s) return "steps done together";
-    if (s && ("save" in s || "restore" in s)) return "a step that saves or restores values";
-    if (s && "wait_until" in s) return "a step that waits for a condition";
-    if (s && "then" in s) return "a step with if and else";
-  }
-  if (rule.relative) return "a link that keeps the distances between its values";
-  if (JSON.stringify(rule).includes('"range":')) return "a name that stands for a range of values";
+  const inSteps = (list) => {
+    for (const s of list || []) {
+      if (!s) continue;
+      if ("scale" in s) return "a step that scales";
+      if ("range" in s && "from" in s) return "a copy over a range";
+      if ("wait_until" in s && !isPlain(s.wait_until)) return "a wait for several conditions";
+      if ("then" in s && !isPlain(s.if)) return "an if with several conditions";
+      const inner = inSteps([...(s.then || []), ...(s.else || []), ...(s.together || [])]);
+      if (inner) return inner;
+    }
+    return "";
+  };
+  const why = inSteps([...(rule.do || []), ...(rule.otherwise || [])]);
+  if (why) return why;
   return "";
 }
 const typeOf = (rule) =>
@@ -106,7 +111,7 @@ const typeOf = (rule) =>
 
 // --- What the hub knows about the values a rule names ---
 
-const refId = (r) => (r.device || "") + "\n" + r.key;
+const refId = (r) => (r.device || "") + "\n" + r.key + (r.range ? "\n" + JSON.stringify(r.range) : "");
 const aboutOf = (r) => (isRef(r) ? ruleEd.about.get(refId(r)) : undefined);
 /** A value as a rule names it: with its device only where another device has one of the same name. */
 const refOf = (v) => (v.only ? { key: v.key } : { key: v.key, device: v.device });
@@ -114,7 +119,11 @@ function refsIn(node, out = []) {
   if (Array.isArray(node)) { for (const x of node) refsIn(x, out); }
   else if (node && typeof node === "object") {
     if (typeof node.key === "string") {
-      out.push({ key: node.key, ...(node.device ? { device: node.device } : {}) });
+      out.push({
+        key: node.key,
+        ...(node.device ? { device: node.device } : {}),
+        ...(node.range ? { range: node.range } : {}),
+      });
     }
     for (const v of Object.values(node)) refsIn(v, out);
   }
@@ -125,11 +134,12 @@ async function learnValues(rule) {
   if (!refs.length) return;
   const r = await call("/admin/api/automation/values", { refs });
   if (!r.ok) return;
-  for (const ref of refs) {
-    const v = r.values.find((x) => x.key === ref.key && (!ref.device || x.device === ref.device));
-    if (v) ruleEd.about.set(refId(ref), v);
-  }
+  // Each answer says which of the names asked about it is for.
+  for (const v of r.values) if (refs[v.asked]) ruleEd.about.set(refId(refs[v.asked]), v);
 }
+/** A rule as it is sent to the hub: with what the form leaves empty for convenience taken out. */
+const tidy = (rule) =>
+  JSON.parse(JSON.stringify(rule, (k, v) => (k === "else" && Array.isArray(v) && !v.length ? undefined : v)));
 
 // --- Choosing a value ---
 
@@ -244,6 +254,85 @@ function valueButton(ref, use, onPick) {
   b.onclick = () => pickValue(use, onPick);
   return b;
 }
+/** One number, a span such as 1-8, or a list such as 1, 2, 5, as a range holds it. Nothing when it is none. */
+function spanOf(text) {
+  const t = text.trim();
+  const m = /^(\d+)\s*(?:-|to)\s*(\d+)$/.exec(t);
+  if (/^\d+$/.test(t)) return Number(t);
+  if (m) return { from: Number(m[1]), to: Number(m[2]) };
+  if (/^\d+(\s*,\s*\d+)+$/.test(t)) return t.split(",").map((x) => Number(x.trim()));
+  return undefined;
+}
+/** Make one name stand for several values: each numbered part of it one number, a span or a list. */
+function rangeDialog(ref, v, setRef) {
+  const title = (name) => name.charAt(0).toUpperCase() + name.slice(1);
+  ask("Range", (b) => {
+    b.append(
+      el("p", {
+        className: "help",
+        textContent:
+          "Apply this to several at once. For each part, enter one number, a span such as 1-8, or a list such as 1, 2, 5.",
+      }),
+    );
+    for (const p of v.parts) {
+      const now = ref.range && ref.range[p.name];
+      input(b, "range-" + p.name, title(p.name), {
+        type: "text",
+        required: true,
+        autocomplete: "off",
+        value: !now ? String(p.at) : Array.isArray(now) ? now.join(", ") : now.from + "-" + now.to,
+      });
+    }
+  }, async () => {
+    const range = {};
+    let key = v.pattern;
+    for (const p of v.parts) {
+      const span = spanOf($("range-" + p.name).value);
+      if (span === undefined) {
+        return {
+          ok: false,
+          message: title(p.name) + ": enter a number, a span such as 1-8, or a list such as 1, 2, 5.",
+        };
+      }
+      if (typeof span === "number") key = key.replace("{" + p.name + "}", String(span));
+      else range[p.name] = span;
+    }
+    setRef({
+      key,
+      ...(ref.device ? { device: ref.device } : {}),
+      ...(Object.keys(range).length ? { range } : {}),
+    });
+    await learnValues(ruleEd.draft);
+    ruleChanged(true);
+    return { ok: true };
+  }, "Apply");
+}
+/**
+ * The button that names a value and, where one name may stand for several, a way to say which: `setRef` puts
+ * a new name in its place.
+ */
+function valuePair(ref, use, onPick, setRef) {
+  const v = aboutOf(ref);
+  const pair = el("span", { className: "rule-pair" }, valueButton(ref, use, onPick));
+  if (setRef && v && v.parts && v.parts.length) {
+    const b = el("button", {
+      type: "button",
+      className: "small quiet rule-range",
+      textContent: v.ranged ? v.ranged + " values" : "Range",
+    });
+    b.setAttribute("aria-label", "Range");
+    b.onclick = () => rangeDialog(ref, v, setRef);
+    pair.append(b);
+  }
+  return pair;
+}
+/** Put a new name where a step, a trigger or a linked value has its own. */
+const rename = (o) => (next) => {
+  delete o.key;
+  delete o.device;
+  delete o.range;
+  Object.assign(o, next);
+};
 /** What a value of this kind starts as when nothing has been typed for it yet. */
 const startValue = (v) =>
   !v
@@ -440,8 +529,9 @@ function conditionFields(c) {
     out.push(valueInput(v, c[how], (x) => ((c[how] = x), ruleChanged()), "Value"));
     const other = el("button", {
       type: "button",
-      className: "small quiet",
-      textContent: "Compare to a value",
+      className: "small quiet rule-range",
+      textContent: "Use a value",
+      title: "Compare with another value instead of a fixed one",
     });
     other.onclick = () => pickValue("read", (picked) => ((c[how] = refOf(picked)), ruleChanged(true)));
     out.push(other);
@@ -534,16 +624,15 @@ function triggerRow(t, remove) {
     const v = aboutOf(t);
     const numeric = !v || (v.kind === "number" && !v.options);
     row.append(
-      valueButton(t, "read", (picked) => {
-        delete t.device;
-        Object.assign(t, refOf(picked));
+      valuePair(t, "read", (picked) => {
+        rename(t)(refOf(picked));
         const marks = picked.kind === "number" && !picked.options;
         if (!marks && (kind === "rises_past" || kind === "falls_past")) {
           delete t[kind];
           t.becomes = startValue(picked);
         } else if (kind === "becomes" && !fitsKind(picked, t.becomes)) t.becomes = startValue(picked);
         ruleChanged(true);
-      }),
+      }, rename(t)),
       selectOf(
         TRIGGER_WORDS.filter(([k]) => numeric || k === "becomes" || k === "changes"),
         kind,
@@ -581,7 +670,17 @@ const newTrigger = (kind) =>
 // --- Steps ---
 
 const stepKind = (s) =>
-  "wait" in s
+  "wait_until" in s
+    ? "until"
+    : "save" in s
+    ? "save"
+    : "restore" in s
+    ? "restore"
+    : "then" in s
+    ? "if"
+    : "together" in s
+    ? "together"
+    : "wait" in s
     ? "wait"
     : "toggle" in s
     ? "toggle"
@@ -592,19 +691,129 @@ const stepKind = (s) =>
     : "value" in s
     ? "set"
     : "run";
-function stepRow(list, i, redraw) {
+/** The buttons at the end of a step: up, down, remove. */
+function stepEnd(list, i, redraw) {
+  const move = (by, text, label) => {
+    const b = el("button", { type: "button", className: "small quiet rule-x", textContent: text });
+    b.setAttribute("aria-label", label);
+    b.disabled = i + by < 0 || i + by >= list.length;
+    b.onclick = () => {
+      [list[i], list[i + by]] = [list[i + by], list[i]];
+      redraw();
+    };
+    return b;
+  };
+  return el(
+    "span",
+    { className: "rule-end" },
+    move(-1, "↑", "Move step up"),
+    move(1, "↓", "Move step down"),
+    removeButton("step", () => (list.splice(i, 1), redraw())),
+  );
+}
+/** A step that holds steps of its own: the two sides of an if, or steps done at the same time. */
+function stepBlock(list, i, redraw, name) {
+  const s = list[i];
+  const box = el("div", { className: "rule-block" });
+  const nest = (inner, as, within) => {
+    const steps = stepsOf(inner, name + "." + i + "." + as, within);
+    steps.classList.add("rule-nest");
+    return steps;
+  };
+  if ("together" in s) {
+    box.append(
+      el("div", { className: "rule-row" }, word("At the same time"), stepEnd(list, i, redraw)),
+      nest(s.together, "together", "together"),
+    );
+  } else {
+    if (!Array.isArray(s.then)) s.then = [];
+    if (!Array.isArray(s.else)) s.else = [];
+    box.append(
+      el(
+        "div",
+        { className: "rule-row" },
+        word("If"),
+        ...conditionFields(s.if).slice(0, -3),
+        stepEnd(list, i, redraw),
+      ),
+      nest(s.then, "then", "if"),
+      el("div", { className: "rule-word rule-else", textContent: "Otherwise" }),
+      nest(s.else, "else", "if"),
+    );
+  }
+  return box;
+}
+function stepRow(list, i, redraw, name) {
   const s = list[i];
   const row = el("div", { className: "rule-row" });
   const kind = stepKind(s);
+  if (kind === "if" || kind === "together") return stepBlock(list, i, redraw, name);
   const v = aboutOf(s);
+  // A copy keeps to one value: what it copies from would have to be a range to match.
   const target = (use, after) =>
-    valueButton(s, use, (picked) => {
-      delete s.device;
-      Object.assign(s, refOf(picked));
+    valuePair(s, use, (picked) => {
+      rename(s)(refOf(picked));
       if (after) after(picked);
       ruleChanged(true);
+    }, kind === "copy" ? undefined : rename(s));
+  if (kind === "until") {
+    row.append(
+      word("Wait until"),
+      ...conditionFields(s.wait_until).slice(0, -3),
+      word("for up to"),
+      numberOf(s.timeout, (n) => ((s.timeout = n ?? 0), ruleChanged()), "Timeout seconds", {
+        min: 1,
+        max: 600,
+        className: "rule-short",
+      }),
+      word("s"),
+    );
+  } else if (kind === "save" || kind === "restore") {
+    const saving = kind === "save";
+    const refs = saving ? s.save : s.restore;
+    row.append(word(saving ? "Save" : "Restore"));
+    refs.forEach((r, j) => {
+      row.append(
+        valuePair(
+          r,
+          saving ? "read" : "write",
+          (picked) => ((refs[j] = refOf(picked)), ruleChanged(true)),
+          (next) => (refs[j] = next),
+        ),
+      );
+      if (refs.length > 1) row.append(removeButton("value", () => (refs.splice(j, 1), ruleChanged(true))));
     });
-  if (kind === "wait") {
+    const more = el("button", {
+      type: "button",
+      className: "small quiet rule-add",
+      textContent: "+ Add value",
+    });
+    more.onclick = () =>
+      pickValue(saving ? "read" : "write", (picked) => (refs.push(refOf(picked)), ruleChanged(true)));
+    const saved = el("input", {
+      type: "text",
+      className: "rule-name",
+      value: (saving ? s.as : s.saved_as) || "",
+      maxLength: 40,
+      pattern: "[a-z0-9][a-z0-9-]*",
+      placeholder: "name",
+    });
+    saved.setAttribute("aria-label", "Saved name");
+    saved.oninput = () => ((s[saving ? "as" : "saved_as"] = saved.value.trim()), ruleChanged());
+    row.append(more, word(saving ? "as" : "from"), saved);
+    if (!saving) {
+      row.append(
+        word("over"),
+        numberOf(s.over, (n) => (setOrDrop(s, "over", n || undefined), ruleChanged()), "Over seconds", {
+          min: 0,
+          max: 600,
+          placeholder: "0",
+          className: "rule-short",
+        }),
+        word("s"),
+      );
+    }
+  } else if (kind === "wait") {
     row.append(
       word("Wait"),
       numberOf(s.wait, (n) => ((s.wait = n ?? 0), ruleChanged()), "Seconds", {
@@ -669,29 +878,21 @@ function stepRow(list, i, redraw) {
       );
     }
   }
-  const move = (by, text, label) => {
-    const b = el("button", { type: "button", className: "small quiet rule-x", textContent: text });
-    b.setAttribute("aria-label", label);
-    b.disabled = i + by < 0 || i + by >= list.length;
-    b.onclick = () => {
-      [list[i], list[i + by]] = [list[i + by], list[i]];
-      redraw();
-    };
-    return b;
-  };
-  row.append(
-    el(
-      "span",
-      { className: "rule-end" },
-      move(-1, "↑", "Move step up"),
-      move(1, "↓", "Move step down"),
-      removeButton("step", () => (list.splice(i, 1), redraw())),
-    ),
-  );
+  row.append(stepEnd(list, i, redraw));
   return row;
 }
 const newStep = (kind) =>
-  kind === "wait"
+  kind === "until"
+    ? { wait_until: { key: "", is: true }, timeout: 30 }
+    : kind === "save"
+    ? { save: [{ key: "" }], as: "saved" }
+    : kind === "restore"
+    ? { restore: [{ key: "" }], saved_as: "saved" }
+    : kind === "if"
+    ? { if: { key: "", is: true }, then: [] }
+    : kind === "together"
+    ? { together: [] }
+    : kind === "wait"
     ? { wait: 5 }
     : kind === "run"
     ? { key: "" }
@@ -702,27 +903,41 @@ const newStep = (kind) =>
     : kind === "change"
     ? { key: "", add: 1 }
     : { key: "", value: true };
-function stepList(rule, part) {
+/** What can be added to a list of steps, by where the list is. */
+const STEP_KINDS = [
+  ["set", "Set a value"],
+  ["change", "Change a value by an amount"],
+  ["copy", "Copy one value to another"],
+  ["toggle", "Toggle a value on or off"],
+  ["run", "Run an action"],
+  ["wait", "Wait"],
+  ["until", "Wait until a condition is true"],
+  ["save", "Save values"],
+  ["restore", "Restore saved values"],
+  ["together", "Do several steps at the same time"],
+  ["if", "If / otherwise"],
+];
+const ACT_KINDS = ["set", "change", "copy", "toggle", "run"];
+/** A list of steps. `within` is what holds it: nothing, one side of an if, or steps done at the same time. */
+function stepsOf(list, name, within) {
   const box = el("div", { className: "rule-list" });
-  box.dataset.list = part;
-  if (!Array.isArray(rule[part])) rule[part] = [];
-  const list = rule[part];
+  box.dataset.list = name;
   const redraw = () => ruleChanged(true);
-  list.forEach((_, i) => box.append(stepRow(list, i, redraw)));
+  list.forEach((_, i) => box.append(stepRow(list, i, redraw, name)));
+  const kinds = STEP_KINDS.filter(([k]) =>
+    within === "together" ? ACT_KINDS.includes(k) : within === "if" ? k !== "if" : true
+  );
   box.append(
-    addMenu("Add step", [
-      ["set", "Set a value"],
-      ["change", "Change a value by an amount"],
-      ["copy", "Copy one value to another"],
-      ["toggle", "Toggle a value on or off"],
-      ["run", "Run an action"],
-      ["wait", "Wait"],
-    ], (kind) => {
+    addMenu("Add step", kinds, (kind) => {
       list.push(newStep(kind));
       redraw();
-    }, part),
+    }, name),
   );
   return box;
+}
+function stepList(rule, part) {
+  if (!Array.isArray(rule[part])) rule[part] = [];
+  return stepsOf(rule[part], part, "");
 }
 
 // --- The form ---
@@ -809,7 +1024,7 @@ function drawRuleForm() {
 
   if (ruleEd.json) {
     const text = el("textarea", { id: "ruleText", rows: 18, spellcheck: false });
-    text.value = JSON.stringify(rule, null, 2);
+    text.value = JSON.stringify(tidy(rule), null, 2);
     text.oninput = () => {
       try {
         const parsed = JSON.parse(text.value);
@@ -890,10 +1105,15 @@ function drawRuleForm() {
         const row = el(
           "div",
           { className: "rule-row" },
-          valueButton(m, "write", (picked) => ((rule.link[i] = refOf(picked)), ruleChanged(true))),
+          valuePair(
+            m,
+            "write",
+            (picked) => ((rule.link[i] = refOf(picked)), ruleChanged(true)),
+            (next) => (rule.link[i] = next),
+          ),
         );
-        // A link is two values or more.
-        if (rule.link.length > 2) {
+        // A link is two values or more, and one name with a range may be all of them.
+        if (rule.link.length > 1) {
           row.append(removeButton("value", () => (rule.link.splice(i, 1), ruleChanged(true))));
         }
         linked.append(row);
@@ -910,8 +1130,27 @@ function drawRuleForm() {
           ruleChanged(true);
         });
       linked.append(add);
+      const keep = el("input", { type: "checkbox", id: "ruleRelative", checked: !!rule.relative });
+      keep.onchange = () => {
+        if (keep.checked) rule.relative = true;
+        else delete rule.relative;
+        ruleChanged(true);
+      };
+      const relative = el(
+        "label",
+        { className: "rule-check rule-option", htmlFor: "ruleRelative" },
+        keep,
+        " Keep the distances between them (numbers only)",
+      );
       box.append(
-        section("Linked values", "Change any one and the others are set to match.", linked),
+        section(
+          "Linked values",
+          rule.relative
+            ? "Change any one and the others move by the same amount."
+            : "Change any one and the others are set to match.",
+          linked,
+          relative,
+        ),
         section("Only while", "Optional.", conditionList(rule, "if", "condition")),
       );
     } else {
@@ -1093,7 +1332,7 @@ async function previewRule() {
   if (ruleEd.json && ruleEd.badJson) return none({ problems: ["Invalid JSON."] });
   if (unfinished(ruleEd.draft)) return none(null);
   const mine = ++ruleEd.asked;
-  const r = await call("/admin/api/automation/preview", { id: ruleEd.id, rule: ruleEd.draft });
+  const r = await call("/admin/api/automation/preview", { id: ruleEd.id, rule: tidy(ruleEd.draft) });
   if (mine !== ruleEd.asked || !r.ok) return;
   ruleEd.preview = r;
   drawPreview(r);
@@ -1107,7 +1346,7 @@ async function saveRule() {
     return say("ruleMsg", "Invalid ID: use lowercase letters, numbers and dashes.", "bad");
   }
   if (unfinished(rule)) return say("ruleMsg", "Choose a value for every row, or remove the row.", "bad");
-  const r = await call("/admin/api/automation/save", { id: ruleEd.id, rule });
+  const r = await call("/admin/api/automation/save", { id: ruleEd.id, rule: tidy(rule) });
   if (!r.ok) return say("ruleMsg", r.message, "bad");
   closeRuleEditor();
 }

@@ -31,7 +31,7 @@ import {
   waitsIn,
   type World,
 } from "./compile.ts";
-import type { Ranged } from "./ranges.ts";
+import { namesOf, type Ranged } from "./ranges.ts";
 import {
   asksTheTime,
   asNumber,
@@ -44,7 +44,7 @@ import {
   same,
   type Tri,
 } from "./evaluate.ts";
-import { GROUP, LIMITS, type Rule, type Scale } from "./format.ts";
+import { GROUP, LIMITS, type Ref, type Rule, type Scale } from "./format.ts";
 import type { KeptRule, RuleStore } from "./store.ts";
 import { conditionWords, sentence, shown, stepWords, triggerWords } from "./words.ts";
 
@@ -203,6 +203,12 @@ export interface ValueAbout {
   now?: Value;
   /** No other device has a value of this name, so a rule can leave the device out. */
   only: boolean;
+  /** The name with its numbered parts in braces, and what each is here: what a range is made from. */
+  pattern?: string;
+  parts?: { name: string; at: number }[];
+  /** Answering for a name with a range: how many values it stands for, and which one it was asked as. */
+  ranged?: number;
+  asked?: number;
 }
 /** Where what a rule saved is kept, by the name it was saved under. */
 const SAVED = "automations.saved.";
@@ -430,7 +436,23 @@ export class Automations {
       ...(options ? { options } : {}),
       ...(now !== undefined ? { now: typeof now === "string" ? now.slice(0, 80) : now } : {}),
       only: sources.filter((s) => capabilities.resolve(s.capabilities, key)).length === 1,
+      ...this.#parts(key, found.def.key),
     };
+  }
+
+  /** The numbered parts of a value's name, from how its kind of value is named. */
+  #parts(key: string, shape: string): { pattern?: string; parts?: { name: string; at: number }[] } {
+    const [cap, ...rest] = key.split("/");
+    const named = shape.split("/");
+    const parts = named.flatMap((part, i) => {
+      const at = Number(rest[i]);
+      return part.startsWith("{") && Number.isInteger(at) && at >= 1
+        ? [{ name: part.slice(1, -1), at, i }]
+        : [];
+    });
+    if (!parts.length) return {};
+    const pattern = [cap, ...rest.map((x, i) => parts.some((p) => p.i === i) ? named[i] : x)].join("/");
+    return { pattern, parts: parts.map(({ name, at }) => ({ name, at })) };
   }
 
   /**
@@ -438,7 +460,7 @@ export class Automations {
    * page of them at a time. `use` narrows them to what can be read, set or run. Given `refs`, it answers
    * for exactly those, which is how a rule being edited shows its values by name.
    */
-  values(q: { find?: string; device?: string; use?: string; refs?: { key: string; device?: string }[] }): {
+  values(q: { find?: string; device?: string; use?: string; refs?: (Ref | null)[] }): {
     values: ValueAbout[];
     total: number;
     devices: { id: string; name: string }[];
@@ -450,13 +472,23 @@ export class Automations {
     const devices = sources.map((s) => ({ id: s.id, name: s.name }));
     if (q.refs) {
       const values: ValueAbout[] = [];
-      for (const ref of q.refs.slice(0, 200)) {
+      q.refs.slice(0, 200).forEach((ref, asked) => {
+        if (!ref) return;
+        // A name with a range is answered for by the first value it stands for, and said as the range.
+        const names = namesOf(ref);
+        const key = names[0];
         const having = ref.device
           ? sources.filter((s) => s.id === ref.device)
-          : sources.filter((s) => capabilities.resolve(s.capabilities, ref.key));
-        const about = having.length === 1 ? this.#about(having[0], ref.key, sources) : null;
-        if (about) values.push(about);
-      }
+          : sources.filter((s) => capabilities.resolve(s.capabilities, key));
+        const about = having.length === 1 ? this.#about(having[0], key, sources) : null;
+        if (!about) return;
+        if (ref.range) {
+          const of = { key: ref.key, range: ref.range, count: names.length };
+          about.label = this.#described(having[0], key, of) || about.label;
+          about.ranged = names.length;
+        }
+        values.push({ ...about, asked });
+      });
       return { values, total: values.length, devices };
     }
     const words = (q.find ?? "").slice(0, 80).toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
