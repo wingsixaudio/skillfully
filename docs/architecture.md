@@ -183,6 +183,23 @@ The **Controls** screen is the screen that works with `any` kind of device: ever
 its connections as one plain list, drawn from the definitions the hub hands it. It is for setting equipment
 up, not for running a service.
 
+### Plans
+
+Not everything a hub connects to is a device. The `plan` capability (`capabilities/plan.json`) describes the
+order of an occasion and where it has got to: the next occasion and when it starts, whether a plan is running,
+and the item that is on now with its number, title, kind, key, length and the item after it. A driver for a
+planning service offers these as ordinary values, so a canvas shows them and a rule fires on them with nothing
+added to the hub: `When Item kind becomes "song"`, or a flag that follows `plan/now/running`.
+
+How the place in the order is known is the driver's to say (`plan/now/by`): `button` when it keeps the place
+itself and offers Next, Back and Start over as actions, `clock` when it works the place out from the start
+time and each item's length, `live` when it follows a place kept by the planning service. `plugins/sim-plan`
+is a pretend plan that keeps its own place. Tests use it, so nothing that follows a plan depends on a planning
+service being reachable.
+
+The capability names no planning service. Lists (the whole order, who is scheduled, a roster) are not in it
+yet: a capability describes single values, and lists need an addition to the contract.
+
 ## People, roles and abilities
 
 The hub owns one list of people. Every plugin that needs to know who someone is reads that list; none keeps

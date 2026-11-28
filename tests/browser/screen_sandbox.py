@@ -16,6 +16,10 @@ base, claim = sys.argv[1].rstrip("/"), sys.argv[2]
 shots = sys.argv[3] if len(sys.argv) > 3 else None
 OWNER_PIN, SAM_PIN = "482915", "739264"
 LEVEL = "console/input/1/bus/1/level"
+# The drivers that come with the hub: every folder in plugins/ whose plugin.json says it is one. Counted, not
+# written down, so that adding a driver to the repository does not break the checks that list devices.
+_PLUGINS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "plugins")
+BUILT_IN = sum(1 for d in os.listdir(_PLUGINS) if os.path.isfile(os.path.join(_PLUGINS, d, "plugin.json")) and json.load(open(os.path.join(_PLUGINS, d, "plugin.json"))).get("kind") == "driver")
 results = []
 
 def check(name, ok, detail=""):
@@ -103,7 +107,7 @@ async def main():
                 await confirm(); await owner.click("#dlgOk"); await owner.wait_for_selector("#dlg:not([open])", state="attached")
         check("there are six places", await owner.locator("#places a").all_inner_texts() == ["Home", "Devices", "Screens", "Automations", "People", "Settings"])
         check("a new owner starts at Home, which says how the hub is", await places_shown() == [""] and "All systems normal" in await owner.locator("#homeStatus").inner_text(), await owner.locator("#home").inner_text())
-        check("Home lists each device and how it is", await owner.locator("#homeDeviceList a.line").count() == 2 and "Connected" in await owner.locator("#homeDeviceList").inner_text(), await owner.locator("#homeDeviceList").inner_text())
+        check("Home lists each device and how it is", await owner.locator("#homeDeviceList a.line").count() == BUILT_IN and "Connected" in await owner.locator("#homeDeviceList").inner_text(), await owner.locator("#homeDeviceList").inner_text())
         check("with nothing waiting, nothing claims to need you", not await owner.locator("#needs").is_visible())
         await place("Devices")
         check("choosing a place changes the address and shows only that place", owner.url.endswith("/admin/devices") and await places_shown() == ["devices"] and await owner.title() == "Devices | Skillfully", owner.url)
@@ -113,10 +117,10 @@ async def main():
         check("the page holds everything about the device, in the order the work happens", [page.index(t) for t in ["Settings", "Network access", "Values and actions", "Control", "Used by", "About"]] == sorted(page.index(t) for t in ["Settings", "Network access", "Values and actions", "Control", "Used by", "About"]), page)
         await owner.reload(); await owner.wait_for_selector("#deviceTop h2")
         check("which survives loading the page again", await places_shown() == ["devices"] and await owner.locator("#deviceTop h2").inner_text() == "Simulated switch")
-        await owner.go_back(); await owner.wait_for_function("() => document.querySelectorAll('#drivers .item').length === 2")
+        await owner.go_back(); await owner.wait_for_function("(n) => document.querySelectorAll('#drivers .item').length === n", arg=BUILT_IN)
         check("and the back button goes back", owner.url.endswith("/admin/devices"), owner.url)
         await owner.goto(base + "/admin/devices/no-such-thing"); await owner.wait_for_selector("#drivers .item")
-        check("an address for a device that is not there says so and shows the ones that are", await owner.locator("#oneDeviceGone").is_visible() and await owner.locator("#drivers .item").count() == 2)
+        check("an address for a device that is not there says so and shows the ones that are", await owner.locator("#oneDeviceGone").is_visible() and await owner.locator("#drivers .item").count() == BUILT_IN)
         # --- What is decided about each device is also a text file, and the Hub place says what the files hold ---
         await place("Settings"); await owner.wait_for_selector("#secConfig:not([hidden]) #configList p")
         told = await owner.locator("#secConfig").inner_text()
@@ -404,7 +408,7 @@ async def main():
 
         # --- The same module from a file, which nobody has answered for: it has to ask ---
         await owner.locator("#oneDevice a").click(); await owner.wait_for_selector("#addDevice:not([hidden])")
-        check("a device's page leads back to the list, where adding is", owner.url.endswith("/admin/devices") and await owner.locator("#drivers .item").count() == 3, owner.url)
+        check("a device's page leads back to the list, where adding is", owner.url.endswith("/admin/devices") and await owner.locator("#drivers .item").count() == BUILT_IN + 1, owner.url)
         await owner.click("#addDevice"); await owner.click("#catFile")
         check("nothing can be added before a file is chosen", await owner.locator("#dlgOk").is_disabled())
         await owner.set_input_files("#pkg", os.path.join(os.path.dirname(__file__), "..", "fixtures", "companion", "skillfully-test-lamp-1.0.0.tgz"))
