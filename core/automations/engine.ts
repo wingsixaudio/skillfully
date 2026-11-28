@@ -31,7 +31,7 @@ import {
   waitsIn,
   type World,
 } from "./compile.ts";
-import { namesOf, type Ranged } from "./ranges.ts";
+import { copiesOf, namesOf, type Ranged } from "./ranges.ts";
 import {
   asksTheTime,
   asNumber,
@@ -46,7 +46,7 @@ import {
 } from "./evaluate.ts";
 import { GROUP, LIMITS, type Ref, type Rule, type Scale } from "./format.ts";
 import type { KeptRule, RuleStore } from "./store.ts";
-import { conditionWords, sentence, shown, stepWords, triggerWords } from "./words.ts";
+import { conditionWords, eachWords, sentence, shown, stepWords, triggerWords } from "./words.ts";
 
 export const MAX_DEPTH = 8;
 const RATE_WINDOW_MS = 10_000;
@@ -110,6 +110,12 @@ class Clock {
   }
 }
 
+/** A rule made ready to run: its copies, and what is wrong with any of them. */
+interface Settled {
+  copies: { label: string; compiled: Compiled }[];
+  problems: string[];
+  missing: string[];
+}
 interface Run {
   /** The steps it is doing: the rule's own, or, in the while form, the ones for when its condition stops. */
   steps: CStep[];
@@ -141,6 +147,10 @@ interface Memory {
   last?: Value;
 }
 interface Live {
+  /** What this copy is live under: the rule's ID, or with for_each the ID and which copy. */
+  key: string;
+  /** Which copy of a rule with for_each this is: "bus 3". */
+  copy?: string;
   kept: KeptRule;
   c: Compiled;
   memory: Memory[];
@@ -228,7 +238,7 @@ export class Automations {
   #pausedGroups = new Set<string>();
   #views = new Map<string, RuleView>();
   /** Each rule as it was last settled, kept for as long as the rule and what it could name stay the same. */
-  #settled = new Map<string, { hash: string; result: ReturnType<typeof compile> }>();
+  #settled = new Map<string, { hash: string; result: Settled }>();
   #ids = "";
   #out?: ReturnType<HubDevice["extend"]>;
   #second: number;
@@ -344,7 +354,15 @@ export class Automations {
    * A value with no title of its own, by what kind of value it is and which one: "Send level (input 1,
    * bus 1)" for console/input/1/bus/1/level. Nothing when its kind is not known.
    */
-  #described(source: Source, key: string, of?: Ranged): string {
+  /** As #name, for a rule with for_each said as a whole: the part each copy fills in is "each bus". */
+  #nameEach = (at: At): string => {
+    const source = this.deps.devices.source(at.device);
+    if (!at.of?.each || !source) return this.#name(at);
+    const words = this.#described(source, at.key, at.of, true) || at.of.key;
+    return at.device === HUB_DEVICE ? words : `${words} on ${source.name}`;
+  };
+
+  #described(source: Source, key: string, of?: Ranged, whole = false): string {
     const found = this.deps.capabilities.resolve(source.capabilities, key);
     if (!found) return "";
     const parts = key.split("/").slice(1), shape = found.def.key.split("/");
@@ -360,15 +378,61 @@ export class Automations {
         ? `${range.slice(0, 3).join(", ")} and ${range.length - 3} more`
         : range.join(", ");
     };
-    const which = shape.flatMap((part, i) => part.startsWith("{") ? [`${part.slice(1, -1)} ${span(i)}`] : []);
+    const each = (i: number) =>
+      whole && of?.each?.includes((/^\{(.+)\}$/.exec(written[i] ?? "") ?? [])[1] ?? "");
+    const which = shape.flatMap((part, i) =>
+      part.startsWith("{") ? [each(i) ? `each ${part.slice(1, -1)}` : `${part.slice(1, -1)} ${span(i)}`] : []
+    );
     return which.length ? `${found.def.title} (${which.join(", ")})` : found.def.title;
   }
 
   /** Why a rule cannot be approved as written: what it names that this hub does not have. */
   check = (id: string, rule: Rule): string[] => {
-    const { problems, missing } = compile(id, rule, this.#world());
+    const { problems, missing } = this.#settle(id, rule, this.#world());
     return [...problems, ...missing.map((d) => `there is no device called ${d} on this hub`)];
   };
+
+  /**
+   * A rule made ready to run: one copy of it, or with for_each one for each number. What is wrong with any
+   * copy is wrong with the rule, and it runs only when every copy can.
+   */
+  #settle(id: string, rule: Rule, world: World): Settled {
+    const each = copiesOf(rule).map((c) => ({ label: c.label, ...compile(id, rule, world, c.filling) }));
+    const unique = (list: string[]) => [...new Set(list)];
+    const problems = unique(each.flatMap((c) => c.problems));
+    const ready = each.every((c) => c.compiled);
+    return {
+      copies: ready ? each.map((c) => ({ label: c.label, compiled: c.compiled! })) : [],
+      // Many copies can be wrong in the same way. A few say it, with how many more there are.
+      problems: problems.length > 6
+        ? [...problems.slice(0, 5), `and ${problems.length - 5} more like these`]
+        : problems,
+      missing: unique(each.flatMap((c) => c.missing)),
+    };
+  }
+
+  /** A rule in words and what it can touch: the whole of it, every copy counted. */
+  #told(rule: Rule, settled: Settled): { sentence: string; touches: { reads: At[]; writes: At[] } } & {
+    reads: string[];
+    writes: string[];
+  } {
+    const first = settled.copies[0]?.compiled;
+    const name = rule.for_each ? this.#nameEach : this.#name;
+    const every = (pick: (c: Compiled) => At[]) => {
+      const seen = new Map<string, At>();
+      for (const c of settled.copies) {
+        for (const at of pick(c.compiled)) seen.set(`${at.device}\n${at.key}`, at);
+      }
+      return [...seen.values()];
+    };
+    const reads = every((c) => c.reads), writes = every((c) => c.writes);
+    return {
+      sentence: first ? eachWords(rule.for_each) + sentence(first, name) : "",
+      reads: [...new Set(reads.map(name))],
+      writes: [...new Set(writes.map(name))],
+      touches: { reads, writes },
+    };
+  }
 
   /** A rule as a sentence, and what it can touch, whether or not it is approved. */
   describe(
@@ -381,13 +445,13 @@ export class Automations {
     touches: { reads: At[]; writes: At[] };
     problems: string[];
   } {
-    const { compiled, problems, missing } = compile(id, rule, this.#world());
+    const settled = this.#settle(id, rule, this.#world());
     return {
-      sentence: compiled ? sentence(compiled, this.#name) : "",
-      reads: (compiled?.reads ?? []).map(this.#name),
-      writes: (compiled?.writes ?? []).map(this.#name),
-      touches: { reads: compiled?.reads ?? [], writes: compiled?.writes ?? [] },
-      problems: [...problems, ...missing.map((d) => `there is no device called ${d} on this hub`)],
+      ...this.#told(rule, settled),
+      problems: [
+        ...settled.problems,
+        ...settled.missing.map((d) => `there is no device called ${d} on this hub`),
+      ],
     };
   }
 
@@ -561,25 +625,29 @@ export class Automations {
     for (const kept of all) {
       let settled = this.#settled.get(kept.id);
       if (!settled || settled.hash !== kept.hash) {
-        this.#settled.set(kept.id, settled = { hash: kept.hash, result: compile(kept.id, kept.rule, world) });
+        this.#settled.set(
+          kept.id,
+          settled = { hash: kept.hash, result: this.#settle(kept.id, kept.rule, world) },
+        );
       }
-      const { compiled, problems, missing } = settled.result;
+      const { copies, problems, missing } = settled.result;
+      const compiled = copies[0]?.compiled;
       if (kept.rule.group) groups.add(kept.rule.group);
-      const was = before.get(kept.id);
+      // Each copy is live under a name of its own. A rule with no for_each is its one copy, under its ID.
+      const keyOf = (label: string) => (label ? `${kept.id}#${label}` : kept.id);
+      const were = [...before].filter(([, l]) => l.kept.id === kept.id).map(([, l]) => l);
       const runs = !this.#leftAlone && (kept.state === "on" || kept.state === "test") && compiled &&
         !missing.length;
+      const told = this.#told(kept.rule, settled.result);
       this.#views.set(kept.id, {
         id: kept.id,
         name: kept.rule.name,
         ...(kept.rule.group ? { group: kept.rule.group } : {}),
         state: kept.state === "on" && compiled && missing.length ? "waiting" : kept.state,
         ...(kept.stopped ? { stopped: kept.stopped } : {}),
-        sentence: compiled ? sentence(compiled, this.#name) : "",
+        ...told,
         problems,
         missing,
-        reads: (compiled?.reads ?? []).map(this.#name),
-        writes: (compiled?.writes ?? []).map(this.#name),
-        touches: { reads: compiled?.reads ?? [], writes: compiled?.writes ?? [] },
         rate: kept.rate,
         ...(kept.lastRan ? { lastRan: kept.lastRan } : {}),
         active: false,
@@ -590,47 +658,17 @@ export class Automations {
       });
       values[`automation/enabled/${kept.id}`] = kept.state === "on";
       values[`automation/enabled/${kept.id}/title`] = kept.rule.name;
-      values[`automation/active/${kept.id}`] = !!was?.run && !!runs && was.kept.hash === kept.hash;
+      values[`automation/active/${kept.id}`] = !!runs &&
+        were.some((w) => !!w.run && w.kept.hash === kept.hash);
       if (!runs) {
-        if (was) this.#cancel(was, "it was switched off");
+        for (const was of were) this.#cancel(was, "it was switched off");
         continue;
       }
-      // The same rule, naming the same things: it carries on as it was, timers and all.
-      const same = was && was.kept.hash === kept.hash &&
-        (was.c === compiled || JSON.stringify(was.c) === JSON.stringify(compiled));
-      if (was && !same) this.#cancel(was, "it was changed");
-      const live: Live = same ? was : {
-        kept,
-        c: compiled,
-        memory: [],
-        runs: [],
-        queue: [],
-        skipped: { minute: 0, count: 0 },
-        clocked: [
-          ...compiled.triggers.flatMap((t) => (t.how === "holds" ? [t.cond] : [])),
-          compiled.cond,
-          compiled.during,
-          compiled.cancel,
-        ]
-          .some((c) => c && asksTheTime(c)),
-      };
-      // A relative link has to know where its values are before one of them moves.
-      if (compiled.relative) this.#known(live);
-      live.kept = kept;
-      if (!same) {
-        // A rule that is new here starts by noting how things stand. Noting is not firing.
-        live.memory = compiled.triggers.map((t) => this.#note(live, t));
-        if (compiled.cond) this.#is(live, compiled.cond);
-        if (compiled.during) live.during = this.#is(live, compiled.during) ?? undefined;
+      // A copy there is no longer, because the rule was changed to make fewer, stops.
+      for (const was of were) {
+        if (!copies.some((c) => keyOf(c.label) === was.key)) this.#cancel(was, "it was changed");
       }
-      this.#live.set(kept.id, live);
-      for (const at of this.#watched(compiled)) {
-        let keys = this.#watching.get(at.device);
-        if (!keys) this.#watching.set(at.device, keys = new Map());
-        let rules = keys.get(at.key);
-        if (!rules) keys.set(at.key, rules = new Set());
-        rules.add(live);
-      }
+      for (const { label, compiled } of copies) this.#enliven(kept, keyOf(label), label, compiled, before);
     }
     for (const was of before.values()) {
       if (!this.deps.store.get(was.kept.id)) this.#cancel(was, "it was removed");
@@ -643,6 +681,49 @@ export class Automations {
     );
     this.#out?.drop(gone);
     this.#out?.put(values);
+  }
+
+  /** Make one copy of a rule live, or let it carry on as it was. */
+  #enliven(kept: KeptRule, key: string, label: string, compiled: Compiled, before: Map<string, Live>): void {
+    const was = before.get(key);
+    // The same rule, naming the same things: it carries on as it was, timers and all.
+    const same = was && was.kept.hash === kept.hash &&
+      (was.c === compiled || JSON.stringify(was.c) === JSON.stringify(compiled));
+    if (was && !same) this.#cancel(was, "it was changed");
+    const live: Live = same ? was : {
+      kept,
+      key,
+      ...(label ? { copy: label } : {}),
+      c: compiled,
+      memory: [],
+      runs: [],
+      queue: [],
+      skipped: { minute: 0, count: 0 },
+      clocked: [
+        ...compiled.triggers.flatMap((t) => (t.how === "holds" ? [t.cond] : [])),
+        compiled.cond,
+        compiled.during,
+        compiled.cancel,
+      ]
+        .some((c) => c && asksTheTime(c)),
+    };
+    // A relative link has to know where its values are before one of them moves.
+    if (compiled.relative) this.#known(live);
+    live.kept = kept;
+    if (!same) {
+      // A rule that is new here starts by noting how things stand. Noting is not firing.
+      live.memory = compiled.triggers.map((t) => this.#note(live, t));
+      if (compiled.cond) this.#is(live, compiled.cond);
+      if (compiled.during) live.during = this.#is(live, compiled.during) ?? undefined;
+    }
+    this.#live.set(key, live);
+    for (const at of this.#watched(compiled)) {
+      let keys = this.#watching.get(at.device);
+      if (!keys) this.#watching.set(at.device, keys = new Map());
+      let rules = keys.get(at.key);
+      if (!rules) keys.set(at.key, rules = new Set());
+      rules.add(live);
+    }
   }
 
   /** The values a rule has to be told about: what its triggers read, and anything timed with `for`. */
@@ -665,7 +746,8 @@ export class Automations {
   }
 
   views(): RuleView[] {
-    return [...this.#views.values()].map((v) => ({ ...v, active: !!this.#live.get(v.id)?.run }));
+    const running = new Set([...this.#live.values()].filter((l) => l.run).map((l) => l.kept.id));
+    return [...this.#views.values()].map((v) => ({ ...v, active: running.has(v.id) }));
   }
   get paused(): { all: boolean; groups: Record<string, boolean> } {
     const groups: Record<string, boolean> = {};
@@ -689,7 +771,7 @@ export class Automations {
         // Looked at again the moment it has been true long enough.
         this.#clock.after(
           c.for! * this.#second + 1,
-          () => this.#live.get(live.kept.id) === live && this.#look(live),
+          () => this.#live.get(live.key) === live && this.#look(live),
         );
       }
       return t - since >= c.for! * this.#second;
@@ -798,7 +880,7 @@ export class Automations {
     if (!rules) return;
     const changed = { device: source.id, values, cause };
     // Every rule looks at the same moment before any of them acts on it.
-    for (const live of rules) if (this.#live.get(live.kept.id) === live) this.#look(live, changed);
+    for (const live of rules) if (this.#live.get(live.key) === live) this.#look(live, changed);
   }
 
   /** A device went away or came back. What rules knew of it is forgotten or noted afresh. Nothing fires. */
@@ -828,9 +910,9 @@ export class Automations {
         if (t.how !== "at" || t.minute !== minute || (t.days && !t.days.includes(day))) return;
         if (live.memory[i].last === stamp) return;
         live.memory[i].last = stamp;
-        if (this.#live.get(live.kept.id) === live) this.#fire(live, { why: triggerWords(t, this.#name) });
+        if (this.#live.get(live.key) === live) this.#fire(live, { why: triggerWords(t, this.#name) });
       });
-      if (live.clocked && this.#live.get(live.kept.id) === live) this.#look(live);
+      if (live.clocked && this.#live.get(live.key) === live) this.#look(live);
     }
     this.deps.kept.set("automations.minute", String(now.getTime()));
   }
@@ -1071,7 +1153,7 @@ export class Automations {
       actor: `automation/${live.kept.id}`,
       via: "automation",
       ...(run ? { traceid: run.traceid } : {}),
-      data: { name: live.c.name, ...data },
+      data: { name: live.c.name, ...(live.copy ? { copy: live.copy } : {}), ...data },
     });
   }
 
@@ -1392,7 +1474,7 @@ export class Automations {
     if (live.run !== run) return;
     live.run = undefined;
     this.#out?.put({ [`automation/active/${live.kept.id}`]: false });
-    const next = this.#live.get(live.kept.id) === live ? live.queue.shift() : undefined;
+    const next = this.#live.get(live.key) === live ? live.queue.shift() : undefined;
     if (next) this.#fire(live, next);
   }
 
@@ -1449,7 +1531,9 @@ export class Automations {
 
   /** Run a rule now, as if a trigger had fired. Says in words why it did not, or nothing when it did. */
   run(id: string, ctx: SetContext & { traceid: string }): string | null {
-    const live = this.#live.get(id);
+    // Every copy of it runs. What is said when one did not is the first reason there was.
+    const copies = [...this.#live.values()].filter((l) => l.kept.id === id);
+    const live = copies[0];
     if (!live) {
       const view = this.#views.get(id);
       return this.#leftAlone
@@ -1462,11 +1546,14 @@ export class Automations {
     }
     if (live.c.follow) return `${live.c.name} follows a value. There is nothing to run.`;
     if (live.c.link) return `${live.c.name} links values. There is nothing to run.`;
-    const why = this.#fire(live, {
-      why: "Run manually",
-      cause: { actor: ctx.actor, via: ctx.via, traceid: ctx.traceid, depth: ctx.depth ?? 0 },
-    });
-    return why === null ? null : `${live.c.name} did not run. ${why}`;
+    const whys = copies.map((copy) =>
+      this.#fire(copy, {
+        why: "Run manually",
+        cause: { actor: ctx.actor, via: ctx.via, traceid: ctx.traceid, depth: ctx.depth ?? 0 },
+      })
+    );
+    const why = whys.find((w) => w !== null);
+    return why === undefined ? null : `${live.c.name} did not run. ${why}`;
   }
 
   #set(

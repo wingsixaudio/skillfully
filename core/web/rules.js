@@ -102,6 +102,7 @@ function notInForm(rule) {
     }
     return "";
   };
+  if (rule.for_each) return "a copy for each of several numbers (for_each)";
   const why = inSteps([...(rule.do || []), ...(rule.otherwise || [])]);
   if (why) return why;
   return "";

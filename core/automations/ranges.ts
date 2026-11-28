@@ -24,6 +24,8 @@ export interface Ranged {
   range: Record<string, Span>;
   /** How many values the name stands for. */
   count: number;
+  /** The parts that for_each filled in for this copy of the rule. Said as "each bus" where the whole rule is. */
+  each?: string[];
 }
 /** For each value written out from a range, the range it came from. Keyed by the object, not by its name. */
 export type Origins = WeakMap<object, Ranged>;
@@ -46,15 +48,59 @@ const fill = (key: string, with_: Record<string, number>): string =>
 export const namesOf = (ref: Ref): string[] =>
   ref.range ? fillings(ref.range).map((filling) => fill(ref.key, filling)) : [ref.key];
 
+/** A name that for_each filled in: how it was written, and with what. */
+const placed = new WeakMap<object, { key: string; with: Record<string, number> }>();
+const single = (filling: Record<string, number>): Record<string, Span> =>
+  Object.fromEntries(Object.entries(filling).map(([name, n]) => [name, [n]]));
+
+/** The copies for_each makes of a rule: what each fills in, and what it is called. One, when there is none. */
+export function copiesOf(rule: Rule): { label: string; filling: Record<string, number> }[] {
+  if (!rule.for_each) return [{ label: "", filling: {} }];
+  return fillings(rule.for_each).map((filling) => ({
+    label: Object.entries(filling).map(([name, n]) => `${name} ${n}`).join(", "),
+    filling,
+  }));
+}
+
+/** One copy of a rule: every key with the copy's numbers in place of the parts for_each names. */
+function copy<T>(node: T, filling: Record<string, number>, origins: Origins): T {
+  if (Array.isArray(node)) return node.map((x) => copy(x, filling, origins)) as T;
+  if (!node || typeof node !== "object") return node;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(node)) out[k] = k === "range" ? v : copy(v, filling, origins);
+  const key = (node as { key?: unknown }).key;
+  if (typeof key === "string") {
+    const used = Object.fromEntries(Object.entries(filling).filter(([name]) => key.includes(`{${name}}`)));
+    if (Object.keys(used).length) {
+      out.key = fill(key, used);
+      placed.set(out, { key, with: used });
+      // With no range of its own it is one value, remembered as the one of each that it is.
+      if (!("range" in out)) {
+        const device = (node as { device?: string }).device;
+        origins.set(out, {
+          ...(device ? { device } : {}),
+          key,
+          range: single(used),
+          count: 1,
+          each: Object.keys(used),
+        });
+      }
+    }
+  }
+  return out as T;
+}
+
 /** The values one name stands for. A name with no range stands for itself. */
 function spread<T extends Ref>(ref: T, origins: Origins): { ref: T; filling: Record<string, number> }[] {
   if (!ref.range) return [{ ref, filling: {} }];
   const all = fillings(ref.range);
+  const was = placed.get(ref);
   const from: Ranged = {
     ...(ref.device ? { device: ref.device } : {}),
-    key: ref.key,
-    range: ref.range,
+    key: was ? was.key : ref.key,
+    range: was ? { ...ref.range, ...single(was.with) } : ref.range,
     count: all.length,
+    ...(was ? { each: Object.keys(was.with) } : {}),
   };
   return all.map((filling) => {
     const { range: _range, ...rest } = ref;
@@ -64,9 +110,16 @@ function spread<T extends Ref>(ref: T, origins: Origins): { ref: T; filling: Rec
   });
 }
 
-/** Write out every range in a rule that has already passed checkRule. */
-export function writeOut(rule: Rule): { rule: Rule; origins: Origins } {
+/**
+ * Write out every range in a rule that has already passed checkRule. A rule with for_each is written out as
+ * one of its copies: the one `filling` says, or the first.
+ */
+export function writeOut(written: Rule, filling?: Record<string, number>): { rule: Rule; origins: Origins } {
   const origins: Origins = new WeakMap();
+  const { for_each: _each, ...whole } = written;
+  const rule: Rule = written.for_each
+    ? copy(whole, filling ?? copiesOf(written)[0].filling, origins)
+    : written;
   const step = (s: Step): Step => {
     if ("then" in s) {
       return { ...s, then: s.then.map(step), ...(s.else ? { else: s.else.map(step) } : {}) };

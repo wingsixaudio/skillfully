@@ -212,6 +212,13 @@ A step that copies may use the same parts in braces in "from", and each value is
 matches it. A range is not allowed in a condition, or in "follow" and "set". Use a range whenever a rule
 covers a run of numbered things: never list them by hand or write one rule for each.
 
+To make the same rule once for each of several numbers, add "for_each" beside "name":
+  "for_each": { "bus": { "from": 1, "to": 16 } }
+and use {bus} in any key in the rule: triggers, conditions, steps, link, follow and set. The hub runs one
+copy for each number, up to 64, each on its own with its own triggers, waits and run limit, under one name
+and one approval. Use it when each numbered thing should behave the same way separately (link the pans on
+each bus; react to each input). Use "range" instead when the values should act as one group.
+
 A rule may run at most 10 times in 10 seconds, or the hub stops it. To do many things from one trigger, put
 them in one rule's steps, or have one rule set a tag that others react to.
 
