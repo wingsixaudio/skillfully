@@ -281,6 +281,11 @@ back after. The hub keeps what was saved in its database. A restore lists the va
 reach is known when it is approved and does not depend on what happens to have been saved; of those, it sets
 the ones that were. A value the hub could not vouch for when saving is not saved.
 
+A saved set belongs to its name, and a save writes only the values it lists. Two rules, or the copies of one
+rule made by `for_each`, can save under one name and each finds its own values there. The Automations page
+lists every set: how many values, when it was last saved and by which rule, and the approved rules that name
+it. A set no approved rule names can be removed there (`core/automations/saved.ts`).
+
 `for_each` is the other way one rule covers many things. Where a range makes many values act as one group,
 `for_each` makes the rule itself many: `"for_each": { "bus": { "from": 1, "to": 16 } }` with `{bus}` in its
 keys is sixteen copies under one name and one approval. Each copy is live on its own, with its own triggers,
@@ -340,7 +345,8 @@ rule and a canvas switch can pause a group. Running a rule that does not run say
 The code is in `core/automations/`: `format.ts` (what a rule may say), `ranges.ts` (writing ranges out),
 `compile.ts` (settling names and working out reach), `evaluate.ts` (true, false, unknown), `engine.ts`
 (running them), `links.ts` (values kept together), `catalog.ts` (the values a rule can name), `naming.ts`
-(what a value is called), `store.ts` (proposals and approvals) and `words.ts` (a rule as a sentence).
+(what a value is called), `saved.ts` (what save steps keep), `store.ts` (proposals and approvals) and
+`words.ts` (a rule as a sentence).
 
 The agent has tools for rules (`core/agent_rules.ts`): list and read the ones in reach, read how a rule is
 written, try a draft against how the hub stands right now, and ask for one to be proposed. A proposal needs

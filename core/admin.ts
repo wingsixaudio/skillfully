@@ -289,6 +289,7 @@ export function adminApi(deps: AdminDeps) {
       automations: {
         paused: automations.paused,
         rules: automations.views(),
+        saved: automations.savedSets(),
         proposed: (await rules.proposals(automations.check)).map((p) => ({
           id: p.id,
           hash: p.hash,
@@ -636,6 +637,11 @@ export function adminApi(deps: AdminDeps) {
       case "automation/remove": {
         const done = await rules.remove(id, who);
         return done.ok ? json({ ok: true }) : refuse(400, done.message);
+      }
+      // Saved values no approved rule names any more. One a rule still names stays.
+      case "automation/forget": {
+        const why = automations.forget(String(b.name ?? ""), who);
+        return why === null ? json({ ok: true }) : refuse(400, why);
       }
       case "automation/pause":
         automations.pause(b.on === true, who, typeof b.group === "string" && b.group ? b.group : undefined);
