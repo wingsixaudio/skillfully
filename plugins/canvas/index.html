@@ -1646,7 +1646,9 @@
               heard = Math.max(heard, at);
               if (m.superseded) return;
               held = m.value;
-              if (at === mine && !dragging) {
+              // An answer to the last thing sent settles it, unless a newer position is still waiting to go.
+              // Shown then, the thumb would step back to where it was a moment ago and forward again.
+              if (at === mine && !dragging && queued === null) {
                 value = m.value;
                 paint();
               }
