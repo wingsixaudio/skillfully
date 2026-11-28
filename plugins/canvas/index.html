@@ -1935,7 +1935,7 @@
         return e;
       }
 
-      // A countdown to a time of day, such as when a service starts. After it, it counts up.
+      // A countdown to a time of day, or to a date and time a device holds. After it, it counts up.
       function countdown(p) {
         const num = el("span", { className: "num" });
         const e = el("div", { className: "clock countdown" }, num);
@@ -1945,17 +1945,31 @@
           e.prepend(name);
         }
         e.style.setProperty("--letters", 8);
-        const [h, m] = p.until.split(":").map(Number);
+        // Either a time of day, or a date and time that a device holds and may change.
+        const fixed = typeof p.until === "string" ? p.until.split(":").map(Number) : null;
+        let held = NaN;
+        if (!fixed) {
+          const t = tie(p.until.key, p.until.device);
+          if (t.plugin) t.watch((v) => (held = typeof v === "string" && v ? Date.parse(v) : NaN));
+        }
         clocks.push(() => {
           const now = new Date();
-          const at = new Date(now);
-          at.setHours(h, m, 0, 0);
-          let left = Math.round((at - now) / 1000);
-          // Long past the time, it is counting to the same time tomorrow.
-          if (left < -2 * 3600) {
-            at.setDate(at.getDate() + 1);
+          let left;
+          if (fixed) {
+            const at = new Date(now);
+            at.setHours(fixed[0], fixed[1], 0, 0);
             left = Math.round((at - now) / 1000);
-          }
+            // Long past the time, it is counting to the same time tomorrow.
+            if (left < -2 * 3600) {
+              at.setDate(at.getDate() + 1);
+              left = Math.round((at - now) / 1000);
+            }
+          } else if (Number.isNaN(held)) {
+            // Nothing to count to: the device holds no time, or cannot be read.
+            num.textContent = "—";
+            e.classList.remove("past", "soon");
+            return;
+          } else left = Math.round((held - now) / 1000);
           const past = left < 0, s = Math.abs(left);
           const hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
           num.textContent = (past ? "+" : "") + (hh ? hh + ":" + String(mm).padStart(2, "0") : String(mm)) +

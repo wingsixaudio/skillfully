@@ -255,8 +255,14 @@
       }
     }
     if (p.type === "countdown") {
-      if (typeof p.until !== "string" || !/^([01]?\d|2[0-3]):[0-5]\d$/.test(p.until)) {
-        out.push(`${where} needs "until": the time of day it counts down to, such as "10:30" or "18:00"`);
+      // A time of day, or a value that holds a date and time: when the next thing on a plan starts, say.
+      if (isObject(p.until)) {
+        const bad = textProblem(p.until, `${where}: "until"`);
+        if (bad) out.push(bad);
+      } else if (typeof p.until !== "string" || !/^([01]?\d|2[0-3]):[0-5]\d$/.test(p.until)) {
+        out.push(
+          `${where} needs "until": the time of day it counts down to, such as "10:30", or { "key": ... } for a value that holds a date and time`,
+        );
       }
     }
     if (p.type === "goto") {
