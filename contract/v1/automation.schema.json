@@ -1,0 +1,1063 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:skillfully:automation:1",
+  "title": "One automation rule",
+  "description": "A rule as it is proposed, approved and run: config/automations/<id>.json, and what an agent or the Automations page sends. This schema describes a rule's shape: its fields, their types and their limits. The hub's checker (core/automations/format.ts) is the authority and refuses more, where one field depends on another: a part in braces with no range, a range where none is allowed, conditions more than 6 deep or 64 in all, scale without from, min, max or over on something that is not a number. A rule that passes the checker passes this schema. A rule also has to name values this hub really has, which only the hub can say.",
+  "oneOf": [
+    {
+      "description": "Run steps when something happens. With no trigger, it runs only when it is run.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name",
+        "do"
+      ],
+      "properties": {
+        "kind": {
+          "const": "automation"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "group": {
+          "description": "Rules in a group can be paused together.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+        },
+        "for_each": {
+          "description": "Makes this one rule a copy for each number, up to 64, every copy on its own. The names are parts in braces used in the rule's keys.",
+          "$ref": "#/$defs/spans"
+        },
+        "when": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/trigger"
+          }
+        },
+        "if": {
+          "$ref": "#/$defs/condition"
+        },
+        "do": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        },
+        "mode": {
+          "enum": [
+            "single",
+            "restart",
+            "queue"
+          ]
+        },
+        "cancel_when": {
+          "$ref": "#/$defs/condition"
+        }
+      }
+    },
+    {
+      "description": "Run steps when a condition becomes true, and others when it stops being true.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name",
+        "while",
+        "do"
+      ],
+      "properties": {
+        "kind": {
+          "const": "automation"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "group": {
+          "description": "Rules in a group can be paused together.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+        },
+        "for_each": {
+          "description": "Makes this one rule a copy for each number, up to 64, every copy on its own. The names are parts in braces used in the rule's keys.",
+          "$ref": "#/$defs/spans"
+        },
+        "while": {
+          "$ref": "#/$defs/condition"
+        },
+        "do": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        },
+        "otherwise": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        },
+        "mode": {
+          "enum": [
+            "single",
+            "restart",
+            "queue"
+          ]
+        },
+        "cancel_when": {
+          "$ref": "#/$defs/condition"
+        }
+      }
+    },
+    {
+      "description": "Keep one value equal to another, whenever that one changes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name",
+        "follow",
+        "set"
+      ],
+      "properties": {
+        "kind": {
+          "const": "automation"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "group": {
+          "description": "Rules in a group can be paused together.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+        },
+        "for_each": {
+          "description": "Makes this one rule a copy for each number, up to 64, every copy on its own. The names are parts in braces used in the rule's keys.",
+          "$ref": "#/$defs/spans"
+        },
+        "follow": {
+          "$ref": "#/$defs/ref"
+        },
+        "set": {
+          "$ref": "#/$defs/ref"
+        },
+        "scale": {
+          "$ref": "#/$defs/scale"
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "if": {
+          "$ref": "#/$defs/condition"
+        }
+      }
+    },
+    {
+      "description": "Keep several values equal to each other, or with relative the same distances apart, whichever one is changed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name",
+        "link"
+      ],
+      "properties": {
+        "kind": {
+          "const": "automation"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "group": {
+          "description": "Rules in a group can be paused together.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+        },
+        "for_each": {
+          "description": "Makes this one rule a copy for each number, up to 64, every copy on its own. The names are parts in braces used in the rule's keys.",
+          "$ref": "#/$defs/spans"
+        },
+        "link": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/ranged"
+          }
+        },
+        "relative": {
+          "const": true
+        },
+        "if": {
+          "$ref": "#/$defs/condition"
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "span": {
+      "description": "Which numbers a part in braces stands for: every one from..to, or the ones listed.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "from",
+            "to"
+          ],
+          "properties": {
+            "from": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99999
+            },
+            "to": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99999
+            }
+          }
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99999
+          }
+        }
+      ]
+    },
+    "spans": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{0,23}$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/span"
+      }
+    },
+    "ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key"
+      ],
+      "properties": {
+        "key": {
+          "description": "A value's name, such as tag/flag/live. Parts in braces are filled in by a range or by for_each.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_{][A-Za-z0-9_.{}-]{0,63}(/[A-Za-z0-9_{][A-Za-z0-9_.{}-]{0,63}){1,11}$"
+        },
+        "device": {
+          "description": "A device's ID. Left out when only one device has this kind of value.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        }
+      }
+    },
+    "ranged": {
+      "description": "A value, or with a range one name standing for up to 256 values.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key"
+      ],
+      "properties": {
+        "key": {
+          "description": "A value's name, such as tag/flag/live. Parts in braces are filled in by a range or by for_each.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_{][A-Za-z0-9_.{}-]{0,63}(/[A-Za-z0-9_{][A-Za-z0-9_.{}-]{0,63}){1,11}$"
+        },
+        "device": {
+          "description": "A device's ID. Left out when only one device has this kind of value.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "range": {
+          "$ref": "#/$defs/spans"
+        }
+      }
+    },
+    "operand": {
+      "oneOf": [
+        {
+          "type": [
+            "number",
+            "string",
+            "boolean"
+          ]
+        },
+        {
+          "$ref": "#/$defs/ref"
+        }
+      ]
+    },
+    "compare": {
+      "description": "One value compared with a fixed value or with another value.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key"
+      ],
+      "properties": {
+        "key": {
+          "description": "A value's name, such as tag/flag/live. Parts in braces are filled in by a range or by for_each.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_{][A-Za-z0-9_.{}-]{0,63}(/[A-Za-z0-9_{][A-Za-z0-9_.{}-]{0,63}){1,11}$"
+        },
+        "device": {
+          "description": "A device's ID. Left out when only one device has this kind of value.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "for": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 3600
+        },
+        "is": {
+          "$ref": "#/$defs/operand"
+        },
+        "is_not": {
+          "$ref": "#/$defs/operand"
+        },
+        ">": {
+          "$ref": "#/$defs/operand"
+        },
+        ">=": {
+          "$ref": "#/$defs/operand"
+        },
+        "<": {
+          "$ref": "#/$defs/operand"
+        },
+        "<=": {
+          "$ref": "#/$defs/operand"
+        },
+        "between": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/operand"
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "is"
+          ],
+          "properties": {
+            "is": true
+          }
+        },
+        {
+          "required": [
+            "is_not"
+          ],
+          "properties": {
+            "is_not": true
+          }
+        },
+        {
+          "required": [
+            ">"
+          ],
+          "properties": {
+            ">": true
+          }
+        },
+        {
+          "required": [
+            ">="
+          ],
+          "properties": {
+            ">=": true
+          }
+        },
+        {
+          "required": [
+            "<"
+          ],
+          "properties": {
+            "<": true
+          }
+        },
+        {
+          "required": [
+            "<="
+          ],
+          "properties": {
+            "<=": true
+          }
+        },
+        {
+          "required": [
+            "between"
+          ],
+          "properties": {
+            "between": true
+          }
+        }
+      ]
+    },
+    "condition": {
+      "description": "Something that is true, false or unknown. Unknown means no.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "time"
+          ],
+          "properties": {
+            "time": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "from",
+                "to"
+              ],
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+                },
+                "to": {
+                  "type": "string",
+                  "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+                },
+                "days": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "enum": [
+                      "sun",
+                      "mon",
+                      "tue",
+                      "wed",
+                      "thu",
+                      "fri",
+                      "sat"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "all"
+          ],
+          "properties": {
+            "all": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/condition"
+              }
+            },
+            "for": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 3600
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "any"
+          ],
+          "properties": {
+            "any": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/condition"
+              }
+            },
+            "for": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 3600
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "not"
+          ],
+          "properties": {
+            "not": {
+              "$ref": "#/$defs/condition"
+            },
+            "for": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 3600
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/compare"
+        }
+      ]
+    },
+    "trigger": {
+      "description": "What sets a rule off. Any one of a rule's triggers is enough.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "holds"
+          ],
+          "properties": {
+            "holds": {
+              "$ref": "#/$defs/condition"
+            },
+            "for": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 3600
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "at"
+          ],
+          "properties": {
+            "at": {
+              "type": "string",
+              "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+            },
+            "days": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "sun",
+                  "mon",
+                  "tue",
+                  "wed",
+                  "thu",
+                  "fri",
+                  "sat"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "key"
+          ],
+          "properties": {
+            "key": {
+              "description": "A value's name, such as tag/flag/live. Parts in braces are filled in by a range or by for_each.",
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_{][A-Za-z0-9_.{}-]{0,63}(/[A-Za-z0-9_{][A-Za-z0-9_.{}-]{0,63}){1,11}$"
+            },
+            "device": {
+              "description": "A device's ID. Left out when only one device has this kind of value.",
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+            },
+            "range": {
+              "$ref": "#/$defs/spans"
+            },
+            "rises_past": {
+              "type": "number"
+            },
+            "falls_past": {
+              "type": "number"
+            },
+            "becomes": {
+              "type": [
+                "number",
+                "string",
+                "boolean"
+              ]
+            },
+            "changes": {
+              "const": true
+            },
+            "within": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "oneOf": [
+            {
+              "required": [
+                "rises_past"
+              ],
+              "properties": {
+                "rises_past": true
+              }
+            },
+            {
+              "required": [
+                "falls_past"
+              ],
+              "properties": {
+                "falls_past": true
+              }
+            },
+            {
+              "required": [
+                "becomes"
+              ],
+              "properties": {
+                "becomes": true
+              }
+            },
+            {
+              "required": [
+                "changes"
+              ],
+              "properties": {
+                "changes": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "scale": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "in",
+        "out"
+      ],
+      "properties": {
+        "in": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number"
+          }
+        },
+        "out": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "act": {
+      "description": "One thing done to one value, or with a range to each of several at once. With none of value, from, add, multiply or toggle it runs an action.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key"
+      ],
+      "properties": {
+        "key": {
+          "description": "A value's name, such as tag/flag/live. Parts in braces are filled in by a range or by for_each.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_{][A-Za-z0-9_.{}-]{0,63}(/[A-Za-z0-9_{][A-Za-z0-9_.{}-]{0,63}){1,11}$"
+        },
+        "device": {
+          "description": "A device's ID. Left out when only one device has this kind of value.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+        },
+        "range": {
+          "$ref": "#/$defs/spans"
+        },
+        "value": {
+          "type": [
+            "number",
+            "string",
+            "boolean"
+          ]
+        },
+        "from": {
+          "$ref": "#/$defs/ref"
+        },
+        "scale": {
+          "$ref": "#/$defs/scale"
+        },
+        "add": {
+          "type": "number"
+        },
+        "multiply": {
+          "type": "number"
+        },
+        "toggle": {
+          "const": true
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "over": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 600
+        }
+      },
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "value",
+              "from"
+            ],
+            "properties": {
+              "value": true,
+              "from": true
+            }
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "value",
+              "add"
+            ],
+            "properties": {
+              "value": true,
+              "add": true
+            }
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "value",
+              "multiply"
+            ],
+            "properties": {
+              "value": true,
+              "multiply": true
+            }
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "value",
+              "toggle"
+            ],
+            "properties": {
+              "value": true,
+              "toggle": true
+            }
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "from",
+              "add"
+            ],
+            "properties": {
+              "from": true,
+              "add": true
+            }
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "from",
+              "multiply"
+            ],
+            "properties": {
+              "from": true,
+              "multiply": true
+            }
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "from",
+              "toggle"
+            ],
+            "properties": {
+              "from": true,
+              "toggle": true
+            }
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "add",
+              "multiply"
+            ],
+            "properties": {
+              "add": true,
+              "multiply": true
+            }
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "add",
+              "toggle"
+            ],
+            "properties": {
+              "add": true,
+              "toggle": true
+            }
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "multiply",
+              "toggle"
+            ],
+            "properties": {
+              "multiply": true,
+              "toggle": true
+            }
+          }
+        }
+      ]
+    },
+    "wait": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "wait"
+      ],
+      "properties": {
+        "wait": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 600
+        }
+      }
+    },
+    "waitUntil": {
+      "description": "Go on when this becomes true. Not true within the timeout, the run stops there.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "wait_until",
+        "timeout"
+      ],
+      "properties": {
+        "wait_until": {
+          "$ref": "#/$defs/condition"
+        },
+        "timeout": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 600
+        }
+      }
+    },
+    "save": {
+      "description": "Remember what these values hold now, under a name shared by the whole hub.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "save",
+        "as"
+      ],
+      "properties": {
+        "save": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/ranged"
+          }
+        },
+        "as": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+        }
+      }
+    },
+    "restore": {
+      "description": "Put back what was saved under that name, for those of these values that were saved.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "restore",
+        "saved_as"
+      ],
+      "properties": {
+        "restore": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/ranged"
+          }
+        },
+        "saved_as": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+        },
+        "over": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 600
+        }
+      }
+    },
+    "together": {
+      "description": "Steps done at the same moment. The next step waits for all of them.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "together"
+      ],
+      "properties": {
+        "together": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/act"
+          }
+        }
+      }
+    },
+    "branch": {
+      "description": "One list of steps or the other, by what is true at that moment. One level deep.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "if",
+        "then"
+      ],
+      "properties": {
+        "if": {
+          "$ref": "#/$defs/condition"
+        },
+        "then": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/stepInIf"
+          }
+        },
+        "else": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "$ref": "#/$defs/stepInIf"
+          }
+        }
+      }
+    },
+    "stepInIf": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/wait"
+        },
+        {
+          "$ref": "#/$defs/waitUntil"
+        },
+        {
+          "$ref": "#/$defs/save"
+        },
+        {
+          "$ref": "#/$defs/restore"
+        },
+        {
+          "$ref": "#/$defs/together"
+        },
+        {
+          "$ref": "#/$defs/act"
+        }
+      ]
+    },
+    "step": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/wait"
+        },
+        {
+          "$ref": "#/$defs/waitUntil"
+        },
+        {
+          "$ref": "#/$defs/save"
+        },
+        {
+          "$ref": "#/$defs/restore"
+        },
+        {
+          "$ref": "#/$defs/together"
+        },
+        {
+          "$ref": "#/$defs/act"
+        },
+        {
+          "$ref": "#/$defs/branch"
+        }
+      ]
+    }
+  }
+}

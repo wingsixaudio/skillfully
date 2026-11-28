@@ -311,6 +311,15 @@ worked out by the hub as the rule is written (`automation/preview`), by the same
 it is saved. A rule that uses more than the form shows, such as conditions inside conditions, opens as JSON,
 whole. The form is a convenience and is not trusted: the hub checks every saved rule as before.
 
+The format is said in three places, and tests hold them to each other (`tests/automation_schema_test.ts`). The
+checker in `core/automations/format.ts` is the authority. `contract/v1/automation.schema.json` is the same
+format published as a schema, for editors and for anything outside the hub that writes rules: it describes a
+rule's shape, and the checker refuses more where one field depends on another. What the agent is told is
+prose, with complete examples from `core/automations/examples.ts`. The tests take that one list of examples
+and check that both the checker and the schema accept every one, that both refuse an unknown field put
+anywhere in any of them, that whatever the checker accepts the schema accepts, and that the agent's text names
+every field the schema has and none it has not. A field added to one and not the others fails a test.
+
 What keeps it safe:
 
 - **Unknown means no.** A value is unknown when its device is not connected or has never reported it. A

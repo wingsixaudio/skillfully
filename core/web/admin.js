@@ -1501,14 +1501,18 @@ function drawAgent(a) {
               if (sel.value === OTHER) other.focus();
             };
             note.textContent = "Loading models…";
+            // The list can arrive after the API has been changed in this dialog. What the note says about
+            // that change is then the thing to leave standing, not what this list had to say.
+            const say = (text) => {
+              if (speaks.value === a.speaks) note.textContent = text;
+            };
             call("/admin/api/agent/models", me).then((r) => {
               if (!sel.isConnected) return;
               if (!r.ok) {
                 // No list to choose from: the name is typed, as before.
                 sel.hidden = true;
                 typed(true);
-                note.textContent = (r.message || "Could not load models.") +
-                  " Enter a model ID instead.";
+                say((r.message || "Could not load models.") + " Enter a model ID instead.");
                 return;
               }
               sel.innerHTML = "";
@@ -1520,7 +1524,7 @@ function drawAgent(a) {
               }
               sel.append(option(OTHER, "Other…"));
               sel.value = a.model;
-              note.textContent = "";
+              say("");
             });
             // Which way of asking the model's service understands. Each has a usual address.
             const USUAL = { messages: "https://api.anthropic.com", chat: "https://api.openai.com/v1" };

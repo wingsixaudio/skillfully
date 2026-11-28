@@ -663,9 +663,12 @@ async def main():
         # The other two kinds of rule keep what the kinds share.
         await owner.click("#ruleType button[data-type='while']"); await owner.locator("#ruleType button[data-type='while'][aria-checked='true']").wait_for()
         titles = await owner.evaluate("() => [...document.querySelectorAll('#ruleForm .rule-part h3')].map((h) => h.firstChild.textContent)")
+        # With nothing to do when the condition stops, that side is left out, and the rule has nothing wrong with it.
+        await owner.locator("#ruleSentence", has_text="As soon as").wait_for(timeout=8000)
+        fine = await owner.locator("#ruleProblems .msg").count() == 0
         await owner.click("#ruleFlip"); await owner.wait_for_selector("#ruleText")
         made = json.loads(await owner.input_value("#ruleText"))
-        check("changed to run while a condition is true, it keeps its condition and its steps", titles == ["While", "When it becomes true", "When it stops being true"] and made.get("while") == want["if"] and made.get("do") == want["do"] and made.get("otherwise") == [] and made.get("cancel_when") == want["cancel_when"] and "when" not in made, json.dumps(made))
+        check("changed to run while a condition is true, it keeps its condition and its steps", titles == ["While", "When it becomes true", "When it stops being true"] and made.get("while") == want["if"] and made.get("do") == want["do"] and "otherwise" not in made and fine and made.get("cancel_when") == want["cancel_when"] and "when" not in made, json.dumps(made))
         await owner.click("#ruleFlip"); await owner.wait_for_selector("#ruleType")
         await owner.click("#ruleType button[data-type='follow']"); await owner.locator("#ruleType button[data-type='follow'][aria-checked='true']").wait_for()
         sync = owner.locator("#ruleForm .rule-part").nth(0)
@@ -1310,9 +1313,8 @@ async def main():
         await owner.click("#agentModelSet"); await owner.wait_for_selector("#agentSpeaks")
         check("an agent is asked through the Messages API until told otherwise", await owner.input_value("#agentSpeaks") == "messages")
         await owner.select_option("#agentSpeaks", "chat")
-        # The note is written once the list of models has been asked for again: wait for it, do not race it.
-        try: await owner.locator("#agentModelNote", has_text="that provider's models").wait_for(timeout=8000)
-        except Exception: pass
+        # The list of models may still be on its way. When it lands it must not take this note away.
+        await owner.wait_for_timeout(1500)
         check("choosing the other API says its models can be chosen once that is saved", "that provider's models" in await owner.locator("#agentModelNote").inner_text())
         await owner.locator("#dlgForm button[value='cancel']").click(); await owner.wait_for_selector("#dlg:not([open])", state="attached")
 

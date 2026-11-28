@@ -140,7 +140,12 @@ async function learnValues(rule) {
 }
 /** A rule as it is sent to the hub: with what the form leaves empty for convenience taken out. */
 const tidy = (rule) =>
-  JSON.parse(JSON.stringify(rule, (k, v) => (k === "else" && Array.isArray(v) && !v.length ? undefined : v)));
+  JSON.parse(
+    JSON.stringify(
+      rule,
+      (k, v) => ((k === "else" || k === "otherwise") && Array.isArray(v) && !v.length ? undefined : v),
+    ),
+  );
 
 // --- Choosing a value ---
 
