@@ -661,17 +661,17 @@ export class Automations {
       values[`automation/active/${kept.id}`] = !!runs &&
         were.some((w) => !!w.run && w.kept.hash === kept.hash);
       if (!runs) {
-        for (const was of were) this.#cancel(was, "it was switched off");
+        for (const was of were) this.#cancel(was, "Disabled");
         continue;
       }
       // A copy there is no longer, because the rule was changed to make fewer, stops.
       for (const was of were) {
-        if (!copies.some((c) => keyOf(c.label) === was.key)) this.#cancel(was, "it was changed");
+        if (!copies.some((c) => keyOf(c.label) === was.key)) this.#cancel(was, "Rule changed");
       }
       for (const { label, compiled } of copies) this.#enliven(kept, keyOf(label), label, compiled, before);
     }
     for (const was of before.values()) {
-      if (!this.deps.store.get(was.kept.id)) this.#cancel(was, "it was removed");
+      if (!this.deps.store.get(was.kept.id)) this.#cancel(was, "Rule removed");
     }
     for (const g of new Set([...groups, ...this.#pausedGroups])) {
       values[`automation/paused/${g}`] = this.#pausedGroups.has(g);
@@ -689,7 +689,7 @@ export class Automations {
     // The same rule, naming the same things: it carries on as it was, timers and all.
     const same = was && was.kept.hash === kept.hash &&
       (was.c === compiled || JSON.stringify(was.c) === JSON.stringify(compiled));
-    if (was && !same) this.#cancel(was, "it was changed");
+    if (was && !same) this.#cancel(was, "Rule changed");
     const live: Live = same ? was : {
       kept,
       key,

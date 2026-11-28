@@ -10,6 +10,7 @@
 // rule may be proposed only when, as well, every value it could set is one both the agent and the person
 // asking could set by hand. So nobody gets a rule to do for them what they may not do themselves.
 
+import { RULE_EXAMPLES } from "./automations/examples.ts";
 import type { Proposed } from "./agent_acts.ts";
 import type { Looked, Looking } from "./agent_tools.ts";
 import type { At } from "./automations/evaluate.ts";
@@ -239,7 +240,11 @@ Example: walk-in music on Sunday morning, faded in.
 { "kind": "automation", "name": "Sunday walk-in",
   "when": [{ "at": "08:45", "days": ["sun"] }],
   "if": { "key": "tag/flag/service-live", "is": false },
-  "do": [{ "key": "<the music channel's level>", "value": -20, "over": 8 }] }`;
+  "do": [{ "key": "<the music channel's level>", "value": -20, "over": 8 }] }
+
+Complete rules, one for each thing the format can say. The device names in them are made up. Use find_values
+for the real names on this hub.
+${RULE_EXAMPLES.map((e) => `${e.about}:\n${JSON.stringify(e.rule)}`).join("\n")}`;
 
 /** The rule tools on offer in a run. */
 export function ruleTools(l: Looking, acts: boolean): Tool[] {
