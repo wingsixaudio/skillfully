@@ -37,6 +37,54 @@
       "writable": false
     },
     {
+      "key": "time/next/starts",
+      "title": "Next time starts",
+      "description": "When the next time on the plan starts, as a date and time. A plan can have several times: a rehearsal, a run-through, one service or more. This is the first that has not started. Empty when there is none.",
+      "kind": "text",
+      "writable": false
+    },
+    {
+      "key": "time/next/ends",
+      "title": "Next time ends",
+      "description": "When that time ends. Empty when the plan does not say.",
+      "kind": "text",
+      "writable": false
+    },
+    {
+      "key": "time/next/kind",
+      "title": "Next time kind",
+      "description": "What that time is: rehearsal, service or other. Empty when there is none.",
+      "kind": "text",
+      "writable": false
+    },
+    {
+      "key": "time/next/name",
+      "title": "Next time name",
+      "description": "What the plan calls that time, when it has a name.",
+      "kind": "text",
+      "writable": false
+    },
+    {
+      "key": "time/now/kind",
+      "title": "Time under way",
+      "description": "The kind of the time that is under way now, by the clock: rehearsal, service or other. Empty between times.",
+      "kind": "text",
+      "writable": false
+    },
+    {
+      "key": "time/now/name",
+      "title": "Time under way name",
+      "kind": "text",
+      "writable": false
+    },
+    {
+      "key": "time/now/ends",
+      "title": "Time under way ends",
+      "description": "When the time that is under way ends. Empty between times, and when the plan does not say.",
+      "kind": "text",
+      "writable": false
+    },
+    {
       "key": "now/running",
       "title": "Plan running",
       "description": "True while an item of the plan is on.",
@@ -99,6 +147,13 @@
       "key": "now/item/started",
       "title": "Item started",
       "description": "When the item that is on began, as a date and time. Empty when nothing is on.",
+      "kind": "text",
+      "writable": false
+    },
+    {
+      "key": "now/item/part",
+      "title": "Item part",
+      "description": "Where the plan puts the item that is on: before, during or after the occasion itself. Doors opening is before; music as people leave is after. Empty when nothing is on.",
       "kind": "text",
       "writable": false
     },

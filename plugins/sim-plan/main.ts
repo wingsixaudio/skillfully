@@ -1,4 +1,4 @@
-// The simulated plan: an order of eight items that lives in memory, and a place in it.
+// The simulated plan: an order of nine items that lives in memory, and a place in it.
 //
 // It is the smallest driver that offers the `plan` capability, and the one tests use, so that nothing
 // which follows a plan depends on a planning service being reachable. It keeps its own place in the
@@ -14,10 +14,18 @@ interface Item {
   key?: string;
   /** Seconds. */
   length: number;
+  part?: "before" | "after";
+}
+interface Time {
+  kind: "rehearsal" | "service" | "other";
+  name: string;
+  starts: string;
+  ends: string;
 }
 
 const TITLE = "Sunday morning";
 const ITEMS: Item[] = [
+  { title: "Doors open", kind: "item", length: 600, part: "before" },
   { title: "Welcome", kind: "item", length: 120 },
   { title: "Songs", kind: "header", length: 0 },
   { title: "First song", kind: "song", key: "G", length: 270 },
@@ -25,7 +33,7 @@ const ITEMS: Item[] = [
   { title: "Announcements video", kind: "media", length: 150 },
   { title: "Talk", kind: "item", length: 1800 },
   { title: "Closing song", kind: "song", key: "E", length: 240 },
-  { title: "Dismissal", kind: "item", length: 60 },
+  { title: "Dismissal", kind: "item", length: 60, part: "after" },
 ];
 
 /** The next Sunday at ten in the morning, by this computer's clock. */
@@ -38,13 +46,30 @@ function nextStart(from: Date): string {
 
 const read = new Date().toISOString();
 const starts = nextStart(new Date());
+const from = (iso: string, hours: number) => new Date(Date.parse(iso) + hours * 3_600_000).toISOString();
+// A rehearsal three evenings before, a run-through that morning, and the service itself.
+const TIMES: Time[] = [
+  { kind: "rehearsal", name: "Rehearsal", starts: from(starts, -63), ends: from(starts, -61) },
+  { kind: "other", name: "Run-through", starts: from(starts, -2), ends: from(starts, -1) },
+  { kind: "service", name: "", starts, ends: from(starts, 1.25) },
+];
 /** 0 before the first item, 1 to ITEMS.length while one is on, one more than that after the last. */
 let place = 0;
 let started = "";
 
 function state(): Values {
   const on = ITEMS[place - 1], after = ITEMS[place];
+  const now = Date.now();
+  const next = TIMES.find((t) => Date.parse(t.starts) > now);
+  const under = TIMES.find((t) => Date.parse(t.starts) <= now && now < Date.parse(t.ends));
   return {
+    "plan/time/next/starts": next?.starts ?? "",
+    "plan/time/next/ends": next?.ends ?? "",
+    "plan/time/next/kind": next?.kind ?? "",
+    "plan/time/next/name": next?.name ?? "",
+    "plan/time/now/kind": under?.kind ?? "",
+    "plan/time/now/name": under?.name ?? "",
+    "plan/time/now/ends": under?.ends ?? "",
     "plan/next/title": TITLE,
     "plan/next/starts": starts,
     "plan/updated": read,
@@ -57,20 +82,33 @@ function state(): Values {
     "plan/now/item/key": on?.key ?? "",
     "plan/now/item/length": on?.length ?? 0,
     "plan/now/item/started": on ? started : "",
+    "plan/now/item/part": on ? (on.part ?? "during") : "",
     "plan/now/next/title": after?.title ?? "",
     "plan/now/next/kind": after?.kind ?? "",
   };
 }
 
-const MOVES: Record<string, () => number> = {
+const MOVES: Partial<Record<string, () => number>> = {
   "plan/now/advance": () => Math.min(place + 1, ITEMS.length + 1),
   "plan/now/back": () => Math.max(place - 1, 0),
   "plan/now/restart": () => 0,
 };
 
+let told: Values = {};
+/** Tell the hub what is different from what it was last told. */
+function tell(): void {
+  const now = state();
+  const changed = Object.fromEntries(Object.entries(now).filter(([key, value]) => told[key] !== value));
+  told = now;
+  if (Object.keys(changed).length) link.changed(changed);
+}
+
 const link = runPlugin(manifest, {
-  start() {},
-  fullState: state,
+  start() {
+    // A time starts or ends by the clock, with nobody pressing anything.
+    setInterval(tell, 1000);
+  },
+  fullState: () => (told = state()),
   command(set): CommandOutcome {
     const out: CommandOutcome = { values: {}, errors: {} };
     const before = state();
@@ -90,9 +128,7 @@ const link = runPlugin(manifest, {
       }
     }
     // What moving the place changed is reported like any change at a device.
-    const after = state();
-    const changed = Object.fromEntries(Object.entries(after).filter(([key, value]) => before[key] !== value));
-    if (Object.keys(changed).length) link.changed(changed);
+    tell();
     return out;
   },
 });

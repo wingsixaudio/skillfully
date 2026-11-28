@@ -187,9 +187,12 @@ up, not for running a service.
 
 Not everything a hub connects to is a device. The `plan` capability (`capabilities/plan.json`) describes the
 order of an occasion and where it has got to: the next occasion and when it starts, whether a plan is running,
-and the item that is on now with its number, title, kind, key, length and the item after it. A driver for a
-planning service offers these as ordinary values, so a canvas shows them and a rule fires on them with nothing
-added to the hub: `When Item kind becomes "song"`, or a flag that follows `plan/now/running`.
+the item that is on now with its number, title, kind, key, length and part, the item after it, and the plan's
+times: the next one that has not started and the one under way, each with its kind. These are the plan's own
+facts. What a team makes of them (when the service is live, what happens before a rehearsal) is a rule the
+team writes. A driver for a planning service offers these as ordinary values, so a canvas shows them and a
+rule fires on them with nothing added to the hub: `When Item kind becomes "song"`, or a flag that follows
+`plan/now/running`.
 
 How the place in the order is known is the driver's to say (`plan/now/by`): `button` when it keeps the place
 itself and offers Next, Back and Start over as actions, `clock` when it works the place out from the start

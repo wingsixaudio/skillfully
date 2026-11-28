@@ -2,7 +2,7 @@
   "kind": "driver",
   "id": "sim-plan",
   "name": "Simulated plan",
-  "description": "A pretend plan held in memory: eight items, with songs, a talk and a video. It keeps its own place in the order, moved with Next, Back and Start over. Used for tests, and for trying screens and rules that follow a plan without a planning service.",
+  "description": "A pretend plan held in memory: nine items, with songs, a talk and a video, and three times: a rehearsal, a run-through and a service. It keeps its own place in the order, moved with Next, Back and Start over. Used for tests, and for trying screens and rules that follow a plan without a planning service.",
   "version": "0.1.0",
   "contract": "1",
   "runtime": "deno",
