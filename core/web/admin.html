@@ -62,6 +62,11 @@
           <button class="small quiet" id="newAutomation" style="margin-top:14px">New automation</button>
           <p class="msg" id="autoMsg" role="status"></p>
         </section>
+        <section class="card" id="secSaved" hidden>
+          <h2>Saved values</h2>
+          <p class="dim">Values stored by Save steps, by name. A Restore step sets them back. Saved values that no approved automation uses can be removed.</p>
+          <div id="autoSaved"></div>
+        </section>
       </div>
       <div class="place" data-place="automations/edit" hidden>
         <section class="card" id="ruleEditor">

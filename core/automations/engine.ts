@@ -34,6 +34,7 @@ import {
 import { Catalog } from "./catalog.ts";
 import { Links, MAX_DEPTH } from "./links.ts";
 import { Names } from "./naming.ts";
+import { Saved } from "./saved.ts";
 import { copiesOf } from "./ranges.ts";
 import {
   asksTheTime,
@@ -47,7 +48,7 @@ import {
   same,
   type Tri,
 } from "./evaluate.ts";
-import { GROUP, LIMITS, type Rule, type Scale } from "./format.ts";
+import { GROUP, LIMITS, type Rule, savedNames, type Scale } from "./format.ts";
 import type { KeptRule, RuleStore } from "./store.ts";
 import { conditionWords, eachWords, sentence, shown, stepWords, triggerWords } from "./words.ts";
 
@@ -200,8 +201,19 @@ export interface RuleView {
   rule: Rule;
 }
 
-/** Where what a rule saved is kept, by the name it was saved under. */
-const SAVED = "automations.saved.";
+/** A saved set, for the page that lists them. */
+export interface SavedView {
+  name: string;
+  at?: string;
+  /** The rule that last saved under this name: its name, or its id when the rule is gone. */
+  by?: string;
+  count: number;
+  /** The first of what it holds, in words. */
+  values: string[];
+  usedBy: string[];
+}
+/** How many of a saved set's values are sent to the page. */
+const SAVED_SHOWN = 12;
 
 export class Automations {
   #live = new Map<string, Live>();
@@ -235,6 +247,7 @@ export class Automations {
     },
     tuning: AutomationTuning = {},
   ) {
+    this.#saved = new Saved(deps.kept);
     this.#names = new Names(deps);
     this.#catalog = new Catalog(deps, this.#names);
     // What a link needs of the engine: to read and set values, to know when to hold off, and to say what it did.
@@ -324,6 +337,7 @@ export class Automations {
   #names: Names;
   #catalog: Catalog;
   #links: Links<Live>;
+  #saved: Saved;
   #name = (at: At): string => this.#names.name(at);
   #nameEach = (at: At): string => this.#names.nameEach(at);
 
@@ -547,6 +561,41 @@ export class Automations {
   views(): RuleView[] {
     const running = new Set([...this.#live.values()].filter((l) => l.run).map((l) => l.kept.id));
     return [...this.#views.values()].map((v) => ({ ...v, active: running.has(v.id) }));
+  }
+  /**
+   * What save steps have kept: each name, when it was last saved and by which rule, what it holds, and the
+   * approved rules that save under it or restore from it.
+   */
+  savedSets(): SavedView[] {
+    const users = new Map<string, string[]>();
+    for (const v of this.#views.values()) {
+      for (const name of savedNames(v.rule)) users.set(name, [...(users.get(name) ?? []), v.name]);
+    }
+    return this.#saved.all().map((set) => ({
+      name: set.name,
+      ...(set.at ? { at: set.at } : {}),
+      ...(set.by ? { by: this.#views.get(set.by)?.name ?? set.by } : {}),
+      count: set.values.length,
+      values: set.values.slice(0, SAVED_SHOWN).map((v) => `${this.#name(v)}: ${shown(v.value)}`),
+      usedBy: users.get(set.name) ?? [],
+    }));
+  }
+
+  /** Remove a saved set no approved rule names. Says why not when it cannot. */
+  forget(name: string, who: { actor?: string; via: string }): string | null {
+    const set = this.savedSets().find((s) => s.name === name);
+    if (!set) return "Saved values not found.";
+    if (set.usedBy.length) return `Used by ${set.usedBy.join(", ")}.`;
+    this.#saved.remove(name);
+    this.deps.log.append({
+      type: "skillfully.automation.saved_removed",
+      source: "core",
+      subject: `${HUB_DEVICE}:automation/saved/${name}`,
+      actor: who.actor,
+      via: who.via,
+      data: { name, values: set.count },
+    });
+    return null;
   }
   get paused(): { all: boolean; groups: Record<string, boolean> } {
     const groups: Record<string, boolean> = {};
@@ -983,7 +1032,7 @@ export class Automations {
         : "save" in s
         ? [{ save: s.save.map((m) => ({ device: m.device, key: m.key })), as: s.as }]
         : "restore" in s
-        ? this.#saved(s.as, s.restore).map(({ at, value }) => ({
+        ? this.#saved.of(s.as, s.restore).map(({ at, value }) => ({
           device: at.device,
           key: at.key,
           value,
@@ -1019,19 +1068,6 @@ export class Automations {
       depth: run.depth,
     });
     return r.ok ? undefined : r.error.message;
-  }
-
-  /** Of these values, the ones saved under a name, each with what was saved. */
-  #saved(name: string, of: At[]): { at: At; value: Value }[] {
-    let all: { device: string; key: string; value: Value }[] = [];
-    try {
-      all = JSON.parse(this.deps.kept.get(SAVED + name) ?? "[]");
-    } catch { /* nothing that can be read was saved */ }
-    const by = new Map(all.map((x) => [`${x.device}\n${x.key}`, x.value]));
-    return of.flatMap((at) => {
-      const value = by.get(`${at.device}\n${at.key}`);
-      return value === undefined ? [] : [{ at, value }];
-    });
   }
 
   /** Wait for a time, or less if the run is woken. */
@@ -1072,17 +1108,14 @@ export class Automations {
           run.waiting = false;
         }
       } else if ("save" in s) {
-        // What the hub cannot vouch for is not saved: putting back a guess would be worse than leaving it.
-        const now = s.save.flatMap((at) => {
-          const value = this.#read(at);
-          return value === undefined ? [] : [{ device: at.device, key: at.key, value }];
-        });
-        if (!now.length) return `Nothing to save as "${s.as}": none of those values is known`;
-        this.deps.kept.set(SAVED + s.as, JSON.stringify(now));
+        const listed = s.save.map((at) => ({ at, value: this.#read(at) }));
+        if (!this.#saved.put(s.as, listed, live.kept.id, this.#clockNow())) {
+          return `Nothing to save as "${s.as}": none of those values is known`;
+        }
       } else if ("restore" in s) {
-        if (this.deps.kept.get(SAVED + s.as) === undefined) return `Nothing is saved as "${s.as}"`;
+        if (!this.#saved.has(s.as)) return `Nothing is saved as "${s.as}"`;
         // All at once, like any steps done together. A value that was not saved is left where it is.
-        const back = this.#saved(s.as, s.restore).map(({ at, value }): CAct => ({
+        const back = this.#saved.of(s.as, s.restore).map(({ at, value }): CAct => ({
           at,
           does: "set",
           value,

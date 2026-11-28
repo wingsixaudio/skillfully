@@ -759,6 +759,45 @@ function drawAutomations(a) {
     item.append(row);
     box.append(item);
   }
+
+  // What Save steps have stored. Shown only when there is something.
+  const saved = a.saved || [];
+  $("secSaved").hidden = !saved.length;
+  const sets = $("autoSaved");
+  sets.innerHTML = "";
+  for (const set of saved) {
+    const item = el("div", { className: "item" }, el("h3", { textContent: set.name }));
+    const chips = el("div");
+    chips.append(
+      el("span", { className: "chip", textContent: set.count === 1 ? "1 value" : set.count + " values" }),
+    );
+    if (set.at) {
+      chips.append(
+        el("span", { className: "chip", textContent: "Saved " + new Date(set.at).toLocaleString() }),
+      );
+    }
+    if (set.by) chips.append(el("span", { className: "chip", textContent: "By " + set.by }));
+    item.append(chips);
+    if (set.values.length) {
+      const more = set.count - set.values.length;
+      item.append(
+        el("p", {
+          className: "help",
+          textContent: set.values.join(", ") + (more > 0 ? ", and " + more + " more" : ""),
+        }),
+      );
+    }
+    if (set.usedBy.length) {
+      item.append(el("p", { className: "help", textContent: "Used by: " + set.usedBy.join(", ") }));
+    } else {
+      const row = el("div", { className: "row", style: "margin-top:8px" });
+      row.append(
+        button("Remove", async () => done(await call("/admin/api/automation/forget", { name: set.name }))),
+      );
+      item.append(row);
+    }
+    sets.append(item);
+  }
 }
 $("newAutomation").onclick = () => go("/admin/automations/new");
 

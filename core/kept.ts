@@ -22,4 +22,18 @@ export class Kept {
       "INSERT INTO kept (name, value) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET value = excluded.value",
     ).run(name, value);
   }
+
+  /** Every name that begins this way, in order. */
+  names(prefix: string): string[] {
+    const rows = this.#db.prepare("SELECT name FROM kept WHERE substr(name, 1, ?) = ? ORDER BY name").all(
+      prefix.length,
+      prefix,
+    ) as { name: string }[];
+    return rows.map((r) => r.name);
+  }
+
+  /** Forget a name. Says whether it was there. */
+  remove(name: string): boolean {
+    return Number(this.#db.prepare("DELETE FROM kept WHERE name = ?").run(name).changes) > 0;
+  }
 }

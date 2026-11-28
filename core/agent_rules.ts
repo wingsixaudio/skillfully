@@ -183,6 +183,8 @@ do     1 to 32 steps, done in order. A step that fails stops the rest.
   { "save": [{ "key": K }, ...], "as": "before-talk" }   remember what those values hold now, under a name
   { "restore": [{ "key": K }, ...], "saved_as": "before-talk", "over": 2 }   put back what was saved under
                                             that name, for those of the listed values that were saved.
+                                            A save writes only the values it lists, so several rules, or
+                                            the copies made by for_each, can share one name.
                                             "over" is optional. The lists may use "range". One rule can
                                             save and another restore: the name is shared by the whole hub
   { "together": [STEP, STEP, ...] }         2 to 256 steps done at the same moment. The next step waits for

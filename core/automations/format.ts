@@ -531,3 +531,18 @@ export function checkRule(candidate: unknown): { ok: true; rule: Rule } | { ok: 
   }
   return problems.length ? { ok: false, problems } : { ok: true, rule: candidate as unknown as Rule };
 }
+
+/** The names a rule saves under or restores from, each once. */
+export function savedNames(rule: Rule): string[] {
+  const names = new Set<string>();
+  const walk = (steps: Step[] | undefined) => {
+    for (const s of steps ?? []) {
+      if ("save" in s) names.add(s.as);
+      else if ("restore" in s) names.add(s.saved_as);
+      else if ("then" in s) (walk(s.then), walk(s.else));
+    }
+  };
+  walk(rule.do);
+  walk(rule.otherwise);
+  return [...names];
+}
