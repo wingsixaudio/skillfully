@@ -328,7 +328,7 @@
           }
         },
         {
-          "title": "A countdown to a time of day, such as when a service starts. After it, it counts up",
+          "title": "A countdown to a time of day, or to a date and time a device holds. After it, it counts up",
           "type": "object",
           "additionalProperties": false,
           "required": ["type", "at", "until"],
@@ -337,9 +337,16 @@
             "at": { "$ref": "#/$defs/at" },
             "title": { "$ref": "#/$defs/text" },
             "until": {
-              "description": "The time of day, on a 24-hour clock: \"10:30\", \"18:00\".",
-              "type": "string",
-              "pattern": "^([01]?[0-9]|2[0-3]):[0-5][0-9]$"
+              "description": "What it counts down to. A time of day on a 24-hour clock (\"10:30\", \"18:00\"), or a value of a device that holds a date and time, such as when the next time on a plan starts.",
+              "oneOf": [
+                { "type": "string", "pattern": "^([01]?[0-9]|2[0-3]):[0-5][0-9]$" },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["key"],
+                  "properties": { "key": { "$ref": "#/$defs/key" }, "device": { "type": "string" } }
+                }
+              ]
             }
           }
         },

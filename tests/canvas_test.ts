@@ -108,6 +108,12 @@ Deno.test("what is wrong with a canvas is said in words, and the schema refuses 
       canvas([{ type: "light", at: [1, 1], key: "a/b", is: { on: true } }]),
     ],
     ['needs "until"', canvas([{ type: "countdown", at: [1, 1], until: "25:00" }])],
+    // A countdown can count to a value, named as any value to show is.
+    ["needs a key such as", canvas([{ type: "countdown", at: [1, 1], until: { key: "nothing" } }])],
+    [
+      'has "value", which is not something',
+      canvas([{ type: "countdown", at: [1, 1], until: { key: "plan/time/next/starts", value: 1 } }]),
+    ],
     ['needs "page"', canvas([{ type: "goto", at: [1, 1] }])],
     [
       'goes to the page "Lights", which this canvas does not have',
@@ -177,6 +183,11 @@ Deno.test("what is wrong with a canvas is said in words, and the schema refuses 
           { type: "meter", at: [2, 3, 3, 1], key: "generic/reading/volume_level", min: 0, max: 100 },
           { type: "light", at: [2, 4, 3, 1], key: "generic/reading/recording", is: "yes", color: "red" },
           { type: "countdown", at: [1, 6, 4, 2], until: "10:30", title: "Service starts" },
+          {
+            type: "countdown",
+            at: [1, 9, 4, 2],
+            until: { key: "plan/time/next/starts", device: "sim-plan" },
+          },
           { type: "goto", at: [1, 8, 2, 1], page: "Lights" },
         ],
       },

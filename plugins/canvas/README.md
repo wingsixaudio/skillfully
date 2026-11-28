@@ -108,21 +108,21 @@ pages and pieces, for a computer or a monitor:
 
 Every piece has `type` and `at`. A piece tied to a device has a `key`, and may name a `device`.
 
-| Type        | What it is                                                              | Its own words                                                    |
-| ----------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `label`     | Words on the canvas                                                     | `text`, `size` (`small`, `normal`, `large`)                      |
-| `readout`   | A value, shown                                                          | `key`, `device`, `title`                                         |
-| `button`    | Triggers an action, or sets a value to one thing. With `steps`, several | `key`, `device`, `title`, `value`, `lit`, `color`, `steps`       |
-| `toggle`    | A switch between two values                                             | `key`, `device`, `title`, `on`, `off`, `color`                   |
-| `slider`    | A value you drag. Taller than wide it stands up, otherwise it lies down | `key`, `device`, `title`, `min`, `max`, `step`, `sends`, `shows` |
-| `stepper`   | A number with a button each side, down and up by a step                 | `key`, `device`, `title`, `min`, `max`, `step`, `sends`, `shows` |
-| `choice`    | One of a few, in a row, with the one in use lit                         | `key`, `device`, `title`, `options`, `sends`, `shows`, `color`   |
-| `meter`     | A number shown as a bar, for looking at. Taller than wide it stands up  | `key`, `device`, `title`, `min`, `max`, `color`                  |
-| `light`     | Lit while a value is one thing: on air, recording, live, muted          | `key`, `device`, `title`, `is`, `color`                          |
-| `goto`      | A button that goes to another page of this canvas                       | `page`, `title`, `color`                                         |
-| `countdown` | Counts down to a time of day, then counts up                            | `until`, `title`                                                 |
-| `clock`     | The time                                                                | `title`, `seconds`                                               |
-| `group`     | Pieces placed together, which can repeat                                | `title`, `pieces`, `repeat`                                      |
+| Type        | What it is                                                               | Its own words                                                    |
+| ----------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| `label`     | Words on the canvas                                                      | `text`, `size` (`small`, `normal`, `large`)                      |
+| `readout`   | A value, shown                                                           | `key`, `device`, `title`                                         |
+| `button`    | Triggers an action, or sets a value to one thing. With `steps`, several  | `key`, `device`, `title`, `value`, `lit`, `color`, `steps`       |
+| `toggle`    | A switch between two values                                              | `key`, `device`, `title`, `on`, `off`, `color`                   |
+| `slider`    | A value you drag. Taller than wide it stands up, otherwise it lies down  | `key`, `device`, `title`, `min`, `max`, `step`, `sends`, `shows` |
+| `stepper`   | A number with a button each side, down and up by a step                  | `key`, `device`, `title`, `min`, `max`, `step`, `sends`, `shows` |
+| `choice`    | One of a few, in a row, with the one in use lit                          | `key`, `device`, `title`, `options`, `sends`, `shows`, `color`   |
+| `meter`     | A number shown as a bar, for looking at. Taller than wide it stands up   | `key`, `device`, `title`, `min`, `max`, `color`                  |
+| `light`     | Lit while a value is one thing: on air, recording, live, muted           | `key`, `device`, `title`, `is`, `color`                          |
+| `goto`      | A button that goes to another page of this canvas                        | `page`, `title`, `color`                                         |
+| `countdown` | Counts down to a time of day or to a time a device holds, then counts up | `until`, `title`                                                 |
+| `clock`     | The time                                                                 | `title`, `seconds`                                               |
+| `group`     | Pieces placed together, which can repeat                                 | `title`, `pieces`, `repeat`                                      |
 
 - **`key`** is a value or an action of a device, as the Controls screen lists them: the kind of device, a
   slash, then the value. `console/input/1/bus/2/level`, `switch/outlet/3/on`, `generic/ready/lamp_on`.
@@ -234,6 +234,9 @@ The canvas's name at the top opens the list of canvases, and "New canvas" at the
 add them, with "Blank canvas" and ready-made ones to start from. Someone who may arrange canvases has an Edit
 button on each one; Edit works on the layout being shown; Desktop and Mobile switch between them while
 arranging too. Choosing Desktop for a canvas with no desktop layout offers to create one.
+
+`until` can also be a value that holds a date and time: `{ "key": "plan/time/next/starts" }` counts down to
+the next time on a plan, and follows it when the plan changes. While the device holds no time it shows a dash.
 
 - **Choose, then drag.** A first touch chooses a piece. Dragging a chosen piece moves it by whole cells, and
   dragging its corner sizes it. The arrow keys move it, and with Shift they size it.

@@ -708,8 +708,18 @@
           field(
             "Target time",
             text(
-              p.until,
-              (v) => /^([01]?\d|2[0-3]):[0-5]\d$/.test(v.trim()) && change((x) => (x.until = v.trim())),
+              typeof p.until === "string" ? p.until : p.until.key,
+              // A time of day, or the name of a value that holds a date and time.
+              (v) =>
+                /^([01]?\d|2[0-3]):[0-5]\d$/.test(v.trim())
+                  ? change((x) => (x.until = v.trim()))
+                  : /^[a-z][a-z0-9-]*\/\S+$/.test(v.trim()) &&
+                    change((
+                      x,
+                    ) => (x.until = {
+                      ...(x.until && x.until.device ? { device: x.until.device } : {}),
+                      key: v.trim(),
+                    })),
               {
                 id: "setUntil",
                 placeholder: "10:30",
@@ -719,7 +729,8 @@
           ),
           el("p", {
             className: "hint",
-            textContent: "24-hour time (HH:MM). Counts up after the target time.",
+            textContent:
+              "24-hour time (HH:MM), or a value that holds a date and time, such as plan/time/next/starts. Counts up after the target time.",
           }),
         );
       }
