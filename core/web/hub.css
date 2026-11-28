@@ -591,6 +591,12 @@ button:disabled {
 }
 
 /* The page where a rule is written (rules.js): triggers, conditions and steps as rows of blanks. */
+/* On a computer's screen it takes more of the width, so that a row with a range and limits stays one line. */
+@media (min-width: 1100px) {
+  body:has([data-place="automations/edit"]:not([hidden])) main.wide {
+    max-width: 1040px;
+  }
+}
 .rule-top {
   display: grid;
   gap: 0 16px;
