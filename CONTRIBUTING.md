@@ -17,6 +17,11 @@ Every plugin is a folder in `plugins/` with a `plugin.json`. Check it with
 Before you open a pull request, run `deno task test`. Every pull request is also checked automatically:
 formatting, lint, every plugin, every test, and every driver against the contract.
 
+Each night the same tests also run several times over on every system with every processor kept busy
+(`.github/workflows/soak.yml`). That is where a test that only fails on a slow machine is found. To try one
+that way yourself: `tools/under-load.sh deno task test`. A test should wait for an outcome (`until(...)`) and
+never for an amount of time.
+
 ## A capability
 
 A capability is a shared vocabulary: "a soundboard has inputs, sent to buses at a level". Drivers implement it

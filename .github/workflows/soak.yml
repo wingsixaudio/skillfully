@@ -1,5 +1,8 @@
-# Runs the whole suite five times on every system, each night. A test that
-# only fails sometimes shows up here before it blocks someone's pull request.
+# Each night, on every system: the whole suite twice as it is, then three times with every processor
+# kept busy. And the real-browser test, twice, the same way. A test that only fails sometimes, or only
+# on a slow machine, shows up here before it blocks someone's pull request.
+#
+# Nothing here has access to secrets, and the token it runs with can only read.
 name: Soak
 
 on:
@@ -12,9 +15,9 @@ permissions:
 
 jobs:
   soak:
-    name: Five runs on ${{ matrix.os }}
+    name: Five runs on ${{ matrix.os }}, three under load
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -24,11 +27,56 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - name: Run the suite five times
+      - name: Run the suite twice
         shell: bash
         run: |
-          for run in 1 2 3 4 5; do
+          for run in 1 2; do
             echo "::group::run $run"
             deno task test
             echo "::endgroup::"
           done
+      - name: Run the suite three times with every processor busy
+        shell: bash
+        run: |
+          for run in 1 2 3; do
+            echo "::group::run $run under load"
+            tools/under-load.sh deno task test
+            echo "::endgroup::"
+          done
+
+  browser:
+    name: Real browser under load (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the browser
+        run: |
+          pip install --quiet playwright
+          python -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Fetch what the hub needs before it starts
+        run: deno cache core/main.ts
+      - name: Run the browser test twice with every processor busy
+        run: |
+          for run in 1 2; do
+            echo "::group::run $run under load"
+            mkdir -p "shots/$run"
+            tools/under-load.sh tests/browser/run.sh ${{ matrix.browser }} "shots/$run"
+            echo "::endgroup::"
+          done
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: soak-screens-${{ matrix.browser }}
+          path: shots
+          if-no-files-found: ignore
