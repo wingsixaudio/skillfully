@@ -118,6 +118,11 @@ export interface Rule {
   link?: Ref[];
   /** With `link`: the values keep their distances. Moving one by 3 moves each of the others by 3. */
   relative?: true;
+  /**
+   * Makes this one rule many: a copy for each number, every copy on its own. `{ bus: { from: 1, to: 16 } }`
+   * with `{bus}` in its keys is sixteen rules under one name and one approval. See ranges.ts.
+   */
+  for_each?: Record<string, Span>;
 }
 
 export const LIMITS = {
@@ -135,6 +140,8 @@ export const LIMITS = {
   linked: 256,
   /** The most values one name with a range may stand for, and the most steps done together. */
   ranged: 256,
+  /** The most copies one rule may be made into with for_each. */
+  copies: 64,
 };
 
 export const RULE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -172,6 +179,28 @@ export function checkRule(candidate: unknown): { ok: true; rule: Rule } | { ok: 
    * A name, and the range that goes with it where one is allowed. `places` are names in braces it may use
    * without a range of its own, because the step it is part of has them.
    */
+  // Parts in braces that the whole rule fills in, a copy at a time. They may be used in any key.
+  const each = isObject(candidate) && isObject(candidate.for_each) ? Object.keys(candidate.for_each) : [];
+  const whole = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 99999;
+  /** How many numbers a span stands for, saying what is wrong with it when something is. */
+  const spanCount = (where: string, span: unknown): number => {
+    if (Array.isArray(span)) {
+      if (!span.length || !span.every(whole) || new Set(span).size !== span.length) {
+        say(where, "must list whole numbers from 1, each once");
+      }
+      return span.length || 1;
+    }
+    if (!isObject(span)) {
+      say(where, "must be { from, to } or a list of numbers");
+      return 1;
+    }
+    only(where, span, ["from", "to"]);
+    if (!whole(span.from) || !whole(span.to) || (span.from as number) > (span.to as number)) {
+      say(where, "from and to must be whole numbers from 1, with from no more than to");
+      return 1;
+    }
+    return (span.to as number) - (span.from as number) + 1;
+  };
   const ref = (where: string, o: Record<string, unknown>, ranged = false, places: string[] = []) => {
     const named = typeof o.key === "string" ? [...o.key.matchAll(PLACE)].map((m) => m[1]) : [];
     if (typeof o.key !== "string" || !KEY.test(o.key.replace(PLACE, "1"))) {
@@ -181,7 +210,7 @@ export function checkRule(candidate: unknown): { ok: true; rule: Rule } | { ok: 
       say(where, "device must be a device's ID");
     }
     if (o.range === undefined) {
-      const loose = named.filter((n) => !places.includes(n));
+      const loose = named.filter((n) => !places.includes(n) && !each.includes(n));
       if (loose.length) {
         say(
           where,
@@ -196,26 +225,15 @@ export function checkRule(candidate: unknown): { ok: true; rule: Rule } | { ok: 
     if (!isObject(o.range)) {
       return say(`${where}.range`, "must be { name: { from, to } } or { name: [numbers] }");
     }
-    const whole = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 99999;
     let count = 1;
     for (const [name, span] of Object.entries(o.range)) {
       if (!named.includes(name)) say(`${where}.range`, `the key has no {${name}}`);
-      if (Array.isArray(span)) {
-        if (!span.length || !span.every(whole) || new Set(span).size !== span.length) {
-          say(`${where}.range.${name}`, "must list whole numbers from 1, each once");
-        }
-        count *= span.length || 1;
-      } else if (isObject(span)) {
-        only(`${where}.range.${name}`, span, ["from", "to"]);
-        if (!whole(span.from) || !whole(span.to) || (span.from as number) > (span.to as number)) {
-          say(
-            `${where}.range.${name}`,
-            "from and to must be whole numbers from 1, with from no more than to",
-          );
-        } else count *= (span.to as number) - (span.from as number) + 1;
-      } else say(`${where}.range.${name}`, "must be { from, to } or a list of numbers");
+      if (each.includes(name)) say(`${where}.range`, `{${name}} is already filled in by for_each`);
+      count *= spanCount(`${where}.range.${name}`, span);
     }
-    for (const n of named) if (!(n in o.range)) say(`${where}.range`, `{${n}} needs a range`);
+    for (const n of named) {
+      if (!(n in o.range) && !each.includes(n)) say(`${where}.range`, `{${n}} needs a range`);
+    }
     if (count > LIMITS.ranged) {
       say(`${where}.range`, `stands for ${count} values; the most is ${LIMITS.ranged}`);
     }
@@ -436,7 +454,24 @@ export function checkRule(candidate: unknown): { ok: true; rule: Rule } | { ok: 
   if (!isObject(candidate)) return { ok: false, problems: ["(root): a rule is a JSON object"] };
   const r = candidate;
   const form = "link" in r ? "link" : "follow" in r ? "follow" : "while" in r ? "while" : "when";
-  const shared = ["kind", "name", "note", "group"];
+  const shared = ["kind", "name", "note", "group", "for_each"];
+  if (r.for_each !== undefined) {
+    if (!isObject(r.for_each) || !each.length) {
+      say("for_each", "must be { name: { from, to } } or { name: [numbers] }");
+    } else {
+      let copies = 1;
+      const text = JSON.stringify({ ...r, for_each: undefined });
+      for (const [name, span] of Object.entries(r.for_each)) {
+        if (!/^[a-z][a-z0-9_]{0,23}$/.test(name)) {
+          say("for_each", `${name} must be a short name in lowercase`);
+        } else if (!text.includes(`{${name}}`)) {
+          say(`for_each.${name}`, `no key uses {${name}}, so every copy would be the same`);
+        }
+        copies *= spanCount(`for_each.${name}`, span);
+      }
+      if (copies > LIMITS.copies) say("for_each", `makes ${copies} copies; the most is ${LIMITS.copies}`);
+    }
+  }
   only(
     "(root)",
     r,

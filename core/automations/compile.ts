@@ -141,9 +141,11 @@ export function compile(
   id: string,
   written: Rule,
   world: World,
+  /** Which copy of a rule with for_each this is. The first, when it is not said. */
+  filling?: Record<string, number>,
 ): { compiled?: Compiled; problems: string[]; missing: string[] } {
-  // Names with a range are written out first. From here on the rule has none.
-  const { rule, origins } = writeOut(written);
+  // Names with a range are written out first, and a copy's numbers put in. From here on the rule has neither.
+  const { rule, origins } = writeOut(written, filling);
   const problems: string[] = [], missing = new Set<string>();
   const sources = world.sources();
   const say = (where: string, what: string) =>

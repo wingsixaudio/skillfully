@@ -105,6 +105,14 @@ export function stepWords(s: CStep, name: Namer): string {
   }
 }
 
+/** What a rule is copied for, before its sentence: "For each bus 1 to 16". Nothing when it is one rule. */
+export function eachWords(each?: Record<string, { from: number; to: number } | number[]>): string {
+  const spans = Object.entries(each ?? {}).map(([name, span]) =>
+    `each ${name} ${Array.isArray(span) ? span.join(", ") : `${span.from} to ${span.to}`}`
+  );
+  return spans.length ? `For ${spans.join(" and ")}: ` : "";
+}
+
 /** The whole rule as a sentence, in whichever of its four forms it is written. */
 export function sentence(c: Compiled, name: Namer): string {
   const list = (steps: CStep[]) => steps.map((s) => stepWords(s, name)).join(", then ");
@@ -152,7 +160,11 @@ export function sentence(c: Compiled, name: Namer): string {
   }
   // Triggers written out from one name with a range read the same, and are said once, as any of them.
   const said = [
-    ...new Set(c.triggers.map((t) => ("at" in t && t.at.of ? "any of " : "") + triggerWords(t, name))),
+    ...new Set(
+      c.triggers.map((t) =>
+        ("at" in t && t.at.of && t.at.of.count > 1 ? "any of " : "") + triggerWords(t, name)
+      ),
+    ),
   ];
   const when = said.length ? "When " + said.join(", or when ") : "When it is run";
   const cond = c.cond ? `, if ${conditionWords(c.cond, name)}` : "";

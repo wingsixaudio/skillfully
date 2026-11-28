@@ -281,6 +281,13 @@ back after. The hub keeps what was saved in its database. A restore lists the va
 reach is known when it is approved and does not depend on what happens to have been saved; of those, it sets
 the ones that were. A value the hub could not vouch for when saving is not saved.
 
+`for_each` is the other way one rule covers many things. Where a range makes many values act as one group,
+`for_each` makes the rule itself many: `"for_each": { "bus": { "from": 1, "to": 16 } }` with `{bus}` in its
+keys is sixteen copies under one name and one approval. Each copy is live on its own, with its own triggers,
+waits, queue and run limit, and the log says which copy did what. What the rule can touch, shown at approval,
+is everything any copy can. What is wrong with one copy is wrong with the rule, and it runs only when every
+copy can. Stopping, pausing, enabling and Test mode are the rule's, and so every copy's. Up to 64 copies.
+
 Time is the hub's own clock. A schedule fires once when the clock reaches its minute. One that passes while
 the hub is off is not run late, and is written to the log as missed. A fade is the hub sending steps toward
 the target thirty times a second. Anyone else setting that value, or already asking to, ends the fade where
