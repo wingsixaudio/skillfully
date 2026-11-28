@@ -304,12 +304,13 @@ How a rule comes to run:
    on a file that has since changed. The hub runs rules from its database, never from the file.
 4. **It is enabled,** or put in **Test mode**, where it watches the real hub and logs what it would have sent.
 
-The page where a rule is written (`core/web/rules.js`) is a form over that same JSON document: triggers,
-conditions and steps are rows, and each blank is filled from a list of what the hub really has, so a rule made
-there names only values that exist and compares them only with what they can hold. The summary sentence is
-worked out by the hub as the rule is written (`automation/preview`), by the same code that will check it when
-it is saved. A rule that uses more than the form shows, such as conditions inside conditions, opens as JSON,
-whole. The form is a convenience and is not trusted: the hub checks every saved rule as before.
+The page where a rule is written (`core/web/rules.js`, with its parts in `rules-pieces.js` and
+`rules-rows.js`) is a form over that same JSON document: triggers, conditions and steps are rows, and each
+blank is filled from a list of what the hub really has, so a rule made there names only values that exist and
+compares them only with what they can hold. The summary sentence is worked out by the hub as the rule is
+written (`automation/preview`), by the same code that will check it when it is saved. A rule that uses more
+than the form shows, such as conditions inside conditions, opens as JSON, whole. The form is a convenience and
+is not trusted: the hub checks every saved rule as before.
 
 The format is said in three places, and tests hold them to each other (`tests/automation_schema_test.ts`). The
 checker in `core/automations/format.ts` is the authority. `contract/v1/automation.schema.json` is the same
@@ -336,9 +337,10 @@ Rules are values too. The hub's device offers `automation/run/<id>`, `automation
 `automation/active/<id>`, `automation/paused` and `automation/paused/<group>`, so a canvas button can run a
 rule and a canvas switch can pause a group. Running a rule that does not run says why.
 
-The code is in `core/automations/`: `format.ts` (what a rule may say), `compile.ts` (settling names and
-working out reach), `evaluate.ts` (true, false, unknown), `engine.ts` (running them), `store.ts` (proposals
-and approvals) and `words.ts` (a rule as a sentence).
+The code is in `core/automations/`: `format.ts` (what a rule may say), `ranges.ts` (writing ranges out),
+`compile.ts` (settling names and working out reach), `evaluate.ts` (true, false, unknown), `engine.ts`
+(running them), `links.ts` (values kept together), `catalog.ts` (the values a rule can name), `naming.ts`
+(what a value is called), `store.ts` (proposals and approvals) and `words.ts` (a rule as a sentence).
 
 The agent has tools for rules (`core/agent_rules.ts`): list and read the ones in reach, read how a rule is
 written, try a draft against how the hub stands right now, and ask for one to be proposed. A proposal needs

@@ -31,7 +31,10 @@ import {
   waitsIn,
   type World,
 } from "./compile.ts";
-import { copiesOf, namesOf, type Ranged } from "./ranges.ts";
+import { Catalog } from "./catalog.ts";
+import { Links, MAX_DEPTH } from "./links.ts";
+import { Names } from "./naming.ts";
+import { copiesOf } from "./ranges.ts";
 import {
   asksTheTime,
   asNumber,
@@ -44,11 +47,10 @@ import {
   same,
   type Tri,
 } from "./evaluate.ts";
-import { GROUP, LIMITS, type Ref, type Rule, type Scale } from "./format.ts";
+import { GROUP, LIMITS, type Rule, type Scale } from "./format.ts";
 import type { KeptRule, RuleStore } from "./store.ts";
 import { conditionWords, eachWords, sentence, shown, stepWords, triggerWords } from "./words.ts";
 
-export const MAX_DEPTH = 8;
 const RATE_WINDOW_MS = 10_000;
 /** Why the hub is acting: its own name in the log, never a person's. */
 const HUB = { actor: "hub", via: "automation" };
@@ -198,34 +200,8 @@ export interface RuleView {
   rule: Rule;
 }
 
-/** A value as a page offers it to choose from. */
-export interface ValueAbout {
-  device: string;
-  deviceName: string;
-  key: string;
-  label: string;
-  kind: "number" | "text" | "boolean" | "trigger";
-  writable: boolean;
-  unit?: string;
-  min?: number;
-  max?: number;
-  options?: string[];
-  now?: Value;
-  /** No other device has a value of this name, so a rule can leave the device out. */
-  only: boolean;
-  /** The name with its numbered parts in braces, and what each is here: what a range is made from. */
-  pattern?: string;
-  parts?: { name: string; at: number }[];
-  /** Answering for a name with a range: how many values it stands for, and which one it was asked as. */
-  ranged?: number;
-  asked?: number;
-}
 /** Where what a rule saved is kept, by the name it was saved under. */
 const SAVED = "automations.saved.";
-/** How long after a link sets a value the same value arriving from the device is taken as that set. */
-const LINK_ECHO_MS = 2000;
-/** How many values one search answers with. */
-const VALUES_SHOWN = 40;
 
 export class Automations {
   #live = new Map<string, Live>();
@@ -259,6 +235,25 @@ export class Automations {
     },
     tuning: AutomationTuning = {},
   ) {
+    this.#names = new Names(deps);
+    this.#catalog = new Catalog(deps, this.#names);
+    // What a link needs of the engine: to read and set values, to know when to hold off, and to say what it did.
+    this.#links = new Links<Live>({
+      source: (id) => deps.devices.source(id),
+      limits: (source, key) => deps.capabilities.resolve(source.capabilities, key) ?? undefined,
+      read: (at) => this.#read(at),
+      paused: (live) => this.#isPaused(live),
+      holds: (live, cond) => this.#is(live, cond),
+      halt: (live, why) => this.#halt(live, why),
+      log: (type, live, run, data) => this.#log(type, live, run, data),
+      ran: (live) => {
+        const at = new Date().toISOString();
+        deps.store.ran(live.kept.id, at);
+        const view = this.#views.get(live.kept.id);
+        if (view) view.lastRan = at;
+      },
+      name: (at) => this.#name(at),
+    });
     this.#second = tuning.secondMs ?? 1000;
     this.#clockNow = tuning.now ?? (() => new Date());
   }
@@ -326,64 +321,15 @@ export class Automations {
     return source && source.status === "running" ? source.state.get(at.key) : undefined;
   };
 
-  #name = (at: At): string => {
-    const source = this.deps.devices.source(at.device);
-    // Written out from a name with a range, it is said as that: "Mute (input 1 to 8)".
-    if (at.of && at.of.count > 1 && source) {
-      const words = this.#described(source, at.key, at.of) || at.of.key;
-      return at.device === HUB_DEVICE ? words : `${words} on ${source.name}`;
-    }
-    // Another rule is named by its own name, whichever of its values is meant.
-    const other = at.device === HUB_DEVICE ? /^automation\/(run|active)\/([^/]+)$/.exec(at.key) : null;
-    if (other) {
-      const called = source?.state.get(`automation/enabled/${other[2]}/title`);
-      const rule = typeof called === "string" && called ? called : other[2];
-      return other[1] === "run" ? rule : `${rule} running`;
-    }
-    const title = source?.state.get(`${at.key}/title`);
-    // How a device is doing is held under the device's id, and reads better under its name.
-    const words = typeof title !== "string" || !title
-      ? (source && this.#described(source, at.key)) || at.key
-      : at.device === HUB_DEVICE && at.key.startsWith("device/connected/")
-      ? `the connection to ${title}`
-      : title;
-    return at.device === HUB_DEVICE || !source ? words : `${words} on ${source.name}`;
-  };
+  #names: Names;
+  #catalog: Catalog;
+  #links: Links<Live>;
+  #name = (at: At): string => this.#names.name(at);
+  #nameEach = (at: At): string => this.#names.nameEach(at);
 
-  /**
-   * A value with no title of its own, by what kind of value it is and which one: "Send level (input 1,
-   * bus 1)" for console/input/1/bus/1/level. Nothing when its kind is not known.
-   */
-  /** As #name, for a rule with for_each said as a whole: the part each copy fills in is "each bus". */
-  #nameEach = (at: At): string => {
-    const source = this.deps.devices.source(at.device);
-    if (!at.of?.each || !source) return this.#name(at);
-    const words = this.#described(source, at.key, at.of, true) || at.of.key;
-    return at.device === HUB_DEVICE ? words : `${words} on ${source.name}`;
-  };
-
-  #described(source: Source, key: string, of?: Ranged, whole = false): string {
-    const found = this.deps.capabilities.resolve(source.capabilities, key);
-    if (!found) return "";
-    const parts = key.split("/").slice(1), shape = found.def.key.split("/");
-    // Where the name was written with a range, that part is said as the range and not as this one number.
-    const written = of?.key.split("/").slice(1) ?? [];
-    const span = (i: number): string => {
-      const range = of?.range[(/^\{(.+)\}$/.exec(written[i] ?? "") ?? [])[1] ?? ""];
-      if (!range) return parts[i];
-      if (!Array.isArray(range)) {
-        return range.from === range.to ? String(range.from) : `${range.from} to ${range.to}`;
-      }
-      return range.length > 4
-        ? `${range.slice(0, 3).join(", ")} and ${range.length - 3} more`
-        : range.join(", ");
-    };
-    const each = (i: number) =>
-      whole && of?.each?.includes((/^\{(.+)\}$/.exec(written[i] ?? "") ?? [])[1] ?? "");
-    const which = shape.flatMap((part, i) =>
-      part.startsWith("{") ? [each(i) ? `each ${part.slice(1, -1)}` : `${part.slice(1, -1)} ${span(i)}`] : []
-    );
-    return which.length ? `${found.def.title} (${which.join(", ")})` : found.def.title;
+  /** The values a rule could name, for the page where one is chosen. See catalog.ts. */
+  values(q: Parameters<Catalog["values"]>[0]): ReturnType<Catalog["values"]> {
+    return this.#catalog.values(q);
   }
 
   /** Why a rule cannot be approved as written: what it names that this hub does not have. */
@@ -453,153 +399,6 @@ export class Automations {
         ...settled.missing.map((d) => `there is no device called ${d} on this hub`),
       ],
     };
-  }
-
-  // --- What a rule could name, for someone choosing ---
-
-  /** One value as it is offered to choose: what it is called, what it holds, and what can be done with it. */
-  #about(source: Source, key: string, sources: Source[]): ValueAbout | null {
-    const { capabilities, hubDevice } = this.deps;
-    const found = capabilities.resolve(source.capabilities, key);
-    if (!found) return null;
-    const hub = source.id === HUB_DEVICE;
-    const [kind, what, name] = key.split("/");
-    const titled = (k: string) => {
-      const t = source.state.get(`${k}/title`);
-      return typeof t === "string" && t ? t : "";
-    };
-    let label = titled(key) || this.#described(source, key);
-    if (hub && kind === "automation") {
-      const rule = name ? titled(`automation/enabled/${name}`) || name : "";
-      label = what === "run"
-        ? `Run ${rule}`
-        : what === "enabled"
-        ? `${rule}: enabled`
-        : what === "active"
-        ? `${rule}: running`
-        : name
-        ? `Pause group ${name}`
-        : "Pause all automations";
-    } else if (hub && kind === "device") {
-      label = `${titled(`device/connected/${name}`) || name}: ${
-        what === "connected" ? "connected" : "status"
-      }`;
-    }
-    const options = hub && kind === "tag" && what === "choice" ? hubDevice.tag(name)?.options : undefined;
-    const now = source.state.get(key);
-    return {
-      device: source.id,
-      deviceName: source.name,
-      key,
-      label: label.slice(0, 120),
-      kind: found.def.kind,
-      writable: found.def.writable,
-      ...(found.def.unit ? { unit: found.def.unit } : {}),
-      ...(found.min !== undefined ? { min: found.min } : {}),
-      ...(found.max !== undefined ? { max: found.max } : {}),
-      ...(options ? { options } : {}),
-      ...(now !== undefined ? { now: typeof now === "string" ? now.slice(0, 80) : now } : {}),
-      only: sources.filter((s) => capabilities.resolve(s.capabilities, key)).length === 1,
-      ...this.#parts(key, found.def.key),
-    };
-  }
-
-  /** The numbered parts of a value's name, from how its kind of value is named. */
-  #parts(key: string, shape: string): { pattern?: string; parts?: { name: string; at: number }[] } {
-    const [cap, ...rest] = key.split("/");
-    const named = shape.split("/");
-    const parts = named.flatMap((part, i) => {
-      const at = Number(rest[i]);
-      return part.startsWith("{") && Number.isInteger(at) && at >= 1
-        ? [{ name: part.slice(1, -1), at, i }]
-        : [];
-    });
-    if (!parts.length) return {};
-    const pattern = [cap, ...rest.map((x, i) => parts.some((p) => p.i === i) ? named[i] : x)].join("/");
-    return { pattern, parts: parts.map(({ name, at }) => ({ name, at })) };
-  }
-
-  /**
-   * The values a rule could name, for a page that lets someone choose one: searched by what was typed, a
-   * page of them at a time. `use` narrows them to what can be read, set or run. Given `refs`, it answers
-   * for exactly those, which is how a rule being edited shows its values by name.
-   */
-  values(q: { find?: string; device?: string; use?: string; refs?: (Ref | null)[] }): {
-    values: ValueAbout[];
-    total: number;
-    devices: { id: string; name: string }[];
-  } {
-    const { capabilities } = this.deps;
-    // The hub's own values first: tags, and how devices and rules are doing, are what most rules name.
-    const all = this.deps.devices.sources();
-    const sources = [...all.filter((s) => s.id === HUB_DEVICE), ...all.filter((s) => s.id !== HUB_DEVICE)];
-    const devices = sources.map((s) => ({ id: s.id, name: s.name }));
-    if (q.refs) {
-      const values: ValueAbout[] = [];
-      q.refs.slice(0, 200).forEach((ref, asked) => {
-        if (!ref) return;
-        // A name with a range is answered for by the first value it stands for, and said as the range.
-        const names = namesOf(ref);
-        const key = names[0];
-        const having = ref.device
-          ? sources.filter((s) => s.id === ref.device)
-          : sources.filter((s) => capabilities.resolve(s.capabilities, key));
-        const about = having.length === 1 ? this.#about(having[0], key, sources) : null;
-        if (!about) return;
-        if (ref.range) {
-          const of = { key: ref.key, range: ref.range, count: names.length };
-          about.label = this.#described(having[0], key, of) || about.label;
-          about.ranged = names.length;
-        }
-        values.push({ ...about, asked });
-      });
-      return { values, total: values.length, devices };
-    }
-    const words = (q.find ?? "").slice(0, 80).toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
-    const fits = (v: ValueAbout) =>
-      q.use === "run"
-        ? v.kind === "trigger"
-        : q.use === "write"
-        ? v.writable && v.kind !== "trigger"
-        : v.kind !== "trigger";
-    const values: ValueAbout[] = [];
-    let total = 0;
-    for (const source of sources) {
-      if (q.device && source.id !== q.device) continue;
-      const keys = new Set<string>();
-      for (const key of source.state.keys()) {
-        // What only describes another value is not offered by itself: a title, a button's options.
-        const up = key.slice(0, key.lastIndexOf("/"));
-        const upIs = capabilities.resolve(source.capabilities, up);
-        if (/\/(title|options|group)$/.test(key) && (upIs || source.state.has(up))) {
-          // A button holds nothing, so it is found by what is kept beside it.
-          if (upIs?.def.kind === "trigger") keys.add(up);
-          continue;
-        }
-        keys.add(key);
-        if (source.id === HUB_DEVICE && key.startsWith("automation/enabled/")) {
-          keys.add(`automation/run/${key.split("/")[2]}`);
-        }
-      }
-      // A button with nothing beside it and no part of its name that varies.
-      for (const cap of Object.keys(source.capabilities)) {
-        for (const def of capabilities.get(cap)?.def.values ?? []) {
-          if (def.kind === "trigger" && !def.key.includes("{")) keys.add(`${cap}/${def.key}`);
-        }
-      }
-      // Of the hub's own, tags first: they are what a team made to be named.
-      const rank = (key: string) => key.startsWith("tag/") ? 0 : key.startsWith("automation/") ? 1 : 2;
-      const ordered = source.id === HUB_DEVICE ? [...keys].sort((a, b) => rank(a) - rank(b)) : keys;
-      for (const key of ordered) {
-        const about = this.#about(source, key, sources);
-        if (!about || !fits(about)) continue;
-        const text = `${about.label} ${key} ${source.name}`.toLowerCase();
-        if (!words.every((w) => text.includes(w))) continue;
-        total++;
-        if (values.length < VALUES_SHOWN) values.push(about);
-      }
-    }
-    return { values, total, devices };
   }
 
   // --- Which rules are live ---
@@ -708,7 +507,7 @@ export class Automations {
         .some((c) => c && asksTheTime(c)),
     };
     // A relative link has to know where its values are before one of them moves.
-    if (compiled.relative) this.#known(live);
+    if (compiled.relative) this.#links.known(live);
     live.kept = kept;
     if (!same) {
       // A rule that is new here starts by noting how things stand. Noting is not firing.
@@ -810,7 +609,7 @@ export class Automations {
     // A run waiting for a condition looks at it again now.
     if (live.run?.waiting) live.run.wake?.();
     if (live.c.follow) return this.#follow(live, changed);
-    if (live.c.link) return this.#link(live, changed);
+    if (live.c.link) return this.#links.changed(live, changed);
     // Anything in its condition that is being timed keeps its time, whether or not a trigger fires.
     if (live.c.cond) this.#is(live, live.c.cond);
     if (live.c.cancel && live.run && this.#is(live, live.c.cancel) === true) {
@@ -997,149 +796,6 @@ export class Automations {
           this.#log("failed", live, { traceid }, { doing: `set ${this.#name(f.to)}`, why: r.error.message });
         },
       );
-  }
-
-  // --- The link form ---
-
-  /**
-   * Keep several values equal to each other. When one of them is changed by anyone but this rule, the rest
-   * are set to match, all at once. What this rule set coming back from the device is not a change to pass
-   * on, so nothing goes round: one move by a person is one set of each other value, however many there are.
-   */
-  #link(live: Live, changed?: { device: string; values: Values; cause?: Cause }): void {
-    const members = live.c.link!;
-    if (!changed) return;
-    if (live.c.relative) return this.#linkRelative(live, changed);
-    const moved = members.find((m) => m.device === changed.device && m.key in changed.values);
-    if (!moved) return;
-    const me = `automation/${live.kept.id}`;
-    if (changed.cause?.actor === me) return;
-    const value = changed.values[moved.key];
-    // A device that reports back without saying why: what this rule just sent it, arriving, is still its own.
-    const sent = (live.sent ??= new Map<string, { value: Value; at: number }>());
-    const echo = sent.get(`${moved.device}\n${moved.key}`);
-    // Only when nothing says who changed it: a person setting the same value is a person, not an echo.
-    if (!changed.cause && echo && echo.value === value && performance.now() - echo.at < LINK_ECHO_MS) return;
-    if (this.#isPaused(live)) return;
-    if (live.c.cond && this.#is(live, live.c.cond) !== true) return;
-    const depth = (changed.cause?.depth ?? 0) + 1;
-    if (depth > MAX_DEPTH) {
-      return this.#halt(
-        live,
-        `Loop detected: automations triggered each other more than ${MAX_DEPTH} levels deep.`,
-      );
-    }
-    const others = members.filter((m) => m !== moved).flatMap((m) => {
-      const source = this.deps.devices.source(m.device);
-      return source && source.state.get(m.key) !== value ? [{ m, source, value }] : [];
-    });
-    this.#linkSend(live, changed, others, depth);
-  }
-
-  /**
-   * A link that keeps distances: moving one of its numbers by some amount moves each of the others by the
-   * same amount. The rule keeps where each value is meant to be, which may be past what the device can
-   * hold. So a value pushed against its limit stays there, and comes off it again only once the move that
-   * put it there has been undone: the distances come back as they were.
-   */
-  #linkRelative(live: Live, changed: { device: string; values: Values; cause?: Cause }): void {
-    const members = live.c.link!;
-    const id = (m: At) => `${m.device}\n${m.key}`;
-    const known = this.#known(live);
-    // Where each was last seen to be, which is what a move is measured from. Where it is meant to be may be
-    // further, past its limit, and a person taking hold of it there moves it from where it is.
-    const seen = (live.seen ??= new Map(known));
-    const me = `automation/${live.kept.id}`;
-    const here = members.filter((m) => m.device === changed.device && m.key in changed.values);
-    const moved = here.flatMap((m) => {
-      const now = asNumber(changed.values[m.key]);
-      const sent = live.sent?.get(id(m));
-      // What this rule set, coming back, is not a move. A device that reports back without saying why is
-      // known by the value: what was just sent to it, arriving.
-      const own = changed.cause
-        ? changed.cause.actor === me
-        : sent !== undefined && sent.value === now && performance.now() - sent.at < LINK_ECHO_MS;
-      return now === null || own ? [] : [{ m, now, was: seen.get(id(m)) }];
-    });
-    for (const m of here) {
-      const now = asNumber(changed.values[m.key]);
-      if (now !== null) seen.set(id(m), now);
-    }
-    for (const { m, now } of moved) known.set(id(m), now);
-    // Several changed at once, a scene recalled at the device: those are their places now. Nothing is passed on.
-    if (moved.length !== 1 || moved[0].was === undefined) return;
-    const by = moved[0].now - moved[0].was;
-    if (!by || this.#isPaused(live)) return;
-    if (live.c.cond && this.#is(live, live.c.cond) !== true) return;
-    const depth = (changed.cause?.depth ?? 0) + 1;
-    if (depth > MAX_DEPTH) {
-      return this.#halt(
-        live,
-        `Loop detected: automations triggered each other more than ${MAX_DEPTH} levels deep.`,
-      );
-    }
-    const testing = live.kept.state === "test";
-    const others = members.filter((m) => m !== moved[0].m).flatMap((m) => {
-      const source = this.deps.devices.source(m.device);
-      const from = known.get(id(m));
-      if (!source || from === undefined) return [];
-      const meant = from + by;
-      if (!testing) known.set(id(m), meant);
-      const range = this.deps.capabilities.resolve(source.capabilities, m.key);
-      const value = Math.min(range?.max ?? Infinity, Math.max(range?.min ?? -Infinity, meant));
-      return source.state.get(m.key) !== value ? [{ m, source, value }] : [];
-    });
-    this.#linkSend(live, changed, others, depth);
-  }
-
-  /** Where each value of a relative link is meant to be. Begun from where they are. */
-  #known(live: Live): Map<string, number> {
-    if (live.known) return live.known;
-    const known = (live.known = new Map<string, number>());
-    for (const m of live.c.link ?? []) {
-      const now = asNumber(this.#read(m));
-      if (now !== null) known.set(`${m.device}\n${m.key}`, now);
-    }
-    return known;
-  }
-
-  /** Set what a link worked out, all at once, and say so in the log once a minute at most. */
-  #linkSend(
-    live: Live,
-    changed: { cause?: Cause },
-    others: { m: At; source: Source; value: Value }[],
-    depth: number,
-  ): void {
-    if (!others.length) return;
-    const me = `automation/${live.kept.id}`;
-    const sent = (live.sent ??= new Map<string, { value: Value; at: number }>());
-    const traceid = changed.cause?.traceid ?? newId();
-    // Said once a minute at most, however often the values move: that it linked them, or would have.
-    const stamp = `${Math.floor(Date.now() / 60_000)} ${live.kept.state}`;
-    const first = live.told !== stamp;
-    live.told = stamp;
-    if (live.kept.state === "test") {
-      if (first) {
-        this.#log("would", live, { traceid }, {
-          writes: others.map(({ m, value }) => ({ device: m.device, key: m.key, value })),
-        });
-      }
-      return;
-    }
-    if (first) {
-      const at = new Date().toISOString();
-      this.deps.store.ran(live.kept.id, at);
-      const view = this.#views.get(live.kept.id);
-      if (view) view.lastRan = at;
-    }
-    const now = performance.now();
-    for (const { m, source, value } of others) {
-      sent.set(`${m.device}\n${m.key}`, { value, at: now });
-      source.set(m.key, value, { actor: me, via: "automation", traceid, depth }).then((r) => {
-        if (r.ok || !first) return;
-        this.#log("failed", live, { traceid }, { doing: `set ${this.#name(m)}`, why: r.error.message });
-      });
-    }
   }
 
   // --- Firing ---
