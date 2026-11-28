@@ -17,7 +17,7 @@ import type { Devices } from "./devices.ts";
 import { newId } from "./log.ts";
 import type { HubDevice } from "./hub_device.ts";
 import type { Automations } from "./automations/engine.ts";
-import { checkRule } from "./automations/format.ts";
+import { checkRule, type Ref } from "./automations/format.ts";
 import type { RuleStore } from "./automations/store.ts";
 import { json, notOurPage, outcome, readFile, readJson, refuse, sentence } from "./http.ts";
 import { networkNotes, type Package, readPackage } from "./packages.ts";
@@ -656,10 +656,20 @@ export function adminApi(deps: AdminDeps) {
       // The values a rule could name, for the page where one is chosen.
       case "automation/values": {
         const text = (v: unknown, long: number) => (typeof v === "string" ? v.slice(0, long) : undefined);
+        // A name is taken with its range only when the two pass the same check a rule's would. One that
+        // is not keeps its place in the list, so that each answer still says which name it is for.
         const refs = Array.isArray(b.refs)
-          ? b.refs.filter((r: unknown) => !!r && typeof (r as { key?: unknown }).key === "string").map((
-            r: { key: string; device?: unknown },
-          ) => ({ key: r.key.slice(0, 800), device: text(r.device, 80) }))
+          ? b.refs.map((r: unknown): Ref | null => {
+            const o = r as { key?: unknown; device?: unknown; range?: unknown } | null;
+            if (!o || typeof o.key !== "string") return null;
+            const ref = {
+              key: o.key.slice(0, 800),
+              device: text(o.device, 80),
+              ...(o.range ? { range: o.range } : {}),
+            };
+            const whole = checkRule({ kind: "automation", name: "x", link: [ref, { key: "x/y" }] });
+            return !o.range || whole.ok ? (ref as Ref) : null;
+          })
           : undefined;
         return json({
           ok: true,

@@ -648,7 +648,7 @@ async def main():
         await owner.locator("#ruleForm summary").click()
         stop = owner.locator("#ruleForm .rule-more")
         await add_row(stop, "value"); await pick(stop.locator(".rule-row").nth(0), "service live", "Service live")
-        await stop.locator(".rule-row").nth(0).get_by_role("button", name="Compare to a value").click()
+        await stop.locator(".rule-row").nth(0).get_by_role("button", name="Use a value").click()
         await owner.fill("#pickFind", "pause all"); await owner.locator("#pickList button", has_text="Pause all automations").click()
         await owner.wait_for_selector("#dlg:not([open])", state="attached")
         await owner.locator("#ruleSentence", has_text="It stops if").wait_for(timeout=8000)
@@ -683,7 +683,7 @@ async def main():
         await owner.click("#ruleType button[data-type='link']"); await owner.locator("#ruleType button[data-type='link'][aria-checked='true']").wait_for()
         await owner.fill("#ruleName", "Pan link")
         linked = owner.locator("#ruleForm .rule-part").nth(0)
-        check("a link starts with two blanks, and neither can be removed", await linked.locator(".rule-row").count() == 2 and await linked.locator(".rule-row .rule-x").count() == 0)
+        check("a link starts with two blanks", await linked.locator(".rule-row").count() == 2)
         await pick(linked.locator(".rule-row").nth(0), "console/input/1/bus/1/pan", "console/input/1/bus/1/pan")
         await pick(linked.locator(".rule-row").nth(1), "console/input/2/bus/1/pan", "console/input/2/bus/1/pan")
         await linked.locator("button.rule-add").click()
@@ -695,6 +695,81 @@ async def main():
         await owner.click("#ruleFlip"); await owner.wait_for_selector("#ruleText")
         made = json.loads(await owner.input_value("#ruleText"))
         check("the form writes a link as one rule listing its values", made.get("link") == [{"key": f"console/input/{n}/bus/1/pan"} for n in (1, 2, 3)] and "follow" not in made and said.startswith("Send pan (input 1, bus 1) on Simulated board, Send pan (input 2, bus 1) on Simulated board and Send pan (input 3, bus 1) on Simulated board are linked: changing any one sets the others to match"), json.dumps(made) + " " + said)
+        # One name for a range, and a link that keeps distances: both made in the form.
+        await owner.click("#ruleFlip"); await owner.wait_for_selector("#ruleType")
+        linked = owner.locator("#ruleForm .rule-part").nth(0)
+        async def set_range(row, **parts):
+            await row.get_by_role("button", name="Range").first.click()
+            for name, text in parts.items(): await owner.fill(f"#range-{name}", text)
+            await owner.click("#dlgOk"); await owner.wait_for_selector("#dlg:not([open])", state="attached")
+        await linked.locator(".rule-row").nth(2).locator(".rule-x").click()
+        await linked.locator(".rule-row").nth(1).locator(".rule-x").click()
+        await set_range(linked.locator(".rule-row").nth(0), input="1-8", bus="1, 2")
+        await owner.locator("#ruleForm button.rule-range", has_text="16 values").wait_for(timeout=8000)
+        shown = await linked.locator(".rule-row").nth(0).locator("button.rule-value").inner_text()
+        await owner.check("#ruleRelative")
+        await owner.locator("#ruleSentence", has_text="move together").wait_for(timeout=8000)
+        await owner.click("#ruleFlip"); await owner.wait_for_selector("#ruleText")
+        made = json.loads(await owner.input_value("#ruleText"))
+        check("a range is made in the form: one name, said as its range, standing for sixteen values", shown == "Send pan (input 1 to 8, bus 1, 2)" and made.get("relative") is True and made.get("link")[0] == {"key": "console/input/{input}/bus/{bus}/pan", "range": {"input": {"from": 1, "to": 8}, "bus": [1, 2]}}, shown + " " + json.dumps(made))
+        # Asked for something that is not a number, a span or a list, the range says so and changes nothing.
+        await owner.click("#ruleFlip"); await owner.wait_for_selector("#ruleType")
+        await owner.locator("#ruleForm .rule-part").nth(0).get_by_role("button", name="Range").first.click()
+        await owner.fill("#range-input", "one to eight"); await owner.click("#dlgOk")
+        await owner.locator("#dlgMsg", has_text="Input: enter a number").wait_for(timeout=8000)
+        check("a range that is not a number, a span or a list is refused in words", await owner.locator("#dlg[open]").count() == 1)
+        await owner.click("#dlg button[value='cancel']")
+        await owner.click("#ruleCancel"); await owner.wait_for_selector("#autoRules .item")
+
+        # The steps that shape a run, made in the form: wait until, save, if and otherwise, at the same time, restore.
+        await owner.click("#newAutomation"); await owner.wait_for_selector("#ruleName")
+        await owner.fill("#ruleName", "Talk")
+        do = owner.locator("#ruleForm .rule-part").nth(2)
+        top = do.locator(":scope > .rule-list")
+        await add_row(do, "until")
+        await pick(top.locator(":scope > .rule-row").nth(0), "service live", "Service live")
+        await top.locator(":scope > .rule-row").nth(0).get_by_label("Timeout seconds").fill("20")
+        await top.locator(":scope > .rule-adder button.rule-add").click(); await top.locator(":scope > .rule-adder .rule-menu button[data-kind='save']").click()
+        saved = top.locator(":scope > .rule-row").nth(1)
+        await pick(saved, LEVEL, LEVEL); await set_range(saved, input="1-4")
+        await top.locator(":scope > .rule-row").nth(1).get_by_label("Saved name").fill("before-talk")
+        await top.locator(":scope > .rule-adder button.rule-add").click(); await top.locator(":scope > .rule-adder .rule-menu button[data-kind='if']").click()
+        block = top.locator(":scope > .rule-block").nth(0)
+        await pick(block.locator(":scope > .rule-row").nth(0), LEVEL, LEVEL)
+        await block.locator(":scope > .rule-row").nth(0).get_by_label("Comparison").select_option(">")
+        await block.locator(":scope > .rule-row").nth(0).get_by_label("Value").fill("-10")
+        then, other = block.locator(":scope > .rule-nest").nth(0), block.locator(":scope > .rule-nest").nth(1)
+        kinds = await then.locator(".rule-menu button").evaluate_all("(b) => b.map((x) => x.dataset.kind)")
+        await then.locator("button.rule-add").click(); await then.locator(".rule-menu button[data-kind='set']").click()
+        await pick(then.locator(".rule-row").nth(0), LEVEL, LEVEL); await set_range(then.locator(".rule-row").nth(0), input="1-4")
+        await then.locator(".rule-row").nth(0).get_by_label("Value", exact=True).fill("-40")
+        await other.locator("button.rule-add").click(); await other.locator(".rule-menu button[data-kind='together']").click()
+        both = other.locator(".rule-block .rule-nest")
+        for find in ("service live", "phase"):
+            await both.locator("button.rule-add").click(); await both.locator(".rule-menu button[data-kind='set']").click()
+            await pick(both.locator(".rule-row").last, find, "Service live" if find == "service live" else "Phase")
+        await top.locator(":scope > .rule-adder button.rule-add").click(); await top.locator(":scope > .rule-adder .rule-menu button[data-kind='restore']").click()
+        back = top.locator(":scope > .rule-row").nth(2)
+        await pick(back, LEVEL, LEVEL); await set_range(back, input="1-4")
+        await top.locator(":scope > .rule-row").nth(2).get_by_label("Saved name").fill("before-talk")
+        await top.locator(":scope > .rule-row").nth(2).get_by_label("Over seconds").fill("2")
+        await owner.locator("#ruleSentence", has_text="over 2 seconds").wait_for(timeout=8000)
+        clean = await owner.locator("#ruleProblems .msg").count() == 0
+        said = await owner.locator("#ruleSentence").inner_text()
+        await owner.click("#ruleFlip"); await owner.wait_for_selector("#ruleText")
+        made = json.loads(await owner.input_value("#ruleText"))
+        levels = {"key": "console/input/{input}/bus/1/level", "range": {"input": {"from": 1, "to": 4}}}
+        want = [{"wait_until": {"key": "tag/flag/service-live", "is": True}, "timeout": 20},
+                {"save": [levels], "as": "before-talk"},
+                {"if": {"key": LEVEL, ">": -10}, "then": [{**levels, "value": -40}],
+                 "else": [{"together": [{"key": "tag/flag/service-live", "value": True}, {"key": "tag/choice/phase", "value": "closed"}]}]},
+                {"restore": [levels], "saved_as": "before-talk", "over": 2}]
+        check("the steps that shape a run are made in the form and written as the rule its rows say", clean and made.get("do") == want and "if" not in kinds and "until" in kinds, json.dumps(made.get("do")) + " " + str(kinds) + " " + said)
+        check("and read back in one sentence", said == 'When it is run: wait until Service live is on (up to 20 seconds), then save Send level (input 1 to 4, bus 1) on Simulated board as "before-talk", then if Send level (input 1, bus 1) on Simulated board is above -10 (set Send level (input 1 to 4, bus 1) on Simulated board to -40) otherwise (at once: set Service live to on and set Phase to "closed"), then restore Send level (input 1 to 4, bus 1) on Simulated board from "before-talk" over 2 seconds.', said)
+        if shots:
+            await owner.click("#ruleFlip"); await owner.wait_for_selector("#ruleType")
+            await owner.set_viewport_size({"width": 1280, "height": 1500}); await owner.evaluate("() => scrollTo(0, 0)")
+            await owner.screenshot(path=f"{shots}/9c-automation-editor-steps.png")
         await owner.click("#ruleCancel"); await owner.wait_for_selector("#autoRules .item")
         await owner.set_viewport_size({"width": 390, "height": 844})
         # A rule with more in it than the form shows opens as JSON, whole.
@@ -1235,6 +1310,9 @@ async def main():
         await owner.click("#agentModelSet"); await owner.wait_for_selector("#agentSpeaks")
         check("an agent is asked through the Messages API until told otherwise", await owner.input_value("#agentSpeaks") == "messages")
         await owner.select_option("#agentSpeaks", "chat")
+        # The note is written once the list of models has been asked for again: wait for it, do not race it.
+        try: await owner.locator("#agentModelNote", has_text="that provider's models").wait_for(timeout=8000)
+        except Exception: pass
         check("choosing the other API says its models can be chosen once that is saved", "that provider's models" in await owner.locator("#agentModelNote").inner_text())
         await owner.locator("#dlgForm button[value='cancel']").click(); await owner.wait_for_selector("#dlg:not([open])", state="attached")
 

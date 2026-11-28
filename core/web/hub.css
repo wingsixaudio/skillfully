@@ -726,6 +726,47 @@ button.rule-value.empty {
   opacity: .3;
   cursor: default;
 }
+.rule-pair {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.rule-row button.rule-range {
+  padding: 8px 10px;
+  color: var(--accent);
+  background: none;
+  white-space: nowrap;
+}
+.rule-row input.rule-name {
+  flex: 0 1 140px;
+  width: 140px;
+}
+.rule-block {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--rail);
+  border-radius: 12px;
+}
+.rule-block > .rule-row {
+  border: 0;
+  padding: 0;
+  background: none;
+}
+.rule-nest {
+  margin-left: 16px;
+  padding-left: 12px;
+  border-left: 2px solid var(--rail);
+}
+.rule-else {
+  font-weight: 600;
+  color: var(--text);
+}
+.rule-option {
+  margin-top: 10px;
+}
 .rule-end {
   margin-left: auto;
   display: flex;
