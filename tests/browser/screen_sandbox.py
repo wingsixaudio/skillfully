@@ -1566,6 +1566,23 @@ async def main():
         on = await tv.locator("#board .list .line.on .main").all_inner_texts()
         check("the row whose number is the item on now is marked, and the mark moves with it", on == ["Welcome"], f"{on} {mode}")
         if shots: await owner.screenshot(path=f"{shots}/24-canvas-list.png")
+        # Arranging: a list piece says which columns it shows and which row it marks, and a new one is tied to a list.
+        await tv.locator("#arrange").click(); await tv.locator("#board .cell").first.wait_for()
+        await tv.locator("#board .slot", has=tv.locator(".list")).first.click(); await tv.locator("#panel h2", has_text="List").wait_for()
+        hints = " ".join(await tv.locator("#panel .hint").all_inner_texts())
+        check("a chosen list says its columns and the row it marks, and names the fields its device gives it", await tv.locator("#setShow").input_value() == "title, key, length" and await tv.locator("#setMark").input_value() == "number = plan/now/item/number" and "This list has: number, title, kind, length, part, key" in hints, hints[:200])
+        await tv.locator("#addPiece").select_option("list"); await tv.locator("#pickFind").wait_for()
+        offered = await tv.locator("#pickList .pick").all_inner_texts()
+        check("a new list is offered a device's lists and nothing else", len(offered) == 2 and "plan/items" in offered[0] + offered[1] and "plan/people" in offered[0] + offered[1], str(offered))
+        await tv.locator("#pickList .pick", has_text="plan/people").click(); await tv.locator("#panel h2", has_text="List").wait_for()
+        await tv.locator("#setShow").fill("name, position"); await tv.locator("#setShow").press("Tab")
+        await tv.locator("#board .slot.sel .list .line").first.wait_for()
+        who_on = await tv.locator("#board .slot.sel .list .line").first.locator("span").all_inner_texts()
+        check("the new list shows the columns it was given, in that order", await tv.locator("#setKey").input_value() == "plan/people" and who_on == ["Ada Okafor", "Vocals"], str(who_on))
+        if shots: await owner.screenshot(path=f"{shots}/25-canvas-list-arranging.png")
+        # Cancel asks before losing changes, so it is pressed twice. Nothing of this is kept.
+        await tv.locator("#cancel").click(); await tv.locator("#cancel").click()
+        await tv.locator("#arrange").wait_for()
 
         # A list is a kind of value, so a screen that draws whatever a device has draws it too: a line for each row.
         await admin("/admin/api/screen/connections", {"id": "controls", "drivers": ["sim-plan"], "confirm": OWNER_PIN})
