@@ -63,6 +63,35 @@ async def choose(frame, canvas_id):
     await frame.locator("#switchName").click()
     await frame.locator(f'#switchList [data-id="{canvas_id}"]').click()
 
+def qr_read(png):
+    # Read a picture of a code with a reader this project did not write. None where that reader is not installed.
+    try:
+        import cv2, numpy as np
+    except Exception:
+        return None
+    img = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_GRAYSCALE)
+    readers = [cv2.QRCodeDetector()] + ([cv2.QRCodeDetectorAruco()] if hasattr(cv2, "QRCodeDetectorAruco") else [])
+    for k in (1, 2, 3, 0.5):
+        big = cv2.resize(img, None, fx=k, fy=k, interpolation=cv2.INTER_NEAREST)
+        big = cv2.copyMakeBorder(big, 40, 40, 40, 40, cv2.BORDER_CONSTANT, value=int(img[img.shape[0] // 2, 3]))
+        for reader in readers:
+            val = reader.detectAndDecode(big)[0]
+            if val: return val
+    return ""
+
+async def qr_shown(page, link, into, save=None):
+    # Draw the code for a link as the invite dialog would, and say whether it is dark on light and reads back.
+    await page.evaluate("([link, into]) => { const p = qrPicture(link, 'QR code for the invite link'); p.id = 'qrTry'; document.querySelector(into).append(p); }", [link, into])
+    light = lambda rgb: sum(int(n) for n in rgb[rgb.index("(") + 1:rgb.index(")")].split(",")[:3])
+    ground = await page.locator("#qrTry").evaluate("(e) => getComputedStyle(e).backgroundColor")
+    ink = await page.locator("#qrTry path").evaluate("(e) => getComputedStyle(e).fill")
+    wide = await page.locator("#qrTry").evaluate("(e) => e.getBoundingClientRect().width")
+    read = qr_read(await page.locator("#qrTry").screenshot())
+    if save: await page.screenshot(path=save)
+    await page.evaluate("() => document.getElementById('qrTry').remove()")
+    if read is not None and read != link: print("   read back:", repr(read))
+    return light(ink) + 300 < light(ground) and wide >= 150 and (read is None or read == link)
+
 async def main():
     async with async_playwright() as p:
         engine = os.environ.get("BROWSER", "chromium")
@@ -184,6 +213,9 @@ async def main():
         await owner.fill("#slot_ears", "1"); await owner.click("#dlgOk"); await owner.wait_for_selector("#dlg:not([open])", state="attached")
         await sam.get_by_role("button", name="Invite").click()
         invite = (await owner.locator("#dlgBody .code").inner_text()).strip()
+        # A QR code opens the invite on a phone. This hub is at an address only this computer can open, so none is offered.
+        check("no QR code is offered for an address no phone can open, and the page says why", await owner.locator("#dlgBody .qr").count() == 0 and "phones cannot open" in await owner.locator("#noQr").inner_text())
+        check("the code is drawn by the page itself, for an address a phone can open", await qr_shown(owner, "http://192.168.1.20:8080/join#" + invite, "#dlgBody", f"{shots}/2b-invite-qr.png" if shots else None))
         await owner.click("#dlgOk"); await owner.wait_for_selector("#dlg:not([open])", state="attached")
         check("an invitation is shown for Sam", len(invite) == 9, invite)
         if shots: await owner.screenshot(path=f"{shots}/2-people.png", full_page=True)
@@ -1651,6 +1683,7 @@ async def main():
         await owner.wait_for_function("(was) => getComputedStyle(document.body).backgroundColor !== was", arg=dark)
         light = await owner.locator("body").evaluate(ground)
         check("choosing one changes the page at once, with no reload", light == "rgb(236, 236, 239)" and light == samples[1], light)
+        check("a QR code stays dark on light in a light theme, which is what a camera reads", await qr_shown(owner, "http://192.168.1.20:8080/join#K7QF-2MXD", "#secLook", f"{shots}/27d-qr-light.png" if shots else None))
         check("and the browser is told which way around it is, for its own scroll bars and controls", await owner.evaluate("() => getComputedStyle(document.documentElement).colorScheme") == "light")
         if shots:
             await owner.screenshot(path=f"{shots}/27b-settings-light.png", full_page=True)

@@ -774,6 +774,15 @@ and say nothing about the hub. A file's name carries its version, and a browser 
 good, so a phone fetches it once. Other scripts fall back to the device's own typeface. The font is under the
 SIL Open Font License, whose text sits beside it.
 
+**An invite has a QR code, made on the page.** Inviting a team meant reading out an address and a code. The
+invite dialog now also shows a QR code of the invite link, which opens the join page on a phone with the code
+filled in. The code is made by the hub's own script (`core/web/qr.js`), with no library and nothing fetched,
+so an invite is never sent anywhere to be drawn. It was checked by reading its codes back with a reader this
+project did not write, at every size it makes, and the tests hold it to those codes. It is dark on light in
+every theme, because that is what a camera reads. A hub opened at an address that only means "this computer"
+shows no code and says why: the hub does not know its address on the network, and finding out would mean
+letting it read the machine's network interfaces, which it has no other need for.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

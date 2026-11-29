@@ -274,6 +274,11 @@ function drawPeople() {
       ask(
         "Invitation for " + p.name,
         (b) => {
+          const link = location.origin + "/join#" + r.code;
+          // A code to scan opens the link on a phone, with the invite code already filled in. It is drawn
+          // here, on this page. An address that only means "this computer" gets none: no phone can open it.
+          const onlyHere = qrOnlyHere(location.hostname);
+          const picture = onlyHere ? undefined : qrPicture(link, "QR code for the invite link");
           b.append(
             el("p", {
               className: "dim",
@@ -281,10 +286,19 @@ function drawPeople() {
                 " sets their own PIN or password when they join.",
             }),
             el("p", {}, el("span", { className: "code", textContent: r.code })),
-            el("p", {
-              className: "dim",
-              textContent: "Invite link: " + location.origin + "/join#" + r.code,
-            }),
+            picture ? el("p", {}, picture) : "",
+            picture
+              ? el("p", { className: "dim", textContent: "Scan with a phone camera to open the invite." })
+              : "",
+            el("p", { className: "dim", textContent: "Invite link: " + link }),
+            onlyHere
+              ? el("p", {
+                className: "dim",
+                id: "noQr",
+                textContent: "No QR code: phones cannot open " + location.host +
+                  ". To show one, open the hub at its network address.",
+              })
+              : "",
           );
         },
         () => Promise.resolve({ ok: true }),
