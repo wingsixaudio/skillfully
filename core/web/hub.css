@@ -278,6 +278,15 @@ form > button {
   border-radius: 50%;
   background: var(--accent);
 }
+.theme-choice {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  justify-items: start;
+}
+.theme-choice .theme {
+  width: 100%;
+}
 .theme-pick {
   display: flex;
   align-items: center;

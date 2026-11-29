@@ -2887,26 +2887,47 @@ function drawThemes(themes, chosen) {
     pick.onchange = () => chooseTheme(t.id);
     const frame = el("span", { className: "sample-frame" }, sample);
     frame.setAttribute("aria-hidden", "true");
-    box.append(
-      el(
-        "label",
-        { className: "theme" },
-        frame,
-        el("span", { className: "theme-pick" }, pick, el("span", { textContent: t.title })),
-      ),
+    const choice = el(
+      "label",
+      { className: "theme" },
+      frame,
+      el("span", { className: "theme-pick" }, pick, el("span", { textContent: t.title })),
     );
+    // One added on this hub can be taken away again. Those that come with the hub cannot.
+    const remove = t.added
+      ? el("button", { type: "button", className: "small quiet", textContent: "Remove" })
+      : "";
+    if (remove) {
+      remove.setAttribute("aria-label", "Remove " + t.title);
+      remove.onclick = async () =>
+        themeDone(await call("/admin/api/theme/remove", { theme: t.id }), "Removed.");
+    }
+    box.append(el("div", { className: "theme-choice" }, choice, remove));
   }
 }
-async function chooseTheme(id) {
-  const r = await call("/admin/api/theme", { theme: id });
-  if (r.ok) {
-    // Ask for the colours again where this page already links them, so it changes now.
-    const link = document.querySelector('link[href^="/_hub/tokens.css"]');
-    if (link) link.href = "/_hub/tokens.css?" + Date.now();
-  }
-  say("themeMsg", r.ok ? "Saved." : r.message, r.ok ? "ok" : "bad");
+// Ask for the colours again where this page already links them, so it changes now.
+function freshColours() {
+  const link = document.querySelector('link[href^="/_hub/tokens.css"]');
+  if (link) link.href = "/_hub/tokens.css?" + Date.now();
+}
+function themeDone(r, words) {
+  if (r.ok) freshColours();
+  say("themeMsg", r.ok ? words : r.message, r.ok ? "ok" : "bad");
   load();
 }
+async function chooseTheme(id) {
+  themeDone(await call("/admin/api/theme", { theme: id }), "Saved.");
+}
+// A theme from a file. The hub checks it and says why if it will not take it. Adding does not choose it.
+$("addTheme").onclick = () => $("themeFile").click();
+$("themeFile").onchange = async () => {
+  const file = $("themeFile").files[0];
+  $("themeFile").value = "";
+  if (!file) return;
+  if (file.size > 8000) return say("themeMsg", "File too large for a theme.", "bad");
+  const r = await call("/admin/api/theme/add", { text: await file.text() });
+  themeDone(r, r.ok ? "Added " + r.title + "." : "");
+};
 
 function drawPolicy(p) {
   $("pk").value = p.kind;
