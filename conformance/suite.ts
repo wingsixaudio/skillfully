@@ -43,7 +43,7 @@ export interface ConformanceOptions {
 type Msg = Exclude<FromPlugin, Hello>;
 type Promised = { key: string; def: ValueDef; min?: number; max?: number };
 
-const kindOf = (v: unknown) => (typeof v === "string" ? "text" : typeof v);
+const kindOf = (v: unknown) => (typeof v === "string" ? "text" : Array.isArray(v) ? "list" : typeof v);
 
 export async function runConformance(dir: string, opts: ConformanceOptions = {}): Promise<Check[]> {
   const checks: Check[] = [];
@@ -151,6 +151,23 @@ export async function runConformance(dir: string, opts: ConformanceOptions = {})
       missing.length === 0,
       `${missing.length} missing or of the wrong kind, for example ${missing.slice(0, 3).join(", ")}`,
     );
+    // A list is held to its definition row by row. The hub would leave out a row that does not fit, so a
+    // driver that sends one is showing people less than it thinks it is.
+    const lists = promised.filter((p) => p.def.kind === "list" && Array.isArray(state![p.key]));
+    if (lists.length) {
+      const unfit = lists.flatMap((p) => {
+        const found = capabilities.resolve(manifest.capabilities, p.key);
+        const taken = found && capabilities.listOf(found, state![p.key]);
+        return taken && taken.leftOut === 0
+          ? []
+          : [`${p.key} (${taken ? `${taken.leftOut} rows` : "too large"})`];
+      });
+      check(
+        `every row of the ${lists.length} lists it reports fits the list's definition`,
+        unfit.length === 0,
+        `rows the hub would leave out in ${unfit.slice(0, 3).join(", ")}`,
+      );
+    }
     const outside = promised.filter((p) => {
       const v = state![p.key];
       return typeof v === "number" &&

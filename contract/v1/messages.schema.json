@@ -16,6 +16,25 @@
       "propertyNames": { "$ref": "#/$defs/key" },
       "additionalProperties": { "$ref": "#/$defs/value" }
     },
+    "row": {
+      "description": "One row of a list: a few named fields, each a plain value. Which fields, and how long a text may be, is said by the list's definition, and the hub holds each row to it.",
+      "type": "object",
+      "maxProperties": 12,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]{0,23}$" },
+      "additionalProperties": { "$ref": "#/$defs/value" }
+    },
+    "held": {
+      "description": "What a device holds under one key: a plain value, or a list of rows sent whole.",
+      "anyOf": [
+        { "$ref": "#/$defs/value" },
+        { "type": "array", "maxItems": 5000, "items": { "$ref": "#/$defs/row" } }
+      ]
+    },
+    "holds": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/key" },
+      "additionalProperties": { "$ref": "#/$defs/held" }
+    },
     "error": {
       "type": "object",
       "additionalProperties": false,
@@ -57,7 +76,7 @@
       "properties": {
         "type": { "const": "state" },
         "full": { "type": "boolean" },
-        "values": { "$ref": "#/$defs/values" }
+        "values": { "$ref": "#/$defs/holds" }
       }
     },
     "event": {

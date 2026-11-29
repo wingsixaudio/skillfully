@@ -6,7 +6,7 @@
 
 import manifest from "./plugin.json" with { type: "json" };
 import { type CommandOutcome, runPlugin } from "../../sdk/plugin.ts";
-import type { Values } from "../../contract/types.ts";
+import type { Row, Values } from "../../contract/types.ts";
 
 interface Item {
   title: string;
@@ -34,6 +34,25 @@ const ITEMS: Item[] = [
   { title: "Talk", kind: "item", length: 1800 },
   { title: "Closing song", kind: "song", key: "E", length: 240 },
   { title: "Dismissal", kind: "item", length: 60, part: "after" },
+];
+
+/** The whole order as a list. It is made once: the same list is the same thing each time it is told. */
+const ORDER: Row[] = ITEMS.map((item, i) => ({
+  number: i + 1,
+  title: item.title,
+  kind: item.kind,
+  length: item.length,
+  part: item.part ?? "during",
+  key: item.key ?? "",
+}));
+/** Who is on. Made-up names: one person doing two things, and one who has not answered. */
+const PEOPLE: Row[] = [
+  { name: "Ada Okafor", team: "Band", position: "Vocals", status: "confirmed" },
+  { name: "Ada Okafor", team: "Band", position: "Acoustic guitar", status: "confirmed" },
+  { name: "Ben Ruiz", team: "Band", position: "Drums", status: "confirmed" },
+  { name: "Chloe Tan", team: "Band", position: "Keys", status: "unconfirmed" },
+  { name: "Dev Patel", team: "Production", position: "Sound", status: "confirmed" },
+  { name: "Eli Stone", team: "Production", position: "Slides", status: "declined" },
 ];
 
 /** The next Sunday at ten in the morning, by this computer's clock. */
@@ -85,6 +104,8 @@ function state(): Values {
     "plan/now/item/part": on ? (on.part ?? "during") : "",
     "plan/now/next/title": after?.title ?? "",
     "plan/now/next/kind": after?.kind ?? "",
+    "plan/items": ORDER,
+    "plan/people": PEOPLE,
   };
 }
 

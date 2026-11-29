@@ -288,7 +288,8 @@
             ? item.writable && item.kind === "number"
             : kind === "choice"
             ? item.writable
-            : item.kind !== "trigger";
+            // A list is rows, not one thing to show. It is not offered to a piece that shows one value.
+            : item.kind !== "trigger" && item.kind !== "list";
           if (fits) out.push({ ...item, plugin });
         }
       }

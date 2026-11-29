@@ -4,7 +4,7 @@
 // is doing. A screen, the agent and a rule all read values and ask for changes the same way whichever of
 // the two they are talking to, so none of them needs to know which it is.
 
-import type { HealthStatus, Mode, Value, Values } from "../contract/mod.ts";
+import type { HealthStatus, Mode, Reported, Value, Values } from "../contract/mod.ts";
 
 export interface SetContext {
   /** Who asked. An ID, never a name. */
@@ -51,7 +51,8 @@ export interface Source {
   health: { status: HealthStatus; reason?: string };
   /** Goes up every time a value changes, so what was worked out from the state can be told from stale. */
   rev: number;
-  readonly state: ReadonlyMap<string, Value>;
+  /** What it holds now, by key: plain values, and lists where its definition has them. */
+  readonly state: ReadonlyMap<string, Reported>;
   /** Told what changed, and why when the hub knows. */
   onChange(listener: (changed: Values, cause?: Cause) => void): void;
   /** Told that its status or health changed. */

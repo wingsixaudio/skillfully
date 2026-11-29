@@ -115,7 +115,9 @@ export function propose(l: Looking, input: Record<string, unknown>): Proposed {
     const what = typeof label === "string" && label ? `“${label.slice(0, 80)}”` : `${def.title} (${key})`;
     return { ok: true, proposal: change(host, key, to, undefined, through, `Press ${what} on ${name}?`) };
   }
-  const from = host.state.get(key);
+  // What can be set is never a list.
+  const held = host.state.get(key);
+  const from = Array.isArray(held) ? undefined : held;
   return {
     ok: true,
     proposal: change(

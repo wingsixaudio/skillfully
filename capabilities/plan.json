@@ -199,6 +199,92 @@
       "kind": "trigger",
       "writable": true,
       "when": "advances"
+    },
+    {
+      "key": "items",
+      "title": "The order",
+      "description": "Every item of the next occasion, in order. An item's number is its place counted from 1, the same number the item now goes by. Empty when there is no next occasion.",
+      "kind": "list",
+      "writable": false,
+      "rows": 200,
+      "fields": [
+        {
+          "name": "number",
+          "title": "Number",
+          "kind": "number"
+        },
+        {
+          "name": "title",
+          "title": "Title",
+          "kind": "text",
+          "maxLength": 120
+        },
+        {
+          "name": "kind",
+          "title": "Kind",
+          "description": "song, header, media or item.",
+          "kind": "text",
+          "maxLength": 12
+        },
+        {
+          "name": "length",
+          "title": "Length",
+          "description": "How long it is planned to take. 0 when the plan does not say.",
+          "kind": "number",
+          "unit": "s"
+        },
+        {
+          "name": "part",
+          "title": "Part",
+          "description": "before, during or after the occasion itself.",
+          "kind": "text",
+          "maxLength": 12
+        },
+        {
+          "name": "key",
+          "title": "Key",
+          "description": "Its musical key, when it has one.",
+          "kind": "text",
+          "maxLength": 12
+        }
+      ]
+    },
+    {
+      "key": "people",
+      "title": "Who is on",
+      "description": "Who is scheduled for the next occasion, and for what. One row for each thing a person is down to do, so someone doing two things is here twice. Empty when there is no next occasion or nobody is scheduled.",
+      "kind": "list",
+      "writable": false,
+      "rows": 300,
+      "fields": [
+        {
+          "name": "name",
+          "title": "Name",
+          "kind": "text",
+          "maxLength": 80
+        },
+        {
+          "name": "team",
+          "title": "Team",
+          "description": "The team they are on for this, when the plan says.",
+          "kind": "text",
+          "maxLength": 60
+        },
+        {
+          "name": "position",
+          "title": "Position",
+          "description": "What they are down to do.",
+          "kind": "text",
+          "maxLength": 60
+        },
+        {
+          "name": "status",
+          "title": "Status",
+          "description": "confirmed, unconfirmed or declined.",
+          "kind": "text",
+          "maxLength": 12
+        }
+      ]
     }
   ]
 }

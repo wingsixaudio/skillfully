@@ -6,7 +6,7 @@
 // values are. It knows nothing about running rules.
 
 import type { Capabilities } from "../capabilities.ts";
-import type { Value } from "../../contract/mod.ts";
+import type { Value, ValueDef } from "../../contract/mod.ts";
 import type { Devices } from "../devices.ts";
 import { HUB_DEVICE, type HubDevice } from "../hub_device.ts";
 import type { Source } from "../source.ts";
@@ -51,7 +51,8 @@ export class Catalog {
   about(source: Source, key: string, sources: Source[]): ValueAbout | null {
     const { capabilities, hubDevice } = this.deps;
     const found = capabilities.resolve(source.capabilities, key);
-    if (!found) return null;
+    // A list is for a screen to show. A rule reads the plain values a device offers beside it.
+    if (!found || found.def.kind === "list") return null;
     const hub = source.id === HUB_DEVICE;
     const [kind, what, name] = key.split("/");
     const titled = (k: string) => {
@@ -76,13 +77,14 @@ export class Catalog {
       }`;
     }
     const options = hub && kind === "tag" && what === "choice" ? hubDevice.tag(name)?.options : undefined;
-    const now = source.state.get(key);
+    const held = source.state.get(key);
+    const now = Array.isArray(held) ? undefined : held;
     return {
       device: source.id,
       deviceName: source.name,
       key,
       label: label.slice(0, 120),
-      kind: found.def.kind,
+      kind: found.def.kind as Exclude<ValueDef["kind"], "list">,
       writable: found.def.writable,
       ...(found.def.unit ? { unit: found.def.unit } : {}),
       ...(found.def.format ? { format: found.def.format } : {}),

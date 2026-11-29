@@ -4,8 +4,14 @@
 export const CONTRACT = "1";
 
 export type Value = number | string | boolean;
-/** Values by key. A key is a capability, then the value's name: console/input/3/bus/5/level */
-export type Values = Record<string, Value>;
+/** One row of a list: the fields its definition names, each a plain value. */
+export type Row = Record<string, Value>;
+/** What a device reports under one key: a plain value, or a list of rows. A list is read and never set. */
+export type Reported = Value | Row[];
+/** What a device holds, by key. A key is a capability, then the value's name: console/input/3/bus/5/level */
+export type Values = Record<string, Reported>;
+/** What is asked of a device, by key. Only plain values are set. */
+export type Sets = Record<string, Value>;
 export type Mode = "listen" | "act";
 export type HealthStatus = "ok" | "degraded" | "down";
 export type ErrorCode =
@@ -88,15 +94,33 @@ export type Manifest = DriverManifest | ScreenManifest | SkillManifest;
 
 // --- Capability definitions ---
 
+/** One field of a list's rows. Text says how long it may be, so a list has a size the hub can hold it to. */
+export interface FieldDef {
+  name: string;
+  title: string;
+  description?: string;
+  kind: "number" | "text" | "boolean";
+  unit?: string;
+  format?: "date-time";
+  maxLength?: number;
+}
+
 export interface ValueDef {
   key: string;
   title: string;
   description?: string;
-  /** A trigger is something to do. It holds no value, so nothing is read back. */
-  kind: "number" | "text" | "boolean" | "trigger";
+  /**
+   * A trigger is something to do. It holds no value, so nothing is read back. A list is rows, reported whole
+   * and never set: each row has the fields named in `fields` and no others.
+   */
+  kind: "number" | "text" | "boolean" | "trigger" | "list";
   unit?: string;
   /** What a text value holds when it is more than words: a date and time with its offset, or empty. */
   format?: "date-time";
+  /** For a list: what every row holds. */
+  fields?: FieldDef[];
+  /** For a list: the most rows it may hold. */
+  rows?: number;
   writable: boolean;
   /** Parts in braces that are names the driver chooses, not numbers. */
   names?: string[];
@@ -138,7 +162,7 @@ export interface PluginEvent {
 export interface Result {
   type: "result";
   id: string;
-  values: Values;
+  values: Sets;
   errors: Record<string, CommandError>;
 }
 export interface Health {
@@ -188,7 +212,7 @@ export interface Welcome {
 export interface Command {
   type: "command";
   id: string;
-  set: Values;
+  set: Sets;
 }
 export interface Resync {
   type: "resync";

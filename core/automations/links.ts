@@ -4,7 +4,7 @@
 // steps and no runs: it reacts to one of its values changing by setting the others. What it needs from the
 // engine is small and is spelled out in LinkHost.
 
-import type { Value, Values } from "../../contract/mod.ts";
+import type { Reported, Value, Values } from "../../contract/mod.ts";
 import { newId } from "../log.ts";
 import type { Cause, Source } from "../source.ts";
 import type { Compiled } from "./compile.ts";
@@ -44,6 +44,9 @@ export interface LinkHost<L extends Linked> {
   name(at: At): string;
 }
 
+/** A link joins plain values. A list is not one, so to a link it is not there. */
+const plain = (v: Reported | undefined): Value | undefined => (Array.isArray(v) ? undefined : v);
+
 export class Links<L extends Linked> {
   constructor(private host: LinkHost<L>) {}
 
@@ -77,7 +80,9 @@ export class Links<L extends Linked> {
     }
     const others = members.filter((m) => m !== moved).flatMap((m) => {
       const source = this.host.source(m.device);
-      return source && source.state.get(m.key) !== value ? [{ m, source, value }] : [];
+      return source && !Array.isArray(value) && source.state.get(m.key) !== value
+        ? [{ m, source, value }]
+        : [];
     });
     this.#send(live, changed, others, depth);
   }
@@ -98,7 +103,7 @@ export class Links<L extends Linked> {
     const me = `automation/${live.kept.id}`;
     const here = members.filter((m) => m.device === changed.device && m.key in changed.values);
     const moved = here.flatMap((m) => {
-      const now = asNumber(changed.values[m.key]);
+      const now = asNumber(plain(changed.values[m.key]));
       const sent = live.sent?.get(id(m));
       // What this rule set, coming back, is not a move. A device that reports back without saying why is
       // known by the value: what was just sent to it, arriving.
@@ -108,7 +113,7 @@ export class Links<L extends Linked> {
       return now === null || own ? [] : [{ m, now, was: seen.get(id(m)) }];
     });
     for (const m of here) {
-      const now = asNumber(changed.values[m.key]);
+      const now = asNumber(plain(changed.values[m.key]));
       if (now !== null) seen.set(id(m), now);
     }
     for (const { m, now } of moved) known.set(id(m), now);

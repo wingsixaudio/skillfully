@@ -1,0 +1,16 @@
+{
+  "kind": "driver",
+  "id": "lister",
+  "name": "Lister (test fixture)",
+  "description": "Reports lists that do and do not fit their definition, so the hub's handling of each can be seen.",
+  "version": "0.0.1",
+  "contract": "1",
+  "runtime": "deno",
+  "entry": "main.ts",
+  "capabilities": {
+    "plan": {}
+  },
+  "settings": {
+    "type": "object"
+  }
+}

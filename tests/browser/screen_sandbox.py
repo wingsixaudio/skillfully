@@ -1543,6 +1543,17 @@ async def main():
         check("other text is left as it is", (await tv.locator("#board .readout .num").nth(1).inner_text()) != "" and (await tv.locator("#board .readout .num").nth(1).get_attribute("title") or "") == "")
         if shots: await owner.screenshot(path=f"{shots}/22-countdown-to-a-value.png")
 
+        # A list is a kind of value, so a screen that draws whatever a device has draws it too: a line for each row.
+        await admin("/admin/api/screen/connections", {"id": "controls", "drivers": ["sim-plan"], "confirm": OWNER_PIN})
+        await owner.goto(base + "/s/controls")
+        lf = owner.frame_locator("#screen")
+        await lf.locator(".lines div").first.wait_for(timeout=10000)
+        lines = await lf.locator(".row.listed").first.locator(".lines div").all_inner_texts()
+        check("a screen that draws what a device has shows a list as a line for each row", len(lines) == 9 and lines[0].startswith("1 · Doors open") and "[object" not in " ".join(lines), str(lines[:2]))
+        people = await lf.locator(".row.listed").nth(1).locator(".lines div").all_inner_texts()
+        check("and the second list beside it", len(people) == 6 and "Drums" in " ".join(people), str(people[:2]))
+        if shots: await owner.screenshot(path=f"{shots}/23-controls-lists.png", full_page=True)
+
         sam_screens = [s["id"] for s in (await (await sam_ctx.request.get(base + "/auth/me")).json()).get("screens", [])]
         check("someone who was not given the ability has no Ask screen", "ask" not in sam_screens and len(sam_screens) > 0, str(sam_screens))
 

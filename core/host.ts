@@ -9,6 +9,9 @@ import type {
   HealthStatus,
   Hello,
   Mode,
+  Reported,
+  Row,
+  Sets,
   SettingsField,
   Value,
   Values,
@@ -92,9 +95,11 @@ const STRIKES_FORGOTTEN_MS = 10 * 60 * 1000;
 const LOG_BURST = 100;
 const LOG_PER_SECOND = 20;
 const MAX_EVENT_DATA_CHARS = 4000;
+/** How a list is named in the log: by how long it is, never by what is in it. */
+const rowCount = (rows: Row[]): string => (rows.length === 1 ? "1 row" : `${rows.length} rows`);
 
 export class PluginHost implements Source {
-  readonly state = new Map<string, Value>();
+  readonly state = new Map<string, Reported>();
   health: { status: HealthStatus; reason?: string } = { status: "down", reason: "Not started" };
   /** The settings this driver says it takes, if it has said. */
   settingsForm: SettingsField[] | undefined;
@@ -402,10 +407,35 @@ export class PluginHost implements Source {
     const atDevice: Record<string, { before: Value | null; value: Value }> = {};
     const declared = this.manifest.capabilities;
     let undeclared = 0;
+    let rowsLeftOut = 0;
     for (const [key, value] of Object.entries(values)) {
       // A value the manifest never promised, or of the wrong kind, is not taken on trust.
       const found = this.vocabulary.resolve(declared, key);
-      if (!found || found.def.kind === "trigger" || this.vocabulary.kindProblem(found, value)) {
+      if (found?.def.kind === "list") {
+        // A list is held to its definition row by row. What fits is kept as it was sent.
+        const list = this.vocabulary.listOf(found, value);
+        if (!list) {
+          undeclared++;
+          continue;
+        }
+        rowsLeftOut += list.leftOut;
+        const before = this.state.get(key);
+        if (Array.isArray(before) && JSON.stringify(before) === JSON.stringify(list.rows)) continue;
+        this.state.set(key, list.rows);
+        changed[key] = list.rows;
+        // The log says that a list changed and how long it is. What is in it stays out of the log.
+        if (hadState || !full) {
+          atDevice[key] = {
+            before: Array.isArray(before) ? rowCount(before) : null,
+            value: rowCount(list.rows),
+          };
+        }
+        continue;
+      }
+      if (
+        !found || found.def.kind === "trigger" || Array.isArray(value) ||
+        this.vocabulary.kindProblem(found, value)
+      ) {
         undeclared++;
         continue;
       }
@@ -414,8 +444,18 @@ export class PluginHost implements Source {
       this.state.set(key, value);
       changed[key] = value;
       if (!this.#inflight?.items.has(key) && (hadState || !full)) {
-        atDevice[key] = { before: before ?? null, value };
+        atDevice[key] = { before: Array.isArray(before) ? null : before ?? null, value };
       }
+    }
+    if (rowsLeftOut) {
+      this.#plog({
+        type: "skillfully.plugin.invalid",
+        source: this.#source,
+        data: {
+          problem:
+            `it reported ${rowsLeftOut} rows of a list that did not fit the list's definition or were past the most it may hold; they were left out`,
+        },
+      });
     }
     if (undeclared) {
       this.#plog({
@@ -586,7 +626,7 @@ export class PluginHost implements Source {
     const items = new Map(this.#pending);
     this.#pending.clear();
     this.#lastFlush = performance.now();
-    const set: Values = {};
+    const set: Sets = {};
     // One trip to the disk for everything that goes to the device together.
     this.log.batch(() => {
       for (const [key, item] of items) {
@@ -617,12 +657,12 @@ export class PluginHost implements Source {
     this.#proc.send({ type: "command", id, set });
   }
 
-  #onResult(id: string, values: Values, errors: Record<string, { code: string; message: string }>): void {
+  #onResult(id: string, values: Sets, errors: Record<string, { code: string; message: string }>): void {
     // One trip to the disk for everything the device answered together.
     this.log.batch(() => this.#result(id, values, errors));
   }
 
-  #result(id: string, values: Values, errors: Record<string, { code: string; message: string }>): void {
+  #result(id: string, values: Sets, errors: Record<string, { code: string; message: string }>): void {
     const flight = this.#inflight;
     if (!flight || flight.id !== id) {
       this.#plog({
@@ -661,7 +701,9 @@ export class PluginHost implements Source {
         });
       } else if (key in values && !(key in errors)) {
         const value = values[key];
-        const before = this.state.get(key) ?? null;
+        // What can be set is never a list, so what was there before is a plain value or nothing.
+        const held = this.state.get(key);
+        const before = held === undefined || Array.isArray(held) ? null : held;
         this.state.set(key, value);
         if (before !== value) this.#because(changed, item.ctx)[key] = value;
         const adjusted = value !== item.value;

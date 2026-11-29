@@ -188,6 +188,13 @@ export function compile(
     if (use === "read" && found.def.kind === "trigger") {
       say(where, `${ref.key} is an action and has no value to read`);
     }
+    if (found.def.kind === "list") {
+      say(
+        where,
+        `${found.def.title} (${ref.key}) is a list, which a rule cannot read. Use a value beside it`,
+      );
+      return { at };
+    }
     if (use === "write" && !found.def.writable) say(where, `${found.def.title} (${ref.key}) cannot be set`);
     return { at, kind: found.def.kind };
   };

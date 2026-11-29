@@ -11,6 +11,8 @@ import {
   checkCapabilityDef,
   type CommandError,
   explain,
+  type FieldDef,
+  type Row,
   type Value,
   type ValueDef,
 } from "../contract/mod.ts";
@@ -29,6 +31,26 @@ const KIND_OF: Record<string, ValueDef["kind"]> = { number: "number", string: "t
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
 /** Is this one moment, the same everywhere: a date and a time with the offset they are in? */
 export const isInstant = (text: string): boolean => INSTANT.test(text) && !Number.isNaN(Date.parse(text));
+
+/** A list is held whole in memory and sent whole to every screen showing it, so it has a size it cannot pass. */
+export const LIST_MAX_CHARS = 256 * 1024;
+
+/** Does this row hold exactly the fields its list names, each of the right kind and no longer than allowed? */
+function rowFits(row: unknown, fields: FieldDef[]): row is Row {
+  if (row === null || typeof row !== "object" || Array.isArray(row)) return false;
+  const given = row as Record<string, unknown>;
+  if (Object.keys(given).length !== fields.length) return false;
+  for (const f of fields) {
+    const v = given[f.name];
+    if (KIND_OF[typeof v] !== f.kind) return false;
+    if (typeof v === "number" && !Number.isFinite(v)) return false;
+    if (typeof v === "string") {
+      if (v.length > (f.maxLength ?? 0)) return false;
+      if (f.format === "date-time" && v !== "" && !isInstant(v)) return false;
+    }
+  }
+  return true;
+}
 
 /** A name a driver may choose for one of its own values. It becomes one part of a key. */
 export const NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/;
@@ -139,6 +161,12 @@ export class Capabilities {
           `${dir}/${name}: "${checked.value.capability}" means something to the hub and cannot name a capability`,
         );
       }
+      for (const v of checked.value.values) {
+        const names = (v.fields ?? []).map((f) => f.name);
+        if (new Set(names).size !== names.length) {
+          throw new Error(`${dir}/${name}: the list "${v.key}" names a field twice`);
+        }
+      }
       if (`${checked.value.capability}.json` !== name) {
         throw new Error(`${dir}/${name} defines ${checked.value.capability}; the file name must match`);
       }
@@ -174,6 +202,24 @@ export class Capabilities {
     const options = declared[name];
     const cap = this.#byName.get(name);
     return options && cap ? cap.resolve(options, key.slice(slash + 1)) : null;
+  }
+
+  /**
+   * A list as a driver reported it, held to its definition. A row with a field the definition does not name,
+   * one missing, one of the wrong kind or a text too long is left out, and so is every row past the most the
+   * list may hold. The rows kept are as they were sent: the hub never changes one. Null when what was sent
+   * is not a list at all, or is larger than a list may be.
+   */
+  listOf(found: Resolved, value: unknown): { rows: Row[]; leftOut: number } | null {
+    const { fields, rows: most } = found.def;
+    if (found.def.kind !== "list" || !fields || !most || !Array.isArray(value)) return null;
+    const rows: Row[] = [];
+    let leftOut = 0;
+    for (const row of value) {
+      if (rows.length < most && rowFits(row, fields)) rows.push(row);
+      else leftOut++;
+    }
+    return JSON.stringify(rows).length > LIST_MAX_CHARS ? null : { rows, leftOut };
   }
 
   /** Is this value the right kind for that key? Range is the device's call, not the hub's. */

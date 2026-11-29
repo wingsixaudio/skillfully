@@ -139,6 +139,24 @@
     .ctl input[type="text"] {
       width: 150px;
     }
+    .row.listed {
+      display: block;
+    }
+    .row.listed .ctl {
+      display: block;
+      margin-top: 6px;
+    }
+    .lines {
+      max-height: 260px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      font-size: 14px;
+      color: var(--dim);
+    }
+    .lines div {
+      padding: 4px 0;
+      overflow-wrap: anywhere;
+    }
     .value {
       font-variant-numeric: tabular-nums;
       overflow-wrap: anywhere;
@@ -308,6 +326,7 @@
             writable: def.writable,
             unit: def.unit,
             format: def.format,
+            columns: def.fields,
             min: bound(plugin, key, def.min),
             max: bound(plugin, key, def.max),
           });
@@ -434,6 +453,31 @@
             ...(item.unit ? [el("span", { className: "value", textContent: item.unit })] : []),
             set,
           );
+          row.append(ctl, said);
+        } else if (item.kind === "list") {
+          // A list is shown as it is: a line for each row, its fields in the order the definition names them.
+          const lines = el("div", { className: "lines" });
+          const fields = item.columns || [];
+          const cell = (f, v) =>
+            f.format === "date-time" && v
+              ? timeWords(v)
+              : typeof v === "boolean"
+              ? (v ? "Yes" : "No")
+              : String(v);
+          show = (v) => {
+            const list = Array.isArray(v) ? v : [];
+            lines.replaceChildren(
+              ...(list.length
+                ? list.map((r) =>
+                  el("div", {
+                    textContent: fields.map((f) => cell(f, r[f.name])).filter((t) => t !== "").join(" · "),
+                  })
+                )
+                : [el("div", { className: "none", textContent: "Nothing in this list." })]),
+            );
+          };
+          row.classList.add("listed");
+          ctl.append(lines);
           row.append(ctl, said);
         } else {
           const text = el("span", { className: "value" });

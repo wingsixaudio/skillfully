@@ -7,6 +7,7 @@ import type {
   FromPlugin,
   HealthStatus,
   Mode,
+  Sets,
   SettingsField,
   ToPlugin,
   Value,
@@ -99,7 +100,8 @@ export function runPlugin(identity: { id: string; version: string }, handlers: P
           outcome = { values: {}, errors: {} };
           for (const p of Object.keys(m.set)) outcome.errors[p] = { code: "internal", message };
         }
-        send({ type: "result", id: m.id, values: outcome.values, errors: outcome.errors });
+        // A command sets plain values, so what comes back for it is plain values too.
+        send({ type: "result", id: m.id, values: outcome.values as Sets, errors: outcome.errors });
         break;
       }
       case "mode":
