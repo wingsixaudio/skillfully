@@ -245,6 +245,8 @@ export function adminApi(deps: AdminDeps) {
       })),
       // People the devices know who have no account yet: each can be added, or linked to one.
       found: links.offered(),
+      // Those a superuser chose not to be offered, so they can be seen and offered again.
+      hiddenFound: links.hidden(),
       roles: accounts.roles(),
       policy: accounts.policy(),
       // The colors the hub can be shown in, each with every color as it would be seen, and the one in use.
@@ -594,6 +596,11 @@ export function adminApi(deps: AdminDeps) {
       // An account for someone a device knows, linked to them, as one step.
       case "person/offered":
         return outcome(links.add(me.id, b.device, b.external));
+      // Hiding gives nothing and takes nothing from any account, and is undone the same way.
+      case "person/hide":
+        return outcome(links.hide(me.id, b.device, b.external));
+      case "person/unhide":
+        return outcome(links.unhide(me.id, b.device, b.external));
       case "person/link":
         return outcome(links.link(me.id, id, b.device, b.external));
       case "person/unlink":

@@ -989,6 +989,21 @@ button.pick-row small {
 .found .row {
   margin-top: 8px;
 }
+/* Who was hidden from that list, behind one line that says how many. */
+.hidden-found {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rail);
+}
+.hidden-found summary {
+  cursor: pointer;
+  color: var(--dim);
+  font-size: 15px;
+  min-height: 28px;
+}
+.hidden-found .row {
+  align-items: center;
+}
 /* On a touch screen every control is tall enough for a finger: 44 px. A mouse keeps the compact sizes above. */
 @media (pointer: coarse) {
   button.small,

@@ -5,7 +5,7 @@
 import { assert, assertEquals } from "./assert.ts";
 import { checkCapabilityDef } from "../contract/mod.ts";
 import { Capabilities } from "../core/capabilities.ts";
-import { FIXTURES, hubWith, ofType, ROOT } from "./helpers.ts";
+import { FIXTURES, hubWith, ofType, ROOT, SIM, until } from "./helpers.ts";
 
 const PLAN = `${ROOT}/plugins/sim-plan`;
 const DIRECTORY = `${FIXTURES}/directory`;
@@ -199,6 +199,74 @@ Deno.test("a superuser's page is told who is on offer and who is linked, and add
     assert(told.found === undefined && told.people === undefined, JSON.stringify(told).slice(0, 200));
     const tried = await hub.post("/admin/api/person/offered", { device: "sim-plan", external: "101" }, sam);
     assert(!tried.body.ok && (await page()).found.length === 4, JSON.stringify(tried.body));
+  } finally {
+    await hub.stop();
+  }
+});
+
+Deno.test("someone a device knows can be hidden, is listed as hidden, and can be shown again", async () => {
+  const hub = await hubWith([{ dir: SIM, mode: "act" }, { dir: PLAN, mode: "act" }]);
+  type Told = {
+    found: { name: string; external: string; device: string }[];
+    hiddenFound: { name: string; external: string; device: string; deviceName: string; listed: boolean }[];
+  };
+  const told = async () => (await (await hub.get("/admin/api/all")).json()) as Told;
+  const post = (what: string, body: unknown, as = hub.owner) =>
+    hub.post(`/admin/api/person/${what}`, body, as);
+  try {
+    await until("the plan's people are known", () => hub.links.offered().length === 5);
+    const ben = { device: "sim-plan", external: "102" };
+
+    assertEquals((await post("hide", ben)).body, { ok: true, name: "Ben Ruiz" });
+    const after = await told();
+    assertEquals(after.found.map((f) => f.name), ["Ada Okafor", "Chloe Tan", "Dev Patel", "Eli Stone"]);
+    assertEquals(after.hiddenFound, [{
+      ...ben,
+      deviceName: "Simulated plan",
+      name: "Ben Ruiz",
+      listed: true,
+    }]);
+    // Hiding twice is the same as once. Nobody who is not there, or not a superuser, hides anyone.
+    assert((await post("hide", ben)).body.ok);
+    assertEquals((await told()).hiddenFound.length, 1);
+    for (const who of [{ device: "sim-plan", external: "999" }, { device: "no-such", external: "102" }, {}]) {
+      assertEquals((await post("hide", who)).body.ok, false, JSON.stringify(who));
+    }
+    const sam = await hub.member("Sam");
+    assert((await post("hide", { device: "sim-plan", external: "103" }, sam)).status >= 400);
+    assertEquals((await told()).hiddenFound.length, 1);
+
+    // Linking someone says they are wanted: added by the door that still knows them, they are hidden no more,
+    // and with the link taken away again they are offered like anyone.
+    assert((await post("offered", ben)).body.ok);
+    assertEquals((await told()).hiddenFound, []);
+    const account = hub.accounts.people().find((p) => p.name === "Ben Ruiz")!;
+    assert((await post("unlink", { id: account.id, device: "sim-plan" })).body.ok);
+    assert((await told()).found.some((f) => f.name === "Ben Ruiz"));
+    assert((await post("hide", ben)).body.ok);
+
+    // Someone linked to an account is not hidden: the link says more than hiding would.
+    const ada = { device: "sim-plan", external: "101" };
+    assert((await post("offered", ada)).body.ok);
+    const linked = await post("hide", ada);
+    assert(linked.body.ok === false && /linked to an account/.test(String(linked.body.message)));
+
+    // The log says that someone was hidden, on which device and by whom. Not who.
+    const noted = ofType(hub, "skillfully.person.hidden");
+    assertEquals(noted.map((e) => [e.subject, e.actor, e.data]), [["sim-plan", hub.owner.id, {}], [
+      "sim-plan",
+      hub.owner.id,
+      {},
+    ]]);
+    assert(!JSON.stringify(noted).includes("Ben") && !JSON.stringify(noted).includes("102"));
+
+    // While the device is not running it lists nobody, and whoever was hidden is still named, for showing again.
+    await hub.hosts.get("sim-plan")!.stop();
+    assertEquals((await told()).hiddenFound.map((h) => [h.name, h.listed]), [["Ben Ruiz", false]]);
+    assertEquals((await post("unhide", ben)).body, { ok: true, name: "Ben Ruiz" });
+    assertEquals((await told()).hiddenFound, []);
+    assertEquals((await post("unhide", ben)).body.ok, false);
+    assertEquals(ofType(hub, "skillfully.person.shown").length, 1);
   } finally {
     await hub.stop();
   }

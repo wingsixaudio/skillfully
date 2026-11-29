@@ -8,6 +8,7 @@
 let people = [], roles = [], offered = [], drivers = [], tags = [], agents = [], meId = "";
 /** People the devices know who have no account yet. */
 let found = [];
+let hiddenFound = [];
 // Which agent the Agent card is showing, by its ID. The default until another is chosen.
 let agentShown = "";
 let proposed = { changes: 0, power: 0, problems: 0 };
@@ -187,6 +188,7 @@ async function load(onTimer) {
   }
   ({ people, roles, offered, drivers } = r);
   found = r.found || [];
+  hiddenFound = r.hiddenFound || [];
   tags = r.tags || [];
   meId = r.me;
   agents = r.agents || [];
@@ -421,7 +423,9 @@ function drawPeople() {
 
 /** People the devices know who have no account yet: each can be added, or linked to an account. */
 function drawFound() {
-  $("found").hidden = !found.length;
+  $("found").hidden = !found.length && !hiddenFound.length;
+  $("foundNone").hidden = !!found.length;
+  drawHiddenFound();
   const box = $("foundList");
   box.innerHTML = "";
   for (const f of found) {
@@ -465,7 +469,19 @@ function drawFound() {
           call("/admin/api/person/link", { id: $("linkTo").value, device: f.device, external: f.external }),
         "Link",
       );
-    row.append(add, link);
+    // Someone who will not use the hub: stop offering them. They are listed under Hidden, to be shown again.
+    const hide = el("button", { className: "small quiet", type: "button", textContent: "Hide" });
+    hide.setAttribute("aria-label", "Hide " + f.name);
+    hide.onclick = async () => {
+      const r = await busy(
+        hide,
+        () => call("/admin/api/person/hide", { device: f.device, external: f.external }),
+      );
+      if (!r) return;
+      say("peopleMsg", r.ok ? "Hidden: " + f.name + "." : r.message, r.ok ? "ok" : "bad");
+      load();
+    };
+    row.append(add, link, hide);
     box.append(
       el(
         "div",
@@ -473,6 +489,44 @@ function drawFound() {
         el("h3", { textContent: f.name }),
         el("div", {}, el("span", { className: "chip", textContent: f.deviceName })),
         row,
+      ),
+    );
+  }
+}
+// Who was hidden, behind a line that says how many. Open or closed is left as the person left it.
+function drawHiddenFound() {
+  const all = $("hiddenFound");
+  all.hidden = !hiddenFound.length;
+  $("hiddenFoundCount").textContent = "Hidden (" + hiddenFound.length + ")";
+  const box = $("hiddenFoundList");
+  box.innerHTML = "";
+  for (const h of hiddenFound) {
+    const show = el("button", { className: "small quiet", type: "button", textContent: "Show" });
+    show.setAttribute("aria-label", "Show " + h.name);
+    show.onclick = async () => {
+      const r = await busy(
+        show,
+        () => call("/admin/api/person/unhide", { device: h.device, external: h.external }),
+      );
+      if (!r) return;
+      say("peopleMsg", r.ok ? "Shown again: " + h.name + "." : r.message, r.ok ? "ok" : "bad");
+      load();
+    };
+    box.append(
+      el(
+        "div",
+        { className: "row" },
+        el(
+          "span",
+          { style: "flex:1" },
+          el("b", { textContent: h.name }),
+          " ",
+          el("span", {
+            className: "dim",
+            textContent: "· " + h.deviceName + (h.listed ? "" : " · Not listed now"),
+          }),
+        ),
+        show,
       ),
     );
   }

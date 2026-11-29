@@ -783,6 +783,15 @@ every theme, because that is what a camera reads. A hub opened at an address tha
 shows no code and says why: the hub does not know its address on the network, and finding out would mean
 letting it read the machine's network interfaces, which it has no other need for.
 
+**Someone a device knows can be hidden, and the hidden can be seen.** A planning service lists everyone
+scheduled, and many of them will never use the hub. Each person offered on the People page has Hide, which
+only stops them being offered: nothing about any account changes. Whoever is hidden is listed under one line
+that says how many, with Show to offer them again, so hiding is never a way to lose someone. The hub keeps the
+name the device gave when they were hidden, because a list of the hidden that could not name someone the
+device no longer lists would be no use. Hiding is kept by the device and what it knows the person by, so
+someone hidden stays hidden when they are scheduled again. Linking someone to an account unhides them, since
+it says they are wanted. The log records that someone was hidden, on which device and by whom, and not who.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or
