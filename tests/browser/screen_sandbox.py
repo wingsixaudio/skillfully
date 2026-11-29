@@ -1731,6 +1731,19 @@ async def main():
         check("with a mouse they stay compact", len(heights) > 0 and max(heights) < 44, str(sorted(set(heights))))
         await desk_ctx.close()
 
+        # --- The page holds still while nothing changes, so a tap is never lost to a button being built again ---
+        await owner.goto(base + "/admin/people"); await owner.wait_for_selector("#people .item button.small")
+        await owner.wait_for_timeout(500)
+        await owner.evaluate("() => { window.kept = [...document.querySelectorAll('#people button, #roles button, #newRole, #barTabs a')]; }")
+        await owner.wait_for_timeout(9000)  # the page asks the hub every 4 seconds
+        held = await owner.evaluate("() => [window.kept.length, window.kept.filter((b) => b.isConnected).length]")
+        check("every button is the same button after the page has asked the hub twice", held[0] > 5 and held[0] == held[1], str(held))
+        r = await admin("/admin/api/person", {"name": "Late Arrival"})
+        try:
+            await owner.locator("#people .item h3", has_text="Late Arrival").wait_for(timeout=10000); ok = True
+        except Exception: ok = False
+        check("and a change made somewhere else still arrives by itself", r.get("ok") is True and ok, str(r))
+
         check("no page errors", not unexpected, "; ".join(unexpected))
         await b.close()
 
