@@ -86,7 +86,8 @@ jobs:
           python-version: "3.12"
       - name: Install the browser
         run: |
-          pip install --quiet playwright
+          # OpenCV is the reader the test uses to read a QR code back from the page.
+          pip install --quiet playwright opencv-python-headless
           python -m playwright install --with-deps ${{ matrix.browser }}
       - name: Fetch what the hub needs before it starts
         run: deno cache core/main.ts

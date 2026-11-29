@@ -197,6 +197,21 @@ form > button {
   background: var(--accent);
   color: var(--on-accent);
 }
+/* A QR code is dark on light in every theme, because that is what a camera reads. The first of each pair is
+   for a browser that does not know light-dark(): it is right for a dark theme. */
+.qr {
+  display: block;
+  width: 220px;
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+  background: var(--text);
+  background: light-dark(var(--panel), var(--text));
+}
+.qr path {
+  fill: var(--chassis);
+  fill: light-dark(var(--text), var(--chassis));
+}
 .code {
   font-family: ui-monospace,Menlo,monospace;
   font-size: 22px;
