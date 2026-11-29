@@ -218,5 +218,8 @@ names, "driver", "sandbox", "payload", "capability".
 Errors say what failed, then why, then what to do: "Connection failed: check the IP address. Error: connect
 ECONNREFUSED 192.168.1.20:6467". They do not apologize and are never vague.
 
-There is no license in this repository yet. Until one is chosen, contributions cannot be accepted, because
-nobody would know the terms they were given under.
+## License
+
+Skillfully is licensed under the [Apache License, Version 2.0](LICENSE). What you contribute is given under
+that same license, as its section 5 says, with nothing more to sign. Only contribute work that is yours to
+give, or that is already under a license which allows it to be included here, and say which.

@@ -142,7 +142,6 @@ To add something, read `CONTRIBUTING.md`. To see how it fits together, read `doc
   equipment that is in use.
 - **Memory and processor limits are checked a few times a second, not enforced by the operating system.** A
   driver can go over for a moment before it is stopped. On Windows they are not enforced, and the log says so.
-- **No license has been chosen.** Until one is added, nobody else has the right to reuse this code.
 - **The Mac app is not signed with an Apple developer account yet.** The first time it is opened, the Mac has
   to be told to open it anyway. `docs/mac.md` says how.
 - **Run on Linux and on a Mac so far.** Windows very likely does not work yet.
@@ -151,3 +150,9 @@ To add something, read `CONTRIBUTING.md`. To see how it fits together, read `doc
 
 The team roster and saved mixes, HTTPS, record and replay of driver traffic, and meters. See
 `docs/architecture.md` and `docs/decisions.md`.
+
+## License
+
+Skillfully is licensed under the [Apache License, Version 2.0](LICENSE). You may use it, change it and share
+it, including commercially, under that license's terms. The name Skillfully and its logo are not covered by
+the license.
