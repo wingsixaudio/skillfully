@@ -315,7 +315,7 @@ if args.contains("--selftest") {
 }
 
 
-/// The Skillfully mark for the menu bar, drawn in one colour so the Mac shows it dark on a light bar and
+/// The Skillfully mark for the menu bar, drawn in one color so the Mac shows it dark on a light bar and
 /// light on a dark one. The app's own icon is a dark square, which a dark bar swallows.
 func barMark() -> NSImage {
   let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in

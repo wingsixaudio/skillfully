@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:skillfully:contract:1:theme",
   "title": "Skillfully theme, contract 1",
-  "description": "A theme is other values for the hub's colours: a name, which way round it is, and a colour for each name it changes. It holds no code and no styles, so the most a theme can do is recolour. The hub also checks that words can still be read on what they sit on; that check is in core/themes.ts and `deno task check-theme` runs it.",
+  "description": "A theme is other values for the hub's colors: a name, which way around it is, and a color for each name it changes. It holds no code and no styles, so the most a theme can do is recolor. The hub also checks that words can still be read on what they sit on; that check is in core/themes.ts and `deno task check-theme` runs it.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -36,7 +36,7 @@
     },
     "colors": {
       "type": "object",
-      "description": "A colour for each name this theme changes. A name left out keeps the hub's own value.",
+      "description": "A color for each name this theme changes. A name left out keeps the hub's own value.",
       "additionalProperties": false,
       "minProperties": 1,
       "properties": {
@@ -66,7 +66,7 @@
         },
         "accent": {
           "$ref": "#/$defs/color",
-          "description": "The one colour that means \"this one\": what to press, what is on, where you are."
+          "description": "The one color that means \"this one\": what to press, what is on, where you are."
         },
         "on-accent": {
           "$ref": "#/$defs/color",
@@ -103,7 +103,7 @@
     "color": {
       "type": "string",
       "pattern": "^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
-      "description": "A colour as # and 3, 4, 6 or 8 hex digits. No other way of writing a colour is taken."
+      "description": "A color as # and 3, 4, 6 or 8 hex digits. No other way of writing a color is taken."
     }
   }
 }

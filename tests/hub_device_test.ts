@@ -26,7 +26,7 @@ Deno.test("a tag is a value the hub holds, checked like any other and kept acros
   // What does not fit is refused, in words, and said in the log.
   const bad = (r: { ok: boolean }) => assert(!r.ok);
   bad(hub.define({ name: "Bad Name", kind: "flag" }, who));
-  bad(hub.define({ name: "x", kind: "colour" }, who));
+  bad(hub.define({ name: "x", kind: "color" }, who));
   bad(hub.define({ name: "one", kind: "choice", options: ["only"] }, who));
   bad(hub.define({ name: "twice", kind: "choice", options: ["a", "a"] }, who));
   bad(hub.define({ name: "song", kind: "text" }, who));

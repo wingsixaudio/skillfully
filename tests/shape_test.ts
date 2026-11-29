@@ -17,8 +17,8 @@ Deno.test("data is brought to the hub's shape one step at a time, each step whol
   let db = open();
   let ran: number[] = [];
   const steps = {
-    2: (d: DatabaseSync) => (ran.push(2), d.exec("ALTER TABLE things ADD COLUMN colour TEXT")),
-    3: (d: DatabaseSync) => (ran.push(3), d.exec("UPDATE things SET colour = 'red' WHERE colour IS NULL")),
+    2: (d: DatabaseSync) => (ran.push(2), d.exec("ALTER TABLE things ADD COLUMN color TEXT")),
+    3: (d: DatabaseSync) => (ran.push(3), d.exec("UPDATE things SET color = 'red' WHERE color IS NULL")),
   };
   assertEquals(bringToShape(db, 3, steps), { from: 3, to: 3 });
   assertEquals([numberOf(db), ran], [3, []]);
@@ -32,7 +32,7 @@ Deno.test("data is brought to the hub's shape one step at a time, each step whol
   assertEquals(numberOf(db), 1);
   assertEquals(bringToShape(db, 3, steps), { from: 1, to: 3 });
   assertEquals(ran, [2, 3]);
-  assertEquals({ ...db.prepare("SELECT name, colour FROM things").get() }, { name: "lamp", colour: "red" });
+  assertEquals({ ...db.prepare("SELECT name, color FROM things").get() }, { name: "lamp", color: "red" });
   // Opening it again does nothing more.
   ran = [];
   assertEquals(bringToShape(db, 3, steps), { from: 3, to: 3 });

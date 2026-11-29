@@ -228,7 +228,7 @@ group's width runs out:
 
 ```json
 { "as": "n", "from": 1, "to": 8 }
-{ "as": "cam", "each": ["left", "centre", "right"] }
+{ "as": "cam", "each": ["left", "center", "right"] }
 ```
 
 Inside, `{n}` or `{cam}` stands for the item, in a `key`, a `device`, a `title` or a label's `text`.

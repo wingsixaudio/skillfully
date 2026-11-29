@@ -30,7 +30,7 @@ Deno.serve(
     const body = JSON.parse(text);
     // deno-lint-ignore no-explicit-any
     const result = (body.messages.at(-1).content as any[]).find((b) => b.type === "tool_result");
-    // Asked to set something, it asks the hub for exactly that, and afterwards says how the hub said it went.
+    // Asked to set something, it asks the hub for exactly that, and afterward says how the hub said it went.
     // deno-lint-ignore no-explicit-any
     const wants = (body.messages as any[]).findLast((m) => m.role === "user" && m.content[0]?.type === "text")
       ?.content[0].text.startsWith("Set ");

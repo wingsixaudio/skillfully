@@ -1,18 +1,18 @@
-/* The hub's colours and its typeface, each written down once.
+/* The hub's colors and its typeface, each written down once.
 
-   Every page of the hub and every screen uses these by name, var(--accent), and never writes the colour
+   Every page of the hub and every screen uses these by name, var(--accent), and never writes the color
    itself. A screen gets them by linking /_hub/tokens.css. No other stylesheet, page or script in the hub or
-   in a plugin here may hold a colour; tests/tokens_test.ts keeps that line.
+   in a plugin here may hold a color; tests/tokens_test.ts keeps that line.
 
-   A name says what a colour is for, not what it looks like, so that a theme can be another set of values
+   A name says what a color is for, not what it looks like, so that a theme can be another set of values
    for these same names and nothing more. Where a shade between two of them is needed, mix it from them
    with color-mix() where it is used, so it follows whatever values are in force.
 
    These values are the Dark theme, which is the hub's own. When another theme is chosen in Settings the
    hub serves this file with that theme's values after it (core/themes.ts), so nothing that links this
-   file has to know. Each colour is written as # and its digits, which is the one form a theme may use. */
+   file has to know. Each color is written as # and its digits, which is the one form a theme may use. */
 :root {
-  /* Which way round the browser's own parts are: its scroll bars and the insides of its controls. */
+  /* Which way around the browser's own parts are: its scroll bars and the insides of its controls. */
   color-scheme: dark;
 
   /* Surfaces, from the back forward. */
@@ -25,7 +25,7 @@
   --text: #f4f4f5;
   --dim: #a1a1aa; /* quieter words: labels and hints */
 
-  /* The one colour that means "this one": what to press, what is on, where you are. */
+  /* The one color that means "this one": what to press, what is on, where you are. */
   --accent: #f7941d;
   --on-accent: #000; /* words on the accent, or on any of the four below when lit */
 

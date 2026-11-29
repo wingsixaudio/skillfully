@@ -130,7 +130,7 @@ device's file and told to anything listening, and this is where a pairing lives.
 was kept and how large, never what. It goes when the device is removed.
 
 **A driver may fill in its own settings, and not the ones that decide what it reaches.** A module that pairs
-ticks its own Paired box and fills in the network card it found, and Companion shows that in the form. If the
+checks its own Paired box and fills in the network card it found, and Companion shows that in the form. If the
 hub did not, the form would say Unpaired about a paired device, and saving it would unpair it. So a driver may
 fill in settings from its own form, held to what a person could type there. Two things a person may do and a
 driver may not: fill in a secret, and change a setting that a network grant is written in terms of. A driver
@@ -237,7 +237,7 @@ tool outside this repository may import, and everything behind it can be rearran
 
 **Only a signed list can answer for a superuser.** The store signs the exact bytes of its list, and a hub that
 has the store's public key reads nothing from a list that was not signed with it: not unsigned, not signed by
-someone else, not changed afterwards. Every package's checksum is in the list, so the signature covers the
+someone else, not changed afterward. Every package's checksum is in the list, so the signature covers the
 packages too. A hub with no key for a store still reads its list, as nobody's word: a device can be added from
 it, because the sandbox does not depend on trusting the list, but nothing is allowed in advance and no
 recommendation to allow anything is passed on. A signature file can carry two signatures, so a key can be
@@ -247,10 +247,10 @@ replaced without a day on which hubs with the old key or the new one are locked 
 this" or "we advise against this" about a kind of place or one address, with a reason, and the store can say
 the same about everything it lists. A hub shows that beside the question when a device asks. Advice about the
 exact address comes before advice about the kind of place, and an entry's own advice before the store's
-general advice. "We expect this" starts the box ticked and "we advise against" starts it unticked. Either way
-the superuser confirms with their own PIN, and nothing is allowed by advice alone.
+general advice. "We expect this" starts the box checked and "we advise against" starts it unchecked. Either
+way the superuser confirms with their own PIN, and nothing is allowed by advice alone.
 
-**A signed list says when it was made, and a hub does not go backwards.** A hub remembers the date of the
+**A signed list says when it was made, and a hub does not go backward.** A hub remembers the date of the
 newest signed list it has read, across restarts, and refuses one made before it. Without that, someone who
 could change what the store's address serves could hand out last month's list with last month's real
 signature, and bring back whatever it allowed.
@@ -336,10 +336,10 @@ left out, not repaired.
 **A device a superuser adds asks before it reaches anything.** It starts with no access to the network. The
 runtime keeps an exact note of everything a plugin uses or is refused, in a file the plugin cannot read. The
 hub reads it and turns each refused address into a question in plain words: reach this device, open ports on
-this computer, send to everything on the network, reach the internet. A superuser ticks what makes sense and
+this computer, send to everything on the network, reach the internet. A superuser checks what makes sense and
 confirms with their own PIN or password, and the device restarts holding exactly that. Only the ordinary case,
-one device on the local network, is ticked for them. A no can be remembered, and anything allowed can be taken
-away. Nobody has to describe a module to the hub before it can be used safely.
+one device on the local network, is checked for them. A no can be remembered, and anything allowed can be
+taken away. Nobody has to describe a module to the hub before it can be used safely.
 
 **What the hub never allows is noted, not asked.** Reading files outside its folder, writing, the environment,
 starting programs: these are counted and shown beside the device, and there is no way to say yes to them.
@@ -418,7 +418,7 @@ whether people can control it, which screens use it, and where it came from. Not
 Settings are filled in on the page. What it asks to reach is answered on the page, with the store's advice
 beside each request. Updating and removing still ask in a dialog, because each is one question that deserves
 to be read alone. The page keeps itself current every few seconds, part by part, and never draws over a part
-somebody is typing in or has ticked. Something that hands out power is done at once while the superuser's
+somebody is typing in or has checked. Something that hands out power is done at once while the superuser's
 confirmation holds, and otherwise asks for it once. The admin now says "People can control it" and "watched
 only" where it said Act and Listen. The contract, the log and the code keep their words.
 
@@ -490,7 +490,7 @@ every existing hub behind. The database now carries the number of the shape it i
 a step from one number to the next, a hub brings older data forward before any part reads a row, each step
 happens whole or not at all, and data in a shape newer than the hub knows is refused untouched with a plain
 message. It is shape 1 and there are no steps yet. This is here before the first hub is in anyone's hands,
-because afterwards is too late to add it cleanly. `core/shape.ts` says how to add a step.
+because afterward is too late to add it cleanly. `core/shape.ts` says how to add a step.
 
 **The agent is someone, not a second kind of permission.** It has an account like a person's, with a name of
 its own, and it is given roles under People like anyone on the team. What it may see and do is worked out from
@@ -523,7 +523,7 @@ refused.
 
 **The agent is never told more than the person asking may see.** What a run may look at is what the agent's
 own roles let it see, and of that, only what the person asking may see for themselves. An agent given the
-whole board does not become a way round the limits of a musician who is given one mix: asked by the musician,
+whole board does not become a way around the limits of a musician who is given one mix: asked by the musician,
 it sees one mix. A superuser already sees everything, so their questions are held only to the agent's own
 reach. Something out of reach is answered exactly as if it did not exist. The agent has no screen in front of
 it, so its reach is all its screens put together: for each screen its roles give it something on, the
@@ -665,7 +665,7 @@ and not a plugin's for the same reason permissions are: it is the hub that sends
 
 **The log says where a value went, not every place it passed through.** A fader being dragged is thirty
 changes a second, and each was two log entries. The log is there to say who changed what, from what to what,
-when, and what went wrong, for a person or an agent asking afterwards. Nobody asking that needs the forty
+when, and what went wrong, for a person or an agent asking afterward. Nobody asking that needs the forty
 positions in between. So a move is written as its first step, in full and at once, and one closing entry when
 the value has been still for half a second: where it started, where it rested, how many steps reached the
 device, how many were overtaken, and how long it took. The first step is written as it happens so that a hub
@@ -683,14 +683,14 @@ it, so a press is not held for the rest of a tick it had no part in.
 document, everyone on the screen who may read it gets `doc` with that one document. Sending everything again
 was the simplest thing and grew with the number of documents times the number of phones.
 
-**The colours are written down once, and a screen loads them from the hub.** The same nine values had been
-copied into five stylesheets, and two more wrote them as bare colours because they had no copy. They are now
-in `core/web/tokens.css` and used everywhere by name. Each name says what a colour is for, such as `--accent`
-and `--on-accent`, so a theme can be another set of values for the same names: plain data that the hub can
-check, with no code and no stylesheet in it. A shade between two names is mixed from them where it is used, so
-it follows whatever values are in force. A screen may load that one file from the hub and nothing else of the
+**The colors are written down once, and a screen loads them from the hub.** The same nine values had been
+copied into five stylesheets, and two more wrote them as bare colors because they had no copy. They are now in
+`core/web/tokens.css` and used everywhere by name. Each name says what a color is for, such as `--accent` and
+`--on-accent`, so a theme can be another set of values for the same names: plain data that the hub can check,
+with no code and no stylesheet in it. A shade between two names is mixed from them where it is used, so it
+follows whatever values are in force. A screen may load that one file from the hub and nothing else of the
 hub's; before this a screen could load only its own files, so each kept its own copy and would not have
-followed a change. A test fails if any stylesheet, page or script here holds a colour of its own.
+followed a change. A test fails if any stylesheet, page or script here holds a color of its own.
 
 **A value can say it holds a time, and says nothing more.** A plan's times arrived as text and were shown as
 text: `2026-11-29T15:00:00Z` on a screen in a room where that is nine in the morning. A definition can now
@@ -737,11 +737,11 @@ device, leaves the account as it was. So someone no device has heard of is an ac
 same person known to two devices is one account with two links. A plugin never makes an account, never learns
 which account a person is, and is not told a link exists.
 
-**A theme is data, and reaches every page through the file they already load.** Once the colours had names, a
+**A theme is data, and reaches every page through the file they already load.** Once the colors had names, a
 theme could be another value for each name. It is a small JSON file (`contract/v1/theme.schema.json`): an id,
-a title, which way round it is, and a colour for each name it changes. A colour is `#` and hex digits and
+a title, which way around it is, and a color for each name it changes. A color is `#` and hex digits and
 nothing else, so there is no way to write a `url()`, a second declaration or the end of a rule into one, and a
-theme from a stranger can do nothing but recolour. The hub writes only the id, the names and the colours into
+theme from a stranger can do nothing but recolor. The hub writes only the id, the names and the colors into
 the stylesheet, never the title. It also measures the result the way WCAG does and refuses a theme whose words
 could not be read: text on each surface, words on the accent and on each state, and the accent and each state
 on each surface. A theme is measured laid over the hub's own values, because that is what a person would see.
@@ -749,7 +749,7 @@ The one chosen in Settings is served from `/_hub/tokens.css` after the hub's own
 screen changed to make themes work, and a screen in a sandbox follows along with nothing new allowed to it.
 The choice is the hub's, not each person's: one place to set it, and a screen on a wall looks like the phone
 beside it. Three things were left out on purpose. The typeface is not part of a theme, because a typeface has
-to be loaded from somewhere and a colour does not. A page that is already open changes the next time it loads,
+to be loaded from somewhere and a color does not. A page that is already open changes the next time it loads,
 not at once, except the Settings page the choice was made on. And a theme cannot yet be added from the store:
 the format and the check are what that needs, and they are here.
 
@@ -757,9 +757,9 @@ the format and the check are what that needs, and they are here.
 a theme from a file. It goes through the same check and nothing of it is kept unless it passes. One that ships
 with the hub is a file in `themes/` and a mistake in it stops the hub from starting, because that is a mistake
 in the hub. One that was added is in the database and is checked again at each start, because the hub's own
-colours or the marks may have changed under it: if it no longer passes it is left out, the log says why, and
+colors or the marks may have changed under it: if it no longer passes it is left out, the log says why, and
 the hub starts. Adding one does not choose it, an id that ships with the hub cannot be taken, and removing the
-one in use puts the hub back in its own colours. A theme also has to be the way round it says it is: the
+one in use puts the hub back in its own colors. A theme also has to be the way around it says it is: the
 browser draws its scroll bars and controls by that word, so a theme that says dark over a light page is
 refused.
 

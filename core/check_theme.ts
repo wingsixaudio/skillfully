@@ -1,9 +1,9 @@
 // Check a theme file the way the hub would, without starting a hub.
 //   deno task check-theme themes/light.json
 //   deno task check-theme --all themes      every theme in a folder
-// Exits 0 when the hub would use it. Says how readable each pair of colours is, pass or not.
+// Exits 0 when the hub would use it. Says how readable each pair of colors is, pass or not.
 
-import { checkTheme, coloursIn, measured } from "./themes.ts";
+import { checkTheme, colorsIn, measured } from "./themes.ts";
 import { here } from "./paths.ts";
 
 let files = Deno.args.filter((a) => !a.startsWith("--"));
@@ -21,7 +21,7 @@ if (!files.length) {
   );
   Deno.exit(2);
 }
-const own = coloursIn(await Deno.readTextFile(here("./web/tokens.css", import.meta.url)));
+const own = colorsIn(await Deno.readTextFile(here("./web/tokens.css", import.meta.url)));
 let failed = 0;
 for (const file of files) {
   let candidate: unknown;
@@ -40,7 +40,7 @@ for (const file of files) {
     console.log(`FAIL  ${file}\n      ${checked.problem.replaceAll("; ", "\n      ")}`);
     failed++;
   }
-  // How far apart each pair is, where the colours could be read at all.
+  // How far apart each pair is, where the colors could be read at all.
   const colors = (candidate as { colors?: unknown } | null)?.colors;
   const all = { ...own, ...(colors && typeof colors === "object" ? colors as Record<string, string> : {}) };
   if (Object.values(all).every((c) => typeof c === "string" && /^#[0-9a-f]{3,8}$/i.test(c))) {

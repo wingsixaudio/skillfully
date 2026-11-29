@@ -2,7 +2,7 @@
   "capability": "plan",
   "version": 1,
   "title": "Plan",
-  "description": "The order of an occasion and where it has got to: a rehearsal, a service, a show. A plan is a list of items, each with a title, a kind and a length. A driver for a planning service offers the next occasion and the item that is on now, so screens and rules can follow the order.",
+  "description": "The order of an occasion and how far along it is: a rehearsal, a service, a show. A plan is a list of items, each with a title, a kind and a length. A driver for a planning service offers the next occasion and the item that is on now, so screens and rules can follow the order.",
   "options": {
     "type": "object",
     "additionalProperties": false,

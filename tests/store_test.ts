@@ -337,7 +337,7 @@ Deno.test("the store's reviewers can advise on what a device asks for, and a sup
       network: [],
       advise: [
         { about: "internet", say: "no", why: "A lamp has no reason to leave your network." },
-        { about: "example.com:443", say: "yes", why: "It checks for new colours there." },
+        { about: "example.com:443", say: "yes", why: "It checks for new colors there." },
         { about: "everywhere", say: "yes", why: "Not a kind of place." },
         { about: "{host}:1", say: "yes", why: "Advice is about what was asked, not a setting." },
         { about: "ports", say: "maybe", why: "Not an answer." },
@@ -358,7 +358,7 @@ Deno.test("the store's reviewers can advise on what a device asks for, and a sup
       {
         say: "yes",
         about: "Connect to example.com:443 (internet)",
-        why: "It checks for new colours there.",
+        why: "It checks for new colors there.",
       },
     ]);
     const added = await h.post("/admin/api/module/add", {
@@ -393,7 +393,7 @@ Deno.test("the store's reviewers can advise on what a device asks for, and a sup
     const asks = (await h.device(id)).asks as { value: string; where: string; advice?: unknown }[];
     assertEquals(asks.find((a) => a.value === "example.com:443")!.advice, {
       say: "yes",
-      why: "It checks for new colours there.",
+      why: "It checks for new colors there.",
     });
     for (const other of asks.filter((a) => a.where === "internet" && a.value !== "example.com:443")) {
       assertEquals(other.advice, { say: "no", why: "A lamp has no reason to leave your network." });

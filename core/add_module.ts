@@ -2,7 +2,7 @@
 // same, and more, while it is.
 //   deno task add-module <package.tgz> [--data=<folder>] [--set name=value ...] [--act]
 //   deno task add-module module.tgz --set host=192.168.1.50
-// The package is the .tgz file Companion itself installs. Start the hub afterwards.
+// The package is the .tgz file Companion itself installs. Start the hub afterward.
 
 import { DatabaseSync } from "node:sqlite";
 import { networkNotes, readPackage, writePackage } from "./packages.ts";

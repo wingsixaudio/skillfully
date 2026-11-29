@@ -59,6 +59,7 @@ Deno.test("what is wrong with a canvas is said in words, and the schema refuses 
     ['needs "pages"', { kind: "canvas", name: "x", pages: [] }],
     ['has the type "buton"', canvas([{ type: "buton", at: [1, 1] }])],
     [
+      // The field is "color". Another spelling of it is a field a button does not have, and is said so.
       'has "colour", which a button does not have',
       canvas([{ type: "button", at: [1, 1], key: "a/b", colour: "red" }]),
     ],
@@ -267,9 +268,9 @@ Deno.test("a group unfolds onto the canvas's grid: repeated, wrapped, and filled
 
   // Names fill a device too, and a list of names repeats as well as a range of numbers.
   const cameras = C.layout(await fixture("cameras"), 0, {});
-  const centre = cameras.pieces.filter((p: { device?: string }) => p.device === "camera-centre");
-  assertEquals(centre.length, 4);
-  assertEquals(centre[0].row, 4);
+  const center = cameras.pieces.filter((p: { device?: string }) => p.device === "camera-center");
+  assertEquals(center.length, 4);
+  assertEquals(center[0].row, 4);
   assert(cameras.pieces.some((p: { text?: string }) => p.text === "Camera right"));
 
   // The name a group repeats as wins over a slot of the same name. Words are left alone when nothing fills them.

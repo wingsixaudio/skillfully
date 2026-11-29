@@ -1,16 +1,16 @@
-// A theme is other values for the hub's colours, as data. These tests keep three lines: a theme can name
-// only colours the hub has and can write them only as # and hex digits, so it can do nothing but recolour;
+// A theme is other values for the hub's colors, as data. These tests keep three lines: a theme can name
+// only colors the hub has and can write them only as # and hex digits, so it can do nothing but recolor;
 // words stay readable on what they sit on; and the chosen theme reaches every page and screen through the
 // one file they already load.
 
 import { assert, assertEquals } from "./assert.ts";
 import themeSchema from "../contract/v1/theme.schema.json" with { type: "json" };
-import { checkTheme, coloursIn, contrast, measured, READABLE, Themes } from "../core/themes.ts";
+import { checkTheme, colorsIn, contrast, measured, READABLE, Themes } from "../core/themes.ts";
 import { Kept } from "../core/kept.ts";
 import { type Hub, startHub } from "../core/hub.ts";
 import { hubWith, ofType, ROOT, SIM } from "./helpers.ts";
 
-const OWN = coloursIn(await Deno.readTextFile(`${ROOT}/core/web/tokens.css`));
+const OWN = colorsIn(await Deno.readTextFile(`${ROOT}/core/web/tokens.css`));
 const LIGHT = JSON.parse(await Deno.readTextFile(`${ROOT}/themes/light.json`));
 const theme = (colors: Record<string, unknown>, more: Record<string, unknown> = {}) => ({
   id: "sample",
@@ -24,20 +24,20 @@ const problem = (candidate: unknown) => {
   return checked.ok ? "" : checked.problem;
 };
 
-Deno.test("the format names exactly the colours the hub has", () => {
+Deno.test("the format names exactly the colors the hub has", () => {
   assertEquals(Object.keys(themeSchema.properties.colors.properties).sort(), Object.keys(OWN).sort());
-  // The typeface is in the same file and is not a colour: a theme cannot name it.
+  // The typeface is in the same file and is not a color: a theme cannot name it.
   assert(!("font" in OWN));
 });
 
-Deno.test("the hub's own colours pass the marks every theme is held to", () => {
+Deno.test("the hub's own colors pass the marks every theme is held to", () => {
   const low = measured(OWN).filter((m) => m.is < m.least);
   assertEquals(low, []);
   assertEquals(Math.round(contrast("#000", "#fff")), 21);
   assertEquals(contrast("#777", "#777777"), 1);
 });
 
-Deno.test("every theme that ships with the hub passes, and gives every colour", async () => {
+Deno.test("every theme that ships with the hub passes, and gives every color", async () => {
   let found = 0;
   for await (const f of Deno.readDir(`${ROOT}/themes`)) {
     if (!f.name.endsWith(".json")) continue;
@@ -52,7 +52,7 @@ Deno.test("every theme that ships with the hub passes, and gives every colour", 
   assert(found >= 1);
 });
 
-Deno.test("a theme can change one colour and keep the rest", () => {
+Deno.test("a theme can change one color and keep the rest", () => {
   const checked = checkTheme(theme({ accent: "#4ADE80" }), OWN);
   assert(checked.ok, checked.ok ? "" : checked.problem);
   assertEquals(checked.value.colors, { accent: "#4ADE80" });
@@ -66,8 +66,8 @@ Deno.test("a theme can change one colour and keep the rest", () => {
 
 Deno.test("a theme can name only what the hub has, and say nothing else", () => {
   assert(problem(theme({ acent: "#fff" })), "a name the hub does not have");
-  assert(problem(theme({ font: "#fff" })), "the typeface is not a colour");
-  assert(problem(theme({})), "no colours at all");
+  assert(problem(theme({ font: "#fff" })), "the typeface is not a color");
+  assert(problem(theme({})), "no colors at all");
   assert(
     problem(theme({ accent: "#4ade80" }, { css: "body { display: none }" })),
     "a part the format does not name",
@@ -79,7 +79,7 @@ Deno.test("a theme can name only what the hub has, and say nothing else", () => 
   assert(problem("a stylesheet"), "not an object");
 });
 
-Deno.test("a colour is # and hex digits, and nothing that could carry anything else", () => {
+Deno.test("a color is # and hex digits, and nothing that could carry anything else", () => {
   for (
     const value of [
       "red",
@@ -95,7 +95,7 @@ Deno.test("a colour is # and hex digits, and nothing that could carry anything e
       null,
     ]
   ) {
-    assert(problem(theme({ accent: value })), `${JSON.stringify(value)} was taken as a colour`);
+    assert(problem(theme({ accent: value })), `${JSON.stringify(value)} was taken as a color`);
   }
   for (const value of ["#abc", "#abcd", "#aabbcc", "#AABBCC"]) {
     assertEquals(problem(theme({ rail: value })), "", value);
@@ -113,19 +113,19 @@ Deno.test("a theme whose words cannot be read is refused, and told which words o
   assert(/on-accent on accent/.test(problem(theme({ "on-accent": "#f7941d" }))));
   // The accent and the four states are read on every surface, by the mark for the parts of a control.
   assert(/bad on panel .* at least 3 to 1/.test(problem(theme({ bad: "#1a1a1d" }))));
-  // The check is of what a person would see: one colour changed is measured with the rest as they are.
+  // The check is of what a person would see: one color changed is measured with the rest as they are.
   assert(/text on panel/.test(problem(theme({ panel: "#e4e4e7" }))));
-  // A theme is the way round it says it is, because the browser draws its own parts by that.
+  // A theme is the way around it says it is, because the browser draws its own parts by that.
   assert(
     /says it is dark, and its page is lighter than its words/.test(problem(theme({ chassis: "#ffffff" }))),
   );
   assert(
     /says it is light, and its page is darker/.test(problem(theme({ rail: "#333" }, { scheme: "light" }))),
   );
-  // A colour that lets another show through cannot be measured, so only the two that are meant to may.
+  // A color that lets another show through cannot be measured, so only the two that are meant to may.
   assert(/must be solid/.test(problem(theme({ text: "#ffffff80" }))));
   assertEquals(problem(theme({ scrim: "#00000080", shadow: "#0003" })), "");
-  // Every colour that carries words or state is in some pair, so none goes unmeasured.
+  // Every color that carries words or state is in some pair, so none goes unmeasured.
   const inAPair = new Set(READABLE.flatMap((r) => [...r.these, ...r.on]));
   assertEquals(Object.keys(OWN).filter((n) => !inAPair.has(n)).sort(), ["rail", "scrim", "shadow"]);
 });
@@ -184,7 +184,7 @@ Deno.test("the chosen theme reaches every page and screen through the one file, 
     };
     assertEquals(all.theme, "dark");
     assertEquals(all.themes.map((t) => t.title), ["Dark", "Light"]);
-    // Each is given with every colour, so a page can draw a sample of one without knowing the others.
+    // Each is given with every color, so a page can draw a sample of one without knowing the others.
     assertEquals(all.themes[0].colors, OWN);
     assertEquals(all.themes[1].colors.panel, LIGHT.colors.panel);
 
@@ -196,12 +196,12 @@ Deno.test("the chosen theme reaches every page and screen through the one file, 
     );
     const over = light.slice(own.length);
     assert(over.includes("color-scheme: light;"));
-    assertEquals(coloursIn(over), LIGHT.colors);
-    // Nothing a theme says is in the file but its colours: one rule, and every line of it a known name.
+    assertEquals(colorsIn(over), LIGHT.colors);
+    // Nothing a theme says is in the file but its colors: one rule, and every line of it a known name.
     assertEquals(over.match(/[{}]/g), ["{", "}"]);
     assert(over.includes(`: ${LIGHT.id}. */`));
 
-    // Who chose it and what it was before, and nothing about the colours themselves.
+    // Who chose it and what it was before, and nothing about the colors themselves.
     const chosen = ofType(hub, "skillfully.theme.chosen");
     assertEquals(chosen.length, 1);
     assertEquals(chosen[0].data, { theme: "light", before: "dark" });
@@ -330,7 +330,7 @@ Deno.test("a theme added before that no longer passes is left out, said in the l
     kept.set("theme", "fog");
     const themes = await Themes.load(`${ROOT}/themes`, kept, log);
     assertEquals(themes.list().map((t) => t.id), ["dark", "light", "sea"]);
-    // The one that was chosen is gone, so the hub is in its own colours.
+    // The one that was chosen is gone, so the hub is in its own colors.
     assertEquals(themes.chosen.id, "dark");
     assertEquals(said.map((e) => `${e.type} ${e.data?.theme}`).sort(), [
       "skillfully.theme.refused fog",

@@ -56,7 +56,7 @@ try {
   await until(() => hub.devices.record(installed.id).settings.certBool === true, 15000);
   const filled = hub.devices.record(installed.id).settings;
   check(
-    "the form now says it is paired, without anyone ticking the box",
+    "the form now says it is paired, without anyone checking the box",
     filled.certBool === true,
     JSON.stringify(filled),
   );
