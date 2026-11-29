@@ -189,6 +189,7 @@ async function load() {
   drawTags();
   drawAutomations(r.automations);
   drawPolicy(r.policy);
+  drawThemes(r.themes || [], r.theme);
   // Reading every file is more work than the rest of this, so it is done less often.
   if (here().place === "hub" && Date.now() - configDrawn > 15000) drawConfig();
 }
@@ -2858,6 +2859,54 @@ function openAdd(storeId) {
 setInterval(() => {
   if (!$("dlg").open && document.visibilityState === "visible") load();
 }, 4000);
+
+// --- Appearance: which colours the hub and every screen are shown in ---
+let themesDrawn = "";
+function drawThemes(themes, chosen) {
+  // Drawn again only when something changed, so a choice being made from the keyboard keeps its place.
+  const now = JSON.stringify([themes, chosen]);
+  if (now === themesDrawn) return;
+  themesDrawn = now;
+  const box = $("themes");
+  box.innerHTML = "";
+  for (const t of themes) {
+    // A small picture of the theme, drawn with its own colours under the names every style uses.
+    const sample = el(
+      "span",
+      { className: "sample" },
+      el(
+        "span",
+        { className: "sample-panel" },
+        el("span", { className: "sample-words", textContent: "Aa" }),
+        el("span", { className: "sample-line" }),
+        el("span", { className: "sample-dot" }),
+      ),
+    );
+    for (const [name, value] of Object.entries(t.colors)) sample.style.setProperty("--" + name, value);
+    const pick = el("input", { type: "radio", name: "theme", value: t.id, checked: t.id === chosen });
+    pick.onchange = () => chooseTheme(t.id);
+    const frame = el("span", { className: "sample-frame" }, sample);
+    frame.setAttribute("aria-hidden", "true");
+    box.append(
+      el(
+        "label",
+        { className: "theme" },
+        frame,
+        el("span", { className: "theme-pick" }, pick, el("span", { textContent: t.title })),
+      ),
+    );
+  }
+}
+async function chooseTheme(id) {
+  const r = await call("/admin/api/theme", { theme: id });
+  if (r.ok) {
+    // Ask for the colours again where this page already links them, so it changes now.
+    const link = document.querySelector('link[href^="/_hub/tokens.css"]');
+    if (link) link.href = "/_hub/tokens.css?" + Date.now();
+  }
+  say("themeMsg", r.ok ? "Saved." : r.message, r.ok ? "ok" : "bad");
+  load();
+}
 
 function drawPolicy(p) {
   $("pk").value = p.kind;

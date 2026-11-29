@@ -737,6 +737,22 @@ device, leaves the account as it was. So someone no device has heard of is an ac
 same person known to two devices is one account with two links. A plugin never makes an account, never learns
 which account a person is, and is not told a link exists.
 
+**A theme is data, and reaches every page through the file they already load.** Once the colours had names, a
+theme could be another value for each name. It is a small JSON file (`contract/v1/theme.schema.json`): an id,
+a title, which way round it is, and a colour for each name it changes. A colour is `#` and hex digits and
+nothing else, so there is no way to write a `url()`, a second declaration or the end of a rule into one, and a
+theme from a stranger can do nothing but recolour. The hub writes only the id, the names and the colours into
+the stylesheet, never the title. It also measures the result the way WCAG does and refuses a theme whose words
+could not be read: text on each surface, words on the accent and on each state, and the accent and each state
+on each surface. A theme is measured laid over the hub's own values, because that is what a person would see.
+The one chosen in Settings is served from `/_hub/tokens.css` after the hub's own values, so no page and no
+screen changed to make themes work, and a screen in a sandbox follows along with nothing new allowed to it.
+The choice is the hub's, not each person's: one place to set it, and a screen on a wall looks like the phone
+beside it. Three things were left out on purpose. The typeface is not part of a theme, because a typeface has
+to be loaded from somewhere and a colour does not. A page that is already open changes the next time it loads,
+not at once, except the Settings page the choice was made on. And a theme cannot yet be added from a file or
+the store: the format and the check are what that needs, and they are here.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

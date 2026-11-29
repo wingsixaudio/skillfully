@@ -37,6 +37,7 @@ import { bringToShape } from "./shape.ts";
 import { Agent } from "./agent.ts";
 import { Engine, type EngineTuning } from "./engine.ts";
 import { Talks } from "./talk.ts";
+import { Themes, THEMES_DIR } from "./themes.ts";
 import { Updates, type UpdatesOptions } from "./update.ts";
 import { Store } from "./store.ts";
 
@@ -52,6 +53,8 @@ export interface HubOptions {
   hostname?: string;
   port?: number;
   capabilitiesDir?: string;
+  /** Where the themes that ship with the hub are. The hub's own folder of them unless a test says. */
+  themesDir?: string;
   /** Where this hub keeps the devices a superuser adds. Without it, none can be added while it runs. */
   dataDir?: string;
   /** Where the plugin store's list is published. Without it, this hub does not use a store. */
@@ -89,6 +92,8 @@ export interface Hub {
   screening: Screens;
   /** Which accounts are which of the people a device knows. */
   links: Links;
+  /** The colours the hub can be shown in, and which is chosen. */
+  themes: Themes;
   /** Which connections each screen may use. */
   approvals: Approvals;
   capabilities: Capabilities;
@@ -193,6 +198,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
   const hosts = devices.hosts;
   // Only drivers say who they know. The hub's own device holds no people.
   const links = new Links(db, log, { accounts, capabilities, sources: () => [...hosts.values()] });
+  const themes = await Themes.load(opts.themesDir ?? THEMES_DIR, kept, log);
   // The hub's own device: tags, and how each driver is doing. A connection like any other, under its own id.
   const hubDevice = new HubDevice({ db, log, capabilities, dataDir });
   devices.attach(hubDevice);
@@ -265,6 +271,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
     screens,
     store,
     taken,
+    themes,
     updates,
   });
 
@@ -366,6 +373,18 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
           } catch { /* fall through to 404 */ }
         }
         return new Response("not found", { status: 404 });
+      }
+
+      // --- The hub's colours, with the chosen theme's over them. Asked for again each time, so a change of
+      // theme shows on the next load of any page or screen. ---
+      if (req.method === "GET" && path === "/_hub/tokens.css") {
+        return new Response(await themes.sheet(), {
+          headers: {
+            "content-type": TYPES[".css"],
+            "cache-control": "no-cache",
+            "x-content-type-options": "nosniff",
+          },
+        });
       }
 
       // --- The scripts and styles of the hub's own pages ---
@@ -507,6 +526,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
     updates,
     screening: screens,
     links,
+    themes,
     approvals,
     capabilities,
     config,
