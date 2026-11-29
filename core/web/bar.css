@@ -1,5 +1,12 @@
 /* The bar across the top of every page a signed-in person uses. See bar.js. It sizes itself the same on
    every page, whatever the page's own styles. */
+/* A page with the bar is an app, not a document. Pulled past its top or its bottom it stays where it is.
+   Without this the page stretches, the bar goes with it, and whatever is pinned to the window does not,
+   so the frame comes apart in the hand. */
+html,
+body {
+  overscroll-behavior-y: none;
+}
 #bar,
 #bar * {
   box-sizing: border-box;
