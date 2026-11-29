@@ -23,6 +23,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": ["key", "title", "kind", "writable"],
+        "dependentSchemas": { "format": { "properties": { "kind": { "const": "text" } } } },
         "properties": {
           "key": {
             "description": "The value's name. A part in braces is a number counted from 1, unless it is listed under names.",
@@ -36,6 +37,10 @@
             "enum": ["number", "text", "boolean", "trigger"]
           },
           "unit": { "type": "string", "maxLength": 12 },
+          "format": {
+            "description": "What a text value holds when it is more than words. date-time: a date and time with its offset, such as 2026-03-01T10:00:00-06:00, or empty when there is none. A screen shows it as a time, in the time zone of whoever is looking.",
+            "enum": ["date-time"]
+          },
           "writable": { "type": "boolean" },
           "names": {
             "description": "Parts in braces that are names the driver chooses, not numbers. A driver reports which exist; none are promised.",

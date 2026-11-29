@@ -23,6 +23,8 @@ export interface ValueAbout {
   kind: "number" | "text" | "boolean" | "trigger";
   writable: boolean;
   unit?: string;
+  /** Set when a text value holds a date and time, so a rule can run before or after it. */
+  format?: "date-time";
   min?: number;
   max?: number;
   options?: string[];
@@ -83,6 +85,7 @@ export class Catalog {
       kind: found.def.kind,
       writable: found.def.writable,
       ...(found.def.unit ? { unit: found.def.unit } : {}),
+      ...(found.def.format ? { format: found.def.format } : {}),
       ...(found.min !== undefined ? { min: found.min } : {}),
       ...(found.max !== undefined ? { max: found.max } : {}),
       ...(options ? { options } : {}),

@@ -33,6 +33,9 @@ Add one file, `capabilities/<name>.json`. Start from `capabilities/switch.json`,
 - `values` lists each value: its name (`outlet/{outlet}/on`), its kind (`number`, `text` or `boolean`), and
   whether it can be set.
 - A part in braces is a number counted from 1. `bounds` says which option gives the count.
+- A text value that holds a date and time says so with `"format": "date-time"`. Say what a value is and stop
+  there. A screen then shows it in the time zone of whoever is looking, a countdown can count to it and a rule
+  can run before it, with nothing in the definition about any of them.
 - Use the words a person setting up a room would use. Never a vendor's names.
 
 Check first whether an existing capability already fits. A new capability that overlaps an old one splits the

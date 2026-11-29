@@ -203,6 +203,9 @@ Every piece has `type` and `at`. A piece tied to a device has a `key`, and may n
 - A **goto** button goes to the page named in `page`, as it is written in this canvas. It is how a canvas with
   a main page and pages behind it is got around: a "Lights" button on the main page, a "Back" button on the
   Lights page.
+- A **readout** of a value that holds a date and time shows it as a time where the person is, such as "Sun
+  9:00 AM", and the date when it is more than six days off. The whole date is there on hover. Which values
+  hold a time comes from the device's definition; a canvas does not say.
 - A **countdown** counts down to `until`, a time of day on a 24-hour clock such as `"10:30"`. It turns orange
   in the last five minutes and red once the time has passed, when it counts up. Two hours after the time, it
   is counting to the same time the next day. It is the same on every phone, because it is the time of day.

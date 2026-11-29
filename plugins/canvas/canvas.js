@@ -589,11 +589,51 @@
         which: want.map((w, i) => w.startsWith("{") ? `${w.slice(1, -1)} ${parts[i]}` : "").filter(Boolean)
           .join(", "),
         unit: def.unit,
+        // Set only for text that holds something more than words, such as a date and time.
+        ...(def.format ? { format: def.format } : {}),
         min: bound(def.min),
         max: bound(def.max),
       };
     }
     return null;
+  }
+
+  // --- A time, as the person looking would say it ---
+
+  const DAY = 24 * 60 * 60 * 1000;
+  /**
+   * A date and time in the words and the time zone of whoever is looking: "Sun 9:00 AM" when it is within six
+   * days either way, "Nov 29, 9:00 AM" when it is further off, with the year when that differs. What is shown
+   * never depends on which day today is, so it stays true while it sits on a screen. Text that is not a time
+   * is given back as it came.
+   */
+  function timeWords(text, now = Date.now(), where = {}) {
+    const at = Date.parse(text);
+    if (Number.isNaN(at)) return String(text);
+    const parts = Math.abs(at - now) < 6 * DAY
+      ? { weekday: "short" }
+      : { month: "short", day: "numeric", ...(sameYear(at, now, where) ? {} : { year: "numeric" }) };
+    return new Intl.DateTimeFormat(where.locale, {
+      ...parts,
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: where.timeZone,
+    })
+      .format(at);
+  }
+  const yearOf = (ms, where) =>
+    new Intl.DateTimeFormat("en", { year: "numeric", timeZone: where.timeZone }).format(ms);
+  const sameYear = (a, b, where) => yearOf(a, where) === yearOf(b, where);
+  /** The same time in full, for when someone asks: the whole date, the seconds and the time zone. */
+  function timeInFull(text, where = {}) {
+    const at = Date.parse(text);
+    if (Number.isNaN(at)) return "";
+    return new Intl.DateTimeFormat(where.locale, {
+      dateStyle: "full",
+      timeStyle: "long",
+      timeZone: where.timeZone,
+    })
+      .format(at);
   }
 
   // --- A canvas from what a device already has ---
@@ -675,6 +715,8 @@
     may,
     deviceFor,
     describe,
+    timeWords,
+    timeInFull,
     fromReady,
     toPlace,
     fromPlace,

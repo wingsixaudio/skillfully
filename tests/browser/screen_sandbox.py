@@ -1511,7 +1511,9 @@ async def main():
         with open(os.path.join(canvas_dir, "times.json"), "w") as f:
             json.dump({"kind": "canvas", "name": "Times", "pages": [{"name": "One", "pieces": [
                 {"type": "countdown", "at": [1, 1, 4, 2], "title": "Next", "until": {"key": "plan/time/next/starts", "device": "sim-plan"}},
-                {"type": "countdown", "at": [1, 3, 4, 2], "title": "Ends", "until": {"key": "plan/time/now/ends", "device": "sim-plan"}}]}]}, f)
+                {"type": "countdown", "at": [1, 3, 4, 2], "title": "Ends", "until": {"key": "plan/time/now/ends", "device": "sim-plan"}},
+                {"type": "readout", "at": [1, 5, 4, 1], "title": "Starts", "key": "plan/next/starts", "device": "sim-plan"},
+                {"type": "readout", "at": [1, 6, 4, 1], "title": "Occasion", "key": "plan/next/title", "device": "sim-plan"}]}]}, f)
         await owner.goto(base + "/s/canvas")
         check("a screen's page does not stretch when pulled either", await owner.evaluate("() => getComputedStyle(document.documentElement).overscrollBehaviorY") == "none")
         tv = owner.frame_locator("#screen")
@@ -1534,6 +1536,11 @@ async def main():
         # The simulated plan is between times unless this happens to run during one, so the second has nothing to count to.
         ends = await tv.locator("#board .countdown .num").nth(1).inner_text()
         check("while the device holds no time it shows a dash, and counts when it holds one", ends == "—" or bool(counting.match(ends)), ends)
+        # A value its definition says holds a time is shown as a time where the person is, not as the text the device sent.
+        starts = tv.locator("#board .readout .num").first
+        said, whole = await starts.inner_text(), await starts.get_attribute("title") or ""
+        check("a value that holds a time is shown as a time, with the whole date on hover", bool(re.match(r"^(\w{3} |\w{3} \d{1,2}, (\d{4}, )?)\d{1,2}:\d\d", said)) and "T" not in said and str(datetime.date.today().year)[:3] in whole, f"{said} | {whole}")
+        check("other text is left as it is", (await tv.locator("#board .readout .num").nth(1).inner_text()) != "" and (await tv.locator("#board .readout .num").nth(1).get_attribute("title") or "") == "")
         if shots: await owner.screenshot(path=f"{shots}/22-countdown-to-a-value.png")
 
         sam_screens = [s["id"] for s in (await (await sam_ctx.request.get(base + "/auth/me")).json()).get("screens", [])]

@@ -1341,7 +1341,12 @@
           ? "—"
           : typeof v === "boolean"
           ? (v ? "On" : "Off")
+          : info && info.format === "date-time"
+          ? C.timeWords(v)
           : String(v) + (info && info.unit ? (info.unit === "%" ? "%" : " " + info.unit) : "");
+      /** The whole of what a value says, where what is shown is the short of it. */
+      const inFull = (v, info) =>
+        info && info.format === "date-time" && typeof v === "string" && v ? C.timeInFull(v) : "";
       const same = (a, b) => a === b || (a != null && b != null && String(a) === String(b));
 
       // --- The pieces ---
@@ -1375,7 +1380,10 @@
         const e = el("div", { className: "readout" + (asOnPhone(p).tall > 1 ? " tall" : "") }, name, num);
         title(name, p, t);
         if (!t.plugin) return off(e, t);
-        t.watch((v) => (num.textContent = shown(v, t.info)));
+        t.watch((v) => {
+          num.textContent = shown(v, t.info);
+          num.title = inFull(v, t.info);
+        });
         return e;
       }
 
