@@ -5,11 +5,24 @@
   "description": "One canvas of the Canvas screen: pages of pieces on a grid, each tied to a value or an action of a device. Kept by the hub as config/screens/canvas/<id>.json. A name in braces, such as {ears} or the name a group repeats as, is filled in when the canvas is shown: first from the group a piece is inside, then from the slots of the person looking.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["kind", "name", "pages"],
+  "required": [
+    "kind",
+    "name",
+    "pages"
+  ],
   "properties": {
-    "$schema": { "type": "string" },
-    "kind": { "const": "canvas" },
-    "name": { "type": "string", "minLength": 1, "maxLength": 60, "pattern": "\\S" },
+    "$schema": {
+      "type": "string"
+    },
+    "kind": {
+      "const": "canvas"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "\\S"
+    },
     "columns": {
       "description": "How many columns the grid has. Every row is the same height.",
       "type": "integer",
@@ -17,21 +30,32 @@
       "maximum": 24,
       "default": 4
     },
-    "pages": { "$ref": "#/$defs/pages" },
+    "pages": {
+      "$ref": "#/$defs/pages"
+    },
     "desktop": {
       "description": "The layout for a computer, with its own pages and pieces. A fine grid that is a whole screen: every row is there and the whole of it is drawn to fit, so it can hold far more than the mobile layout. Wide screens show it; phones show the mobile layout. Left out, a computer shows the mobile layout, made larger.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["pages"],
+      "required": [
+        "pages"
+      ],
       "properties": {
-        "columns": { "type": "integer", "minimum": 12, "maximum": 96, "default": 48 },
+        "columns": {
+          "type": "integer",
+          "minimum": 12,
+          "maximum": 96,
+          "default": 48
+        },
         "rows": {
           "description": "Left out, 9/16 of the columns, rounded: 27 for 48 columns.",
           "type": "integer",
           "minimum": 6,
           "maximum": 64
         },
-        "pages": { "$ref": "#/$defs/pages" }
+        "pages": {
+          "$ref": "#/$defs/pages"
+        }
       }
     }
   },
@@ -43,10 +67,23 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["name", "pieces"],
+        "required": [
+          "name",
+          "pieces"
+        ],
         "properties": {
-          "name": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "\\S" },
-          "pieces": { "type": "array", "items": { "$ref": "#/$defs/piece" } }
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "pattern": "\\S"
+          },
+          "pieces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/piece"
+            }
+          }
         }
       }
     },
@@ -55,7 +92,10 @@
       "type": "array",
       "minItems": 2,
       "maxItems": 4,
-      "items": { "type": "integer", "minimum": 1 }
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      }
     },
     "key": {
       "description": "A value or an action of a device: the kind of device, a slash, then the value. For example console/input/1/bus/{ears}/level.",
@@ -68,17 +108,44 @@
       "type": "string",
       "minLength": 1
     },
-    "scalar": { "type": ["string", "number", "boolean"] },
-    "color": { "enum": ["orange", "red", "green", "blue", "yellow", "white"] },
+    "scalar": {
+      "type": [
+        "string",
+        "number",
+        "boolean"
+      ]
+    },
+    "color": {
+      "enum": [
+        "orange",
+        "red",
+        "green",
+        "blue",
+        "yellow",
+        "white"
+      ]
+    },
     "text": {
       "description": "Words, or a value of a device to show as words.",
       "oneOf": [
-        { "type": "string", "maxLength": 200 },
+        {
+          "type": "string",
+          "maxLength": 200
+        },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["key"],
-          "properties": { "key": { "$ref": "#/$defs/key" }, "device": { "type": "string" } }
+          "required": [
+            "key"
+          ],
+          "properties": {
+            "key": {
+              "$ref": "#/$defs/key"
+            },
+            "device": {
+              "type": "string"
+            }
+          }
         }
       ]
     },
@@ -88,49 +155,121 @@
           "title": "Words on the canvas",
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "at", "text"],
+          "required": [
+            "type",
+            "at",
+            "text"
+          ],
           "properties": {
-            "type": { "const": "label" },
-            "at": { "$ref": "#/$defs/at" },
-            "text": { "$ref": "#/$defs/text" },
-            "size": { "enum": ["small", "normal", "large"] }
+            "type": {
+              "const": "label"
+            },
+            "at": {
+              "$ref": "#/$defs/at"
+            },
+            "text": {
+              "$ref": "#/$defs/text"
+            },
+            "size": {
+              "enum": [
+                "small",
+                "normal",
+                "large"
+              ]
+            }
           }
         },
         {
           "title": "A value, shown",
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "at", "key"],
+          "required": [
+            "type",
+            "at",
+            "key"
+          ],
           "properties": {
-            "type": { "const": "readout" },
-            "at": { "$ref": "#/$defs/at" },
-            "key": { "$ref": "#/$defs/key" },
-            "device": { "$ref": "#/$defs/device" },
-            "title": { "$ref": "#/$defs/text" }
+            "type": {
+              "const": "readout"
+            },
+            "at": {
+              "$ref": "#/$defs/at"
+            },
+            "key": {
+              "$ref": "#/$defs/key"
+            },
+            "device": {
+              "$ref": "#/$defs/device"
+            },
+            "title": {
+              "$ref": "#/$defs/text"
+            }
           }
         },
         {
           "title": "A button: triggers an action, or sets a value to one thing. With steps, does several things in turn",
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "at"],
-          "anyOf": [
-            { "properties": { "key": true }, "required": ["key"] },
-            { "properties": { "steps": true }, "required": ["steps"] }
+          "required": [
+            "type",
+            "at"
           ],
-          "dependentRequired": { "steps": ["title"] },
+          "anyOf": [
+            {
+              "properties": {
+                "key": true
+              },
+              "required": [
+                "key"
+              ]
+            },
+            {
+              "properties": {
+                "steps": true
+              },
+              "required": [
+                "steps"
+              ]
+            }
+          ],
+          "dependentRequired": {
+            "steps": [
+              "title"
+            ]
+          },
           "dependentSchemas": {
-            "steps": { "properties": { "key": false, "value": false, "device": false } }
+            "steps": {
+              "properties": {
+                "key": false,
+                "value": false,
+                "device": false
+              }
+            }
           },
           "properties": {
-            "type": { "const": "button" },
-            "at": { "$ref": "#/$defs/at" },
-            "key": { "$ref": "#/$defs/key" },
-            "device": { "$ref": "#/$defs/device" },
-            "title": { "$ref": "#/$defs/text" },
+            "type": {
+              "const": "button"
+            },
+            "at": {
+              "$ref": "#/$defs/at"
+            },
+            "key": {
+              "$ref": "#/$defs/key"
+            },
+            "device": {
+              "$ref": "#/$defs/device"
+            },
+            "title": {
+              "$ref": "#/$defs/text"
+            },
             "value": {
               "description": "What pressing it sends. Left out, it triggers. An object is the options of an action.",
-              "type": ["string", "number", "boolean", "object"]
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "object"
+              ]
             },
             "steps": {
               "description": "Several things one press does, in order: each sets a value or runs an action, or waits. Stops at the first that fails. The person must be allowed every one, or none is done.",
@@ -142,21 +281,40 @@
                   {
                     "type": "object",
                     "additionalProperties": false,
-                    "required": ["key"],
+                    "required": [
+                      "key"
+                    ],
                     "properties": {
-                      "key": { "$ref": "#/$defs/key" },
-                      "device": { "$ref": "#/$defs/device" },
+                      "key": {
+                        "$ref": "#/$defs/key"
+                      },
+                      "device": {
+                        "$ref": "#/$defs/device"
+                      },
                       "value": {
                         "description": "What this step sends. Left out, it triggers. An object is the options of an action.",
-                        "type": ["string", "number", "boolean", "object"]
+                        "type": [
+                          "string",
+                          "number",
+                          "boolean",
+                          "object"
+                        ]
                       }
                     }
                   },
                   {
                     "type": "object",
                     "additionalProperties": false,
-                    "required": ["wait"],
-                    "properties": { "wait": { "type": "number", "exclusiveMinimum": 0, "maximum": 30 } }
+                    "required": [
+                      "wait"
+                    ],
+                    "properties": {
+                      "wait": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 30
+                      }
+                    }
                   }
                 ]
               }
@@ -165,47 +323,109 @@
               "description": "The button is lit while this value is what `is` says. Left out, `is` is true.",
               "type": "object",
               "additionalProperties": false,
-              "required": ["key"],
+              "required": [
+                "key"
+              ],
               "properties": {
-                "key": { "$ref": "#/$defs/key" },
-                "device": { "$ref": "#/$defs/device" },
-                "is": { "$ref": "#/$defs/scalar" }
+                "key": {
+                  "$ref": "#/$defs/key"
+                },
+                "device": {
+                  "$ref": "#/$defs/device"
+                },
+                "is": {
+                  "$ref": "#/$defs/scalar"
+                }
               }
             },
-            "color": { "$ref": "#/$defs/color" }
+            "color": {
+              "$ref": "#/$defs/color"
+            }
           }
         },
         {
           "title": "A switch between two values",
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "at", "key"],
+          "required": [
+            "type",
+            "at",
+            "key"
+          ],
           "properties": {
-            "type": { "const": "toggle" },
-            "at": { "$ref": "#/$defs/at" },
-            "key": { "$ref": "#/$defs/key" },
-            "device": { "$ref": "#/$defs/device" },
-            "title": { "$ref": "#/$defs/text" },
-            "on": { "$ref": "#/$defs/scalar", "default": true },
-            "off": { "$ref": "#/$defs/scalar", "default": false },
-            "color": { "$ref": "#/$defs/color" }
+            "type": {
+              "const": "toggle"
+            },
+            "at": {
+              "$ref": "#/$defs/at"
+            },
+            "key": {
+              "$ref": "#/$defs/key"
+            },
+            "device": {
+              "$ref": "#/$defs/device"
+            },
+            "title": {
+              "$ref": "#/$defs/text"
+            },
+            "on": {
+              "$ref": "#/$defs/scalar",
+              "default": true
+            },
+            "off": {
+              "$ref": "#/$defs/scalar",
+              "default": false
+            },
+            "color": {
+              "$ref": "#/$defs/color"
+            }
           }
         },
         {
           "title": "A slider. Taller than wide, it stands up; otherwise it lies down",
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "at", "key"],
-          "dependentRequired": { "sends": ["min", "max"], "shows": ["sends"] },
+          "required": [
+            "type",
+            "at",
+            "key"
+          ],
+          "dependentRequired": {
+            "sends": [
+              "min",
+              "max"
+            ],
+            "shows": [
+              "sends"
+            ]
+          },
           "properties": {
-            "type": { "const": "slider" },
-            "at": { "$ref": "#/$defs/at" },
-            "key": { "$ref": "#/$defs/key" },
-            "device": { "$ref": "#/$defs/device" },
-            "title": { "$ref": "#/$defs/text" },
-            "min": { "description": "Left out, the device's own range is used.", "type": "number" },
-            "max": { "type": "number" },
-            "step": { "type": "number", "exclusiveMinimum": 0 },
+            "type": {
+              "const": "slider"
+            },
+            "at": {
+              "$ref": "#/$defs/at"
+            },
+            "key": {
+              "$ref": "#/$defs/key"
+            },
+            "device": {
+              "$ref": "#/$defs/device"
+            },
+            "title": {
+              "$ref": "#/$defs/text"
+            },
+            "min": {
+              "description": "Left out, the device's own range is used.",
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "step": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
             "sends": {
               "description": "For a slider whose key is an action that takes a number, and not a value: the id of the action's option the number goes in. The action is done once, with that number, when the slider is let go. Give min and max, since an action has no range of its own.",
               "type": "string",
@@ -216,8 +436,17 @@
               "description": "With sends: the value that says where the slider rests, such as the device's reading of what the action sets. Left out, the slider stays where it was let go.",
               "type": "object",
               "additionalProperties": false,
-              "required": ["key"],
-              "properties": { "key": { "$ref": "#/$defs/key" }, "device": { "$ref": "#/$defs/device" } }
+              "required": [
+                "key"
+              ],
+              "properties": {
+                "key": {
+                  "$ref": "#/$defs/key"
+                },
+                "device": {
+                  "$ref": "#/$defs/device"
+                }
+              }
             }
           }
         },
@@ -225,48 +454,105 @@
           "title": "A number shown as a bar, which cannot be changed from here. Taller than wide, it stands up",
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "at", "key"],
+          "required": [
+            "type",
+            "at",
+            "key"
+          ],
           "properties": {
-            "type": { "const": "meter" },
-            "at": { "$ref": "#/$defs/at" },
-            "key": { "$ref": "#/$defs/key" },
-            "device": { "$ref": "#/$defs/device" },
-            "title": { "$ref": "#/$defs/text" },
-            "min": { "description": "Left out, the device's own range is used, or 0.", "type": "number" },
-            "max": { "description": "Left out, the device's own range is used, or 100.", "type": "number" },
-            "color": { "$ref": "#/$defs/color" }
+            "type": {
+              "const": "meter"
+            },
+            "at": {
+              "$ref": "#/$defs/at"
+            },
+            "key": {
+              "$ref": "#/$defs/key"
+            },
+            "device": {
+              "$ref": "#/$defs/device"
+            },
+            "title": {
+              "$ref": "#/$defs/text"
+            },
+            "min": {
+              "description": "Left out, the device's own range is used, or 0.",
+              "type": "number"
+            },
+            "max": {
+              "description": "Left out, the device's own range is used, or 100.",
+              "type": "number"
+            },
+            "color": {
+              "$ref": "#/$defs/color"
+            }
           }
         },
         {
           "title": "A light: lit while a value is one thing. For on air, recording, live, muted",
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "at", "key"],
+          "required": [
+            "type",
+            "at",
+            "key"
+          ],
           "properties": {
-            "type": { "const": "light" },
-            "at": { "$ref": "#/$defs/at" },
-            "key": { "$ref": "#/$defs/key" },
-            "device": { "$ref": "#/$defs/device" },
-            "title": { "$ref": "#/$defs/text" },
+            "type": {
+              "const": "light"
+            },
+            "at": {
+              "$ref": "#/$defs/at"
+            },
+            "key": {
+              "$ref": "#/$defs/key"
+            },
+            "device": {
+              "$ref": "#/$defs/device"
+            },
+            "title": {
+              "$ref": "#/$defs/text"
+            },
             "is": {
               "description": "The value that lights it. Left out, it is true.",
               "$ref": "#/$defs/scalar"
             },
-            "color": { "$ref": "#/$defs/color" }
+            "color": {
+              "$ref": "#/$defs/color"
+            }
           }
         },
         {
           "title": "One of a few: a row of choices, with the one in use lit. For an input, a scene, a mode",
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "at", "key", "options"],
-          "dependentRequired": { "shows": ["sends"] },
+          "required": [
+            "type",
+            "at",
+            "key",
+            "options"
+          ],
+          "dependentRequired": {
+            "shows": [
+              "sends"
+            ]
+          },
           "properties": {
-            "type": { "const": "choice" },
-            "at": { "$ref": "#/$defs/at" },
-            "key": { "$ref": "#/$defs/key" },
-            "device": { "$ref": "#/$defs/device" },
-            "title": { "$ref": "#/$defs/text" },
+            "type": {
+              "const": "choice"
+            },
+            "at": {
+              "$ref": "#/$defs/at"
+            },
+            "key": {
+              "$ref": "#/$defs/key"
+            },
+            "device": {
+              "$ref": "#/$defs/device"
+            },
+            "title": {
+              "$ref": "#/$defs/text"
+            },
             "options": {
               "type": "array",
               "minItems": 2,
@@ -274,10 +560,17 @@
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["value"],
+                "required": [
+                  "value"
+                ],
                 "properties": {
-                  "value": { "$ref": "#/$defs/scalar" },
-                  "title": { "type": "string", "maxLength": 40 }
+                  "value": {
+                    "$ref": "#/$defs/scalar"
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 40
+                  }
                 }
               }
             },
@@ -291,27 +584,68 @@
               "description": "With sends: the value that says which is in use now.",
               "type": "object",
               "additionalProperties": false,
-              "required": ["key"],
-              "properties": { "key": { "$ref": "#/$defs/key" }, "device": { "$ref": "#/$defs/device" } }
+              "required": [
+                "key"
+              ],
+              "properties": {
+                "key": {
+                  "$ref": "#/$defs/key"
+                },
+                "device": {
+                  "$ref": "#/$defs/device"
+                }
+              }
             },
-            "color": { "$ref": "#/$defs/color" }
+            "color": {
+              "$ref": "#/$defs/color"
+            }
           }
         },
         {
           "title": "A number with a button each side, to take it down or up by a step",
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "at", "key"],
-          "dependentRequired": { "sends": ["min", "max"], "shows": ["sends"] },
+          "required": [
+            "type",
+            "at",
+            "key"
+          ],
+          "dependentRequired": {
+            "sends": [
+              "min",
+              "max"
+            ],
+            "shows": [
+              "sends"
+            ]
+          },
           "properties": {
-            "type": { "const": "stepper" },
-            "at": { "$ref": "#/$defs/at" },
-            "key": { "$ref": "#/$defs/key" },
-            "device": { "$ref": "#/$defs/device" },
-            "title": { "$ref": "#/$defs/text" },
-            "min": { "type": "number" },
-            "max": { "type": "number" },
-            "step": { "description": "Left out, 1.", "type": "number", "exclusiveMinimum": 0 },
+            "type": {
+              "const": "stepper"
+            },
+            "at": {
+              "$ref": "#/$defs/at"
+            },
+            "key": {
+              "$ref": "#/$defs/key"
+            },
+            "device": {
+              "$ref": "#/$defs/device"
+            },
+            "title": {
+              "$ref": "#/$defs/text"
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "step": {
+              "description": "Left out, 1.",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
             "sends": {
               "description": "For a key that is an action that takes a number: the id of the option the number goes in.",
               "type": "string",
@@ -322,8 +656,17 @@
               "description": "With sends: the value that says what the number is now.",
               "type": "object",
               "additionalProperties": false,
-              "required": ["key"],
-              "properties": { "key": { "$ref": "#/$defs/key" }, "device": { "$ref": "#/$defs/device" } }
+              "required": [
+                "key"
+              ],
+              "properties": {
+                "key": {
+                  "$ref": "#/$defs/key"
+                },
+                "device": {
+                  "$ref": "#/$defs/device"
+                }
+              }
             }
           }
         },
@@ -331,20 +674,42 @@
           "title": "A countdown to a time of day, or to a date and time a device holds. After it, it counts up",
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "at", "until"],
+          "required": [
+            "type",
+            "at",
+            "until"
+          ],
           "properties": {
-            "type": { "const": "countdown" },
-            "at": { "$ref": "#/$defs/at" },
-            "title": { "$ref": "#/$defs/text" },
+            "type": {
+              "const": "countdown"
+            },
+            "at": {
+              "$ref": "#/$defs/at"
+            },
+            "title": {
+              "$ref": "#/$defs/text"
+            },
             "until": {
               "description": "What it counts down to. A time of day on a 24-hour clock (\"10:30\", \"18:00\"), or a value of a device that holds a date and time, such as when the next time on a plan starts.",
               "oneOf": [
-                { "type": "string", "pattern": "^([01]?[0-9]|2[0-3]):[0-5][0-9]$" },
+                {
+                  "type": "string",
+                  "pattern": "^([01]?[0-9]|2[0-3]):[0-5][0-9]$"
+                },
                 {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["key"],
-                  "properties": { "key": { "$ref": "#/$defs/key" }, "device": { "type": "string" } }
+                  "required": [
+                    "key"
+                  ],
+                  "properties": {
+                    "key": {
+                      "$ref": "#/$defs/key"
+                    },
+                    "device": {
+                      "type": "string"
+                    }
+                  }
                 }
               ]
             }
@@ -354,30 +719,112 @@
           "title": "A button that goes to another page of this canvas",
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "at", "page"],
+          "required": [
+            "type",
+            "at",
+            "page"
+          ],
           "properties": {
-            "type": { "const": "goto" },
-            "at": { "$ref": "#/$defs/at" },
-            "title": { "$ref": "#/$defs/text" },
+            "type": {
+              "const": "goto"
+            },
+            "at": {
+              "$ref": "#/$defs/at"
+            },
+            "title": {
+              "$ref": "#/$defs/text"
+            },
             "page": {
               "description": "The name of the page, as it is written in this canvas.",
               "type": "string",
               "minLength": 1,
               "maxLength": 40
             },
-            "color": { "$ref": "#/$defs/color" }
+            "color": {
+              "$ref": "#/$defs/color"
+            }
           }
         },
         {
           "title": "The time",
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "at"],
+          "required": [
+            "type",
+            "at"
+          ],
           "properties": {
-            "type": { "const": "clock" },
-            "at": { "$ref": "#/$defs/at" },
-            "title": { "$ref": "#/$defs/text" },
-            "seconds": { "type": "boolean" }
+            "type": {
+              "const": "clock"
+            },
+            "at": {
+              "$ref": "#/$defs/at"
+            },
+            "title": {
+              "$ref": "#/$defs/text"
+            },
+            "seconds": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "title": "A list a device holds, shown a row to a line",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "at",
+            "key"
+          ],
+          "properties": {
+            "type": {
+              "const": "list"
+            },
+            "at": {
+              "$ref": "#/$defs/at"
+            },
+            "key": {
+              "$ref": "#/$defs/key"
+            },
+            "device": {
+              "$ref": "#/$defs/device"
+            },
+            "title": {
+              "$ref": "#/$defs/text"
+            },
+            "show": {
+              "description": "Which of a row's fields to show, in order. Left out, all of them.",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 12,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,23}$"
+              }
+            },
+            "mark": {
+              "description": "The row to mark: the one whose field is the same as a value held somewhere, such as the item that is on now.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "field",
+                "key"
+              ],
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,23}$"
+                },
+                "key": {
+                  "$ref": "#/$defs/key"
+                },
+                "device": {
+                  "$ref": "#/$defs/device"
+                }
+              }
+            }
           }
         },
         {
@@ -385,35 +832,73 @@
           "description": "The pieces inside are placed from the group's corner. With `repeat`, they are laid out once for each item, left to right, starting a new row when the group's width runs out. Left without a height, a group is as tall as what is in it.",
           "type": "object",
           "additionalProperties": false,
-          "required": ["type", "at", "pieces"],
+          "required": [
+            "type",
+            "at",
+            "pieces"
+          ],
           "properties": {
-            "type": { "const": "group" },
-            "at": { "$ref": "#/$defs/at" },
-            "title": { "$ref": "#/$defs/text" },
-            "pieces": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/piece" } },
+            "type": {
+              "const": "group"
+            },
+            "at": {
+              "$ref": "#/$defs/at"
+            },
+            "title": {
+              "$ref": "#/$defs/text"
+            },
+            "pieces": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/piece"
+              }
+            },
             "repeat": {
               "oneOf": [
                 {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["as", "from", "to"],
+                  "required": [
+                    "as",
+                    "from",
+                    "to"
+                  ],
                   "properties": {
-                    "as": { "type": "string", "pattern": "^[a-z][A-Za-z0-9_-]*$" },
-                    "from": { "type": "integer" },
-                    "to": { "type": "integer" }
+                    "as": {
+                      "type": "string",
+                      "pattern": "^[a-z][A-Za-z0-9_-]*$"
+                    },
+                    "from": {
+                      "type": "integer"
+                    },
+                    "to": {
+                      "type": "integer"
+                    }
                   }
                 },
                 {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["as", "each"],
+                  "required": [
+                    "as",
+                    "each"
+                  ],
                   "properties": {
-                    "as": { "type": "string", "pattern": "^[a-z][A-Za-z0-9_-]*$" },
+                    "as": {
+                      "type": "string",
+                      "pattern": "^[a-z][A-Za-z0-9_-]*$"
+                    },
                     "each": {
                       "type": "array",
                       "minItems": 1,
                       "maxItems": 64,
-                      "items": { "type": ["string", "number"] }
+                      "items": {
+                        "type": [
+                          "string",
+                          "number"
+                        ]
+                      }
                     }
                   }
                 }

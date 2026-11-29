@@ -26,6 +26,9 @@ async function isFile(path: string): Promise<boolean> {
 }
 
 /** Read and check one plugin folder. Throws with a plain reason when the plugin cannot be accepted. */
+/** The most a screen's files about its documents may be, in bytes: the words, and the schema. */
+export const DOCUMENT_FILE_MAX = { about: 24_000, schema: 64_000 };
+
 export async function inspectPlugin(
   dir: string,
   capabilities: Capabilities,
@@ -85,6 +88,15 @@ export async function inspectPlugin(
       } catch {
         throw new Error(
           `${manifest.id}: it names ${name} for its documents' ${what}, and there is no such file`,
+        );
+      }
+      // The agent is handed these whole or not at all. One that is too long would mean it is told nothing
+      // of how the screen's documents are written, with no sign of why, so it is said here instead.
+      const most = DOCUMENT_FILE_MAX[what as keyof typeof DOCUMENT_FILE_MAX];
+      const size = new TextEncoder().encode(text).length;
+      if (most && size > most) {
+        throw new Error(
+          `${manifest.id}: ${name} is ${size} bytes, and what says how a screen's documents are written can be ${most} at most`,
         );
       }
       if (what !== "schema") continue;

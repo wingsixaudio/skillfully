@@ -26,6 +26,7 @@
     "countdown",
     "goto",
     "clock",
+    "list",
     "group",
   ];
   const COLORS = ["orange", "red", "green", "blue", "yellow", "white"];
@@ -39,6 +40,7 @@
     rows: 200,
     depth: 4,
     repeat: 64,
+    fields: 12,
     desktop: { columns: [12, 96], rows: [6, 64] },
   };
   /** A desktop layout's grid when it does not say: fine enough for a monitor, 16 by 9 like one. */
@@ -59,6 +61,7 @@
     countdown: ["title", "until"],
     goto: ["title", "page", "color"],
     clock: ["title", "seconds"],
+    list: ["key", "device", "title", "show", "mark"],
     group: ["title", "pieces", "repeat"],
   };
   const EVERY = ["type", "at"];
@@ -68,6 +71,8 @@
   const whole = (v, least = 1) => Number.isInteger(v) && v >= least;
   const KEY = /^[a-z][a-z0-9-]*\/\S+$/;
   const NAME = /^[a-z][A-Za-z0-9_-]*$/;
+  /** The name of one field of a list's rows, as a capability definition writes it. */
+  const FIELD = /^[a-z][a-z0-9_]{0,23}$/;
 
   // --- Is this a canvas ---
 
@@ -138,8 +143,33 @@
         out.push(`${where}: "size" is small, normal or large`);
       }
     }
-    if (["readout", "toggle", "slider", "meter", "light", "choice", "stepper"].includes(p.type)) {
+    if (["readout", "toggle", "slider", "meter", "light", "choice", "stepper", "list"].includes(p.type)) {
       key(p.key);
+    }
+    if (p.type === "list") {
+      // Which of a row's fields to show, in order. Left out, all of them, as the definition has them.
+      if (p.show !== undefined) {
+        const names = Array.isArray(p.show) ? p.show : [];
+        if (
+          !names.length || names.length > LIMITS.fields || new Set(names).size !== names.length ||
+          names.some((n) => typeof n !== "string" || !FIELD.test(n))
+        ) {
+          out.push(`${where}: "show" is 1 to ${LIMITS.fields} names of the list's fields, each once`);
+        }
+      }
+      // The row to mark: the one whose field is the same as a value held somewhere, such as the item now.
+      if (p.mark !== undefined) {
+        const m = p.mark;
+        if (
+          !isObject(m) || Object.keys(m).some((k) => !["field", "key", "device"].includes(k)) ||
+          typeof m.field !== "string" || !FIELD.test(m.field) ||
+          (m.device !== undefined && (typeof m.device !== "string" || !m.device))
+        ) {
+          out.push(
+            `${where}: "mark" is { "field": ..., "key": ... }: the row whose field is the same as that value is marked`,
+          );
+        } else key(m.key, "its mark");
+      }
     }
     if (p.type === "button" && p.steps === undefined) key(p.key);
     if (p.type === "button" && p.steps !== undefined) {
@@ -512,6 +542,12 @@
               ...(st.value === undefined ? {} : { value: st.value }),
             }
           );
+        } else if (k === "mark") {
+          made.mark = {
+            field: p.mark.field,
+            key: fill(p.mark.key, scope, missing),
+            ...(p.mark.device === undefined ? {} : { device: fill(p.mark.device, scope, missing) }),
+          };
         } else if (k === "shows") {
           made.shows = {
             key: fill(p.shows.key, scope, missing),
@@ -591,6 +627,8 @@
         unit: def.unit,
         // Set only for text that holds something more than words, such as a date and time.
         ...(def.format ? { format: def.format } : {}),
+        // Set only for a list: what every row holds.
+        ...(def.fields ? { fields: def.fields } : {}),
         min: bound(def.min),
         max: bound(def.max),
       };
@@ -624,6 +662,14 @@
   const yearOf = (ms, where) =>
     new Intl.DateTimeFormat("en", { year: "numeric", timeZone: where.timeZone }).format(ms);
   const sameYear = (a, b, where) => yearOf(a, where) === yearOf(b, where);
+  /** A length of time in seconds, as a person reads one: "45 s" under a minute, then 3:30, then 1:05:00. */
+  function lengthWords(seconds) {
+    const s = Math.round(seconds);
+    if (!Number.isFinite(s) || s < 60) return `${Number.isFinite(s) ? s : seconds} s`;
+    const two = (n) => String(n).padStart(2, "0");
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+    return h ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
+  }
   /** The same time in full, for when someone asks: the whole date, the seconds and the time zone. */
   function timeInFull(text, where = {}) {
     const at = Date.parse(text);
@@ -717,6 +763,7 @@
     describe,
     timeWords,
     timeInFull,
+    lengthWords,
     fromReady,
     toPlace,
     fromPlace,

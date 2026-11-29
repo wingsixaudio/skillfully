@@ -22,6 +22,7 @@
     readout: "Readout",
     label: "Label",
     clock: "Clock",
+    list: "List",
     group: "Group",
   };
   const ADD = [
@@ -35,6 +36,7 @@
     "label",
     "clock",
     "countdown",
+    "list",
   ];
 
   /** What someone typed for a value: true, false, a number, the options of an action, or words. */
@@ -288,7 +290,9 @@
             ? item.writable && item.kind === "number"
             : kind === "choice"
             ? item.writable
-            // A list is rows, not one thing to show. It is not offered to a piece that shows one value.
+            // A list is rows, not one thing to show. It is offered to a list and to nothing else.
+            : kind === "list"
+            ? item.kind === "list"
             : item.kind !== "trigger" && item.kind !== "list";
           if (fits) out.push({ ...item, plugin });
         }
@@ -698,10 +702,57 @@
       }
       if (p.type === "button" && p.steps) titled(p, box, "Name");
       else if (
-        ["button", "toggle", "slider", "readout", "meter", "light", "choice", "stepper"].includes(p.type)
+        ["button", "toggle", "slider", "readout", "meter", "light", "choice", "stepper", "list"].includes(
+          p.type,
+        )
       ) {
         tied(p, p.type, box);
         titled(p, box, "Device default");
+      }
+      if (p.type === "list") {
+        const plugin = C.deviceFor(host.plugins(), p.key, p.device);
+        const info = plugin && C.describe(p.key, host.defs(), plugin);
+        const has = ((info && info.fields) || []).map((f) => f.name);
+        const names = (v) =>
+          v.split(",").map((s) => s.trim()).filter((s) => /^[a-z][a-z0-9_]{0,23}$/.test(s));
+        box.append(
+          field(
+            "Columns",
+            text((p.show || []).join(", "), (v) =>
+              change((x) => {
+                const list = [...new Set(names(v))].slice(0, C.LIMITS.fields);
+                if (list.length) x.show = list;
+                else delete x.show;
+              }), { id: "setShow", autocapitalize: "off", placeholder: "All" }),
+          ),
+          el("p", {
+            className: "hint",
+            textContent: has.length
+              ? `In the order to show them. This list has: ${has.join(", ")}. Leave empty to show all.`
+              : "Names of the list's fields, in the order to show them. Leave empty to show all.",
+          }),
+        );
+        box.append(
+          field(
+            "Highlight row",
+            text(p.mark ? `${p.mark.field} = ${p.mark.key}` : "", (v) =>
+              change((x) => {
+                // "number = plan/now/item/number": a column of this list, and the value it is held against.
+                const m = /^\s*([a-z][a-z0-9_]{0,23})\s*=\s*([a-z][a-z0-9-]*\/\S+)\s*$/.exec(v);
+                if (!m) return void delete x.mark;
+                x.mark = {
+                  field: m[1],
+                  ...(x.mark && x.mark.device ? { device: x.mark.device } : {}),
+                  key: m[2],
+                };
+              }), { id: "setMark", autocapitalize: "off", spellcheck: false, placeholder: "None" }),
+          ),
+          el("p", {
+            className: "hint",
+            textContent:
+              "Highlights the row whose column equals a value, and keeps it in view. For a plan's order: number = plan/now/item/number. Leave empty for none.",
+          }),
+        );
       }
       if (p.type === "countdown") {
         titled(p, box, "None");

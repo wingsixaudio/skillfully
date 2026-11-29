@@ -203,6 +203,7 @@
         stepper: [2, 1],
         countdown: [4, 2],
         clock: [4, 2],
+        list: [4, 5],
       }[type] ?? [2, 1];
     const at = [1, 1, Math.min(size[0], columns), size[1]];
     if (type === "label") return { type, at, text: "Label" };

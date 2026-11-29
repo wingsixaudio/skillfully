@@ -1513,7 +1513,10 @@ async def main():
                 {"type": "countdown", "at": [1, 1, 4, 2], "title": "Next", "until": {"key": "plan/time/next/starts", "device": "sim-plan"}},
                 {"type": "countdown", "at": [1, 3, 4, 2], "title": "Ends", "until": {"key": "plan/time/now/ends", "device": "sim-plan"}},
                 {"type": "readout", "at": [1, 5, 4, 1], "title": "Starts", "key": "plan/next/starts", "device": "sim-plan"},
-                {"type": "readout", "at": [1, 6, 4, 1], "title": "Occasion", "key": "plan/next/title", "device": "sim-plan"}]}]}, f)
+                {"type": "readout", "at": [1, 6, 4, 1], "title": "Occasion", "key": "plan/next/title", "device": "sim-plan"},
+                {"type": "list", "at": [1, 7, 4, 4], "title": "Order", "key": "plan/items", "device": "sim-plan", "show": ["title", "key", "length"],
+                 "mark": {"field": "number", "key": "plan/now/item/number", "device": "sim-plan"}},
+                {"type": "button", "at": [1, 11, 2, 1], "title": "Next", "key": "plan/now/advance", "device": "sim-plan"}]}]}, f)
         await owner.goto(base + "/s/canvas")
         check("a screen's page does not stretch when pulled either", await owner.evaluate("() => getComputedStyle(document.documentElement).overscrollBehaviorY") == "none")
         tv = owner.frame_locator("#screen")
@@ -1542,6 +1545,27 @@ async def main():
         check("a value that holds a time is shown as a time, with the whole date on hover", bool(re.match(r"^(\w{3} |\w{3} \d{1,2}, (\d{4}, )?)\d{1,2}:\d\d", said)) and "T" not in said and str(datetime.date.today().year)[:3] in whole, f"{said} | {whole}")
         check("other text is left as it is", (await tv.locator("#board .readout .num").nth(1).inner_text()) != "" and (await tv.locator("#board .readout .num").nth(1).get_attribute("title") or "") == "")
         if shots: await owner.screenshot(path=f"{shots}/22-countdown-to-a-value.png")
+
+        # A list piece shows a list a device holds, a row to a line, with the fields the canvas asked for.
+        lines = tv.locator("#board .list .line")
+        await lines.first.wait_for(timeout=10000)
+        first = await lines.first.locator("span").all_inner_texts()
+        fourth = await lines.nth(3).locator("span").all_inner_texts()
+        check("a list piece shows a list a device holds, a row to a line", await lines.count() == 9 and first == ["Doors open", "", "10:00"] and fourth == ["First song", "G", "4:30"], f"{first} {fourth}")
+        check("no row is marked while nothing is on", await tv.locator("#board .list .line.on").count() == 0)
+        # The row to mark is the one whose field equals a value held beside the list. Moving the place moves the mark.
+        mode = await admin("/admin/api/driver/mode", {"id": "sim-plan", "mode": "act", "confirm": OWNER_PIN})
+        step = tv.locator("#board button.piece", has_text="Next")
+        for want in ["Doors open", "Welcome"]:
+            for _ in range(40):
+                if await step.is_enabled() and "off" not in (await step.get_attribute("class") or ""): break
+                await owner.wait_for_timeout(100)
+            await step.click()
+            try: await tv.locator("#board .list .line.on .main", has_text=want).wait_for(timeout=5000)
+            except Exception: pass
+        on = await tv.locator("#board .list .line.on .main").all_inner_texts()
+        check("the row whose number is the item on now is marked, and the mark moves with it", on == ["Welcome"], f"{on} {mode}")
+        if shots: await owner.screenshot(path=f"{shots}/24-canvas-list.png")
 
         # A list is a kind of value, so a screen that draws whatever a device has draws it too: a line for each row.
         await admin("/admin/api/screen/connections", {"id": "controls", "drivers": ["sim-plan"], "confirm": OWNER_PIN})

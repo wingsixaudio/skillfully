@@ -713,6 +713,14 @@ rows and would not be at many thousand. A person is given a whole list or none o
 so what only some may see goes in a list of its own. And the hub keeps no copy across a restart: a driver that
 wants one keeps it itself, as it keeps anything else.
 
+**Canvas has one list piece, and it knows nothing about what is in a list.** The first sketch had a piece for
+the order of a plan and another for who is on it. Each would have been Canvas learning one provider's data.
+The one piece draws any list from its definition: the fields a row has, with the canvas choosing which to
+show. The row that is on now stands out because a canvas can say "mark the row whose `number` is the same as
+`plan/now/item/number`": a field of the list held against a plain value beside it. Nothing in the piece knows
+what an item is, so the same piece marks the active scene in a list of scenes or the input in use in a list of
+inputs.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

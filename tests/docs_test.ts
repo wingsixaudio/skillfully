@@ -316,3 +316,32 @@ Deno.test("a no keeps nothing, and a screen's documents are reached only by abil
   for (const p of [ask, hers, his, owner]) await p.close();
   await t.done();
 });
+
+Deno.test("a screen whose words about its documents are too long is refused by name, never read as nothing", async () => {
+  const { DOCUMENT_FILE_MAX, inspectPlugin } = await import("../core/plugins.ts");
+  const { Capabilities, CAPABILITIES_DIR } = await import("../core/capabilities.ts");
+  const capabilities = await Capabilities.load(CAPABILITIES_DIR);
+  const from = new URL("../plugins/canvas", import.meta.url).pathname;
+  // Canvas as it is passes, with room to grow.
+  const about = await Deno.readTextFile(`${from}/README.md`);
+  assert(new TextEncoder().encode(about).length <= DOCUMENT_FILE_MAX.about);
+  await inspectPlugin(from, capabilities);
+
+  const dir = await Deno.makeTempDir();
+  try {
+    for await (const f of Deno.readDir(from)) {
+      if (f.isFile) await Deno.copyFile(`${from}/${f.name}`, `${dir}/${f.name}`);
+    }
+    await Deno.writeTextFile(`${dir}/README.md`, about + "x".repeat(DOCUMENT_FILE_MAX.about));
+    let refused = "";
+    await inspectPlugin(dir, capabilities).catch((e) => (refused = String(e.message)));
+    assert(
+      /README\.md is \d+ bytes, and what says how a screen's documents are written can be 24000 at most/.test(
+        refused,
+      ),
+      refused,
+    );
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});

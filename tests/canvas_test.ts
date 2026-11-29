@@ -687,3 +687,55 @@ Deno.test("a button with steps does several things in turn, each a value or an a
     assert(!valid(JSON.parse(JSON.stringify(bad))), `the schema took: ${words}`);
   }
 });
+
+Deno.test("a list piece shows a list a device holds, and says which row to mark", async () => {
+  const list = (more = {}) => canvas([{ type: "list", at: [1, 1, 4, 5], key: "plan/items", ...more }]);
+  const good = [
+    list(),
+    list({ title: "Order", device: "sim-plan", show: ["title", "key", "length"] }),
+    list({ mark: { field: "number", key: "plan/now/item/number" } }),
+    list({ mark: { field: "number", key: "plan/now/item/number", device: "sim-plan" } }),
+  ];
+  for (const doc of good) {
+    assertEquals(C.check(doc), [], JSON.stringify(doc));
+    assert(valid(doc), JSON.stringify(valid.errors));
+  }
+  const wrong: [string, unknown][] = [
+    ["it needs a key", canvas([{ type: "list", at: [1, 1, 4, 5] }])],
+    ['"show" is 1 to 12 names', list({ show: [] })],
+    ['"show" is 1 to 12 names', list({ show: ["title", "title"] })],
+    ['"show" is 1 to 12 names', list({ show: ["Title"] })],
+    ['"show" is 1 to 12 names', list({ show: "title" })],
+    ["its mark needs a key", list({ mark: { field: "number" } })],
+    ['"mark" is { "field"', list({ mark: { key: "plan/now/item/number" } })],
+    ['"mark" is { "field"', list({ mark: { field: "number", key: "plan/now/item/number", is: 3 } })],
+    ["which a list does not have", list({ value: 1 })],
+  ];
+  for (const [words, bad] of wrong) {
+    const problems: string[] = C.check(bad);
+    assert(problems.some((p) => p.includes(words)), `${words}: ${JSON.stringify(problems)}`);
+    assert(!valid(bad), `the schema took: ${words}`);
+  }
+
+  // Laid out, the mark keeps its field and has its key filled like any other key.
+  const placed = C.layout(good[3], 0, {}).pieces[0];
+  assertEquals(placed.mark, { field: "number", key: "plan/now/item/number", device: "sim-plan" });
+
+  // What each row holds comes from the device's definition, which is all a canvas needs to draw any list.
+  const { Capabilities, CAPABILITIES_DIR } = await import("../core/capabilities.ts");
+  const defs = { plan: (await Capabilities.load(CAPABILITIES_DIR)).get("plan")!.def };
+  const info = C.describe("plan/items", defs, null);
+  assertEquals([info.kind, info.fields.map((f: { name: string }) => f.name).slice(0, 2)], ["list", [
+    "number",
+    "title",
+  ]]);
+  assertEquals(C.describe("plan/next/title", defs, null).fields, undefined);
+});
+
+Deno.test("a length of time in seconds is said the way a person reads one", () => {
+  assertEquals(
+    [0, 45, 60, 210, 600, 3599, 3600, 3900, 86400].map((s) => C.lengthWords(s)),
+    ["0 s", "45 s", "1:00", "3:30", "10:00", "59:59", "1:00:00", "1:05:00", "24:00:00"],
+  );
+  assertEquals(C.lengthWords(89.6), "1:30");
+});
