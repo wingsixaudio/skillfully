@@ -1651,6 +1651,29 @@ async def main():
         sam_screens = [s["id"] for s in (await (await sam_ctx.request.get(base + "/auth/me")).json()).get("screens", [])]
         check("someone who was not given the ability has no Ask screen", "ask" not in sam_screens and len(sam_screens) > 0, str(sam_screens))
 
+        # --- A device can be turned off: it stays in the list with what was decided for it, and its program is not run ---
+        await owner.goto(base + "/admin/people"); await owner.wait_for_selector("#people .item")
+        knew = await owner.locator("#foundList .item").count()
+        await owner.goto(base + "/admin/devices/sim-plan"); await owner.get_by_role("button", name="Turn off").wait_for()
+        await owner.get_by_role("button", name="Turn off").click()
+        await confirm(); await owner.click("#dlgOk"); await owner.wait_for_selector("#dlg:not([open])", state="attached")
+        await owner.get_by_role("button", name="Turn on").wait_for()
+        check("a device that was turned off says so, and offers to be turned on", "Turned off" in await owner.locator("#drivers").inner_text() and await owner.get_by_role("button", name="Turn off").count() == 0)
+        if shots: await owner.screenshot(path=f"{shots}/26b-turned-off.png", full_page=True)
+        await owner.goto(base + "/admin"); await owner.locator("#homeDetail", has_text="turned off").wait_for()
+        check("Home counts it apart and does not ask anyone to look at it", "1 turned off" in await owner.locator("#homeDetail").inner_text() and "Simulated plan" not in await owner.locator("#needsList").inner_text())
+        await owner.goto(base + "/admin/people"); await owner.wait_for_selector("#people .item")
+        await owner.wait_for_timeout(500)
+        check("the people only that device knew are no longer offered", knew > 0 and await owner.locator("#foundList .item").count() == 0, str(knew))
+        await owner.goto(base + "/admin/devices/sim-plan"); await owner.get_by_role("button", name="Turn on").click()
+        await confirm(); await owner.click("#dlgOk"); await owner.wait_for_selector("#dlg:not([open])", state="attached")
+        await owner.get_by_role("button", name="Turn off").wait_for()
+        await owner.goto(base + "/admin/people")
+        try:
+            await owner.locator("#foundList .item").first.wait_for(timeout=10000); ok = await owner.locator("#foundList .item").count() == knew
+        except Exception: ok = False
+        check("turned on again, it is back as it was, and so are they", ok)
+
         # --- The typeface is a file of the hub's own, on its pages and inside a screen's sandbox ---
         drawn = "() => [...document.fonts].some((f) => f.family.replace(/[\"']/g, '') === 'Montserrat' && f.status === 'loaded')"
         await owner.goto(base + "/admin/people"); await owner.wait_for_selector("#people .item")

@@ -179,6 +179,10 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
         devices.setMode(id, on ? "act" : "listen", who);
         screens.tellPlugins();
       },
+      power: async (id, on, who) => {
+        await devices.setPower(id, on, who);
+        screens.tellPlugins();
+      },
       settings: (id, settings, changed, who) => devices.setSettings(id, settings, changed, who),
       reach: (id, now, said, who) => devices.answer(id, now, said, who),
     },

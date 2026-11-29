@@ -36,6 +36,11 @@ export interface DeviceRecord {
   /** What a superuser said no to, so they are not asked again. */
   denied: string[];
   origin?: Origin;
+  /**
+   * A superuser turned it off. It is not started, by the hub starting or by anything else, until it is
+   * turned on again. Everything else decided for it is kept as it is.
+   */
+  off?: boolean;
 }
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
@@ -97,6 +102,7 @@ export class Registry {
         granted: strings(raw.granted),
         denied: strings(raw.denied),
         ...(raw.origin && typeof raw.origin === "object" ? { origin: raw.origin } : {}),
+        ...(raw.off === true ? { off: true as const } : {}),
       };
     } catch {
       return undefined;

@@ -170,7 +170,41 @@ export class Devices {
   }
 
   async startAll(): Promise<void> {
-    await Promise.all([...this.hosts.values()].map((h) => h.start()));
+    await Promise.all([...this.hosts.values()].map((h) => this.#begin(h)));
+  }
+
+  /**
+   * Start a device, unless a superuser turned it off. Every start goes through here, so one that is off
+   * stays off whatever else happens to it: the hub starting, its settings changing, a newer version.
+   */
+  async #begin(host: PluginHost): Promise<void> {
+    if (this.record(host.id).off) return await host.stop();
+    await host.start();
+  }
+
+  /** Whether a superuser turned this device off. */
+  off(id: string): boolean {
+    return this.record(id)?.off === true;
+  }
+
+  /**
+   * Turn a device off, or on again. Off, its program is stopped and stays stopped; what was decided for it
+   * (its settings, what it may reach, who may use it) is kept, and so is the device in every list. This is
+   * for a device that is not wanted now, such as the simulated ones on a hub that has real ones.
+   */
+  async setPower(id: string, on: boolean, who: Who): Promise<void> {
+    if (this.off(id) === !on) return;
+    const { off: _was, ...rest } = this.record(id);
+    this.deps.registry.put(id, on ? rest : { ...rest, off: true });
+    this.deps.log.append({
+      type: on ? "skillfully.plugin.on" : "skillfully.plugin.off",
+      source: "core",
+      subject: id,
+      ...who,
+      data: { name: this.hosts.get(id)!.manifest.name },
+    });
+    // A program that was stopped is not started again: a new one is made from the record, as for a restart.
+    await this.#restart(id);
   }
 
   async stop(): Promise<void> {
@@ -182,7 +216,7 @@ export class Devices {
     const old = this.hosts.get(id)!;
     await old.stop();
     const host = this.#make(old.manifest, old.dir, this.record(id));
-    await host.start();
+    await this.#begin(host);
     for (const l of this.#onReplaced) l(id);
   }
 
@@ -310,7 +344,7 @@ export class Devices {
     } catch {
       // What was there is still there, or was put back. Start it again as it was.
       await Deno.remove(staged, { recursive: true }).catch(() => {});
-      await this.#make(host.manifest, host.dir, was).start();
+      await this.#begin(this.#make(host.manifest, host.dir, was));
       for (const l of this.#onReplaced) l(id);
       throw new Error(
         "the new version could not be put in place, so the one that was running was started again",
@@ -323,7 +357,7 @@ export class Devices {
       origin: change.origin,
     });
     const next = this.#make(manifest, host.dir, this.record(id));
-    await next.start();
+    await this.#begin(next);
     log.append({
       type: "skillfully.plugin.updated",
       source: "core",
