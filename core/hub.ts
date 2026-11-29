@@ -337,6 +337,8 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
       // --- A screen's own files. Code, not secrets: served to anyone, locked down by policy. ---
       // The sandbox header gives the page no origin, so it cannot read the hub's API, open its own
       // connection or touch the page around it. connect-src 'none' closes the network.
+      // The one thing it may load that is not its own is the hub's colours, so a screen looks like the hub
+      // around it and follows a change of them.
       const file = /^\/screens\/([a-z0-9][a-z0-9-]{1,62})\/([A-Za-z0-9_./-]+)$/.exec(path);
       if (req.method === "GET" && file) {
         const found = screens.all.get(file[1]);
@@ -350,7 +352,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
                 headers: {
                   "content-type": TYPES[ext],
                   "content-security-policy":
-                    `default-src 'none'; script-src 'unsafe-inline' ${own}; style-src 'unsafe-inline' ${own}; img-src data: ${own}; font-src ${own}; connect-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts`,
+                    `default-src 'none'; script-src 'unsafe-inline' ${own}; style-src 'unsafe-inline' ${own} ${origin}/_hub/tokens.css; img-src data: ${own}; font-src ${own}; connect-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts`,
                   "x-content-type-options": "nosniff",
                 },
               });

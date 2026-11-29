@@ -108,6 +108,10 @@ async def main():
         check("there are six places", await owner.locator("#places a").all_inner_texts() == ["Home", "Devices", "Screens", "Automations", "People", "Settings"])
         # Pulled past its top, a page with the bar does not stretch: the bar and the list of places cannot come apart.
         check("the admin pages do not stretch when pulled", await owner.evaluate("() => getComputedStyle(document.documentElement).overscrollBehaviorY") == "none")
+        # The hub's colours are written down once and every page reads them by name.
+        accent = "() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()"
+        hub_accent = await owner.evaluate(accent)
+        check("the admin pages have the hub's colours", hub_accent.startswith("#") and await owner.evaluate("() => getComputedStyle(document.body).backgroundColor") == "rgb(0, 0, 0)", hub_accent)
         check("a new owner starts at Home, which says how the hub is", await places_shown() == [""] and "All systems normal" in await owner.locator("#homeStatus").inner_text(), await owner.locator("#home").inner_text())
         check("Home lists each device and how it is", await owner.locator("#homeDeviceList a.line").count() == BUILT_IN and "Connected" in await owner.locator("#homeDeviceList").inner_text(), await owner.locator("#homeDeviceList").inner_text())
         check("with nothing waiting, nothing claims to need you", not await owner.locator("#needs").is_visible())
@@ -1512,6 +1516,8 @@ async def main():
         check("a screen's page does not stretch when pulled either", await owner.evaluate("() => getComputedStyle(document.documentElement).overscrollBehaviorY") == "none")
         tv = owner.frame_locator("#screen")
         await tv.locator('#switchList [data-id="times"]').wait_for(state="attached", timeout=10000)
+        # A screen is shut in its own box, and still wears the hub's colours: it loads the one file they are in.
+        check("a screen has the same colours as the hub around it", await tv.locator("html").evaluate(accent) == hub_accent and await tv.locator("body").evaluate("e => getComputedStyle(e).color") == "rgb(244, 244, 245)")
         await choose(tv, "times"); await tv.locator("#board .countdown .num").first.wait_for()
         counting = re.compile(r"^\+?\d+:\d\d(:\d\d)?$")
         shown = ""

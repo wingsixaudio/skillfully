@@ -18,8 +18,8 @@ body {
   gap: 6px;
   min-height: 52px;
   padding: 6px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left));
-  background: #000;
-  color: #f4f4f5;
+  background: var(--chassis);
+  color: var(--text);
   font-family: "Montserrat",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   font-size: 14px;
 }
@@ -34,7 +34,7 @@ body {
   font: inherit;
 }
 #bar :focus-visible {
-  outline: 2px solid #f7941d;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 #barHome {
@@ -51,10 +51,10 @@ body {
   height: 26px;
 }
 #barHome svg .core {
-  stroke: #f4f4f5;
+  stroke: var(--text);
 }
 #barHome svg .mod {
-  fill: #f7941d;
+  fill: var(--accent);
 }
 #barHome b {
   font-size: 17px;
@@ -62,7 +62,7 @@ body {
   letter-spacing: -.02em;
 }
 #barHome b span {
-  color: #f7941d;
+  color: var(--accent);
 }
 
 /* The screens, as tabs. */
@@ -78,7 +78,7 @@ body {
 #barTabs a,
 #barExtras a {
   position: relative;
-  color: #a1a1aa;
+  color: var(--dim);
   font-weight: 600;
   padding: 8px 12px;
   min-height: 36px;
@@ -89,11 +89,11 @@ body {
 }
 #barTabs a:hover,
 #barExtras a:hover {
-  color: #f4f4f5;
+  color: var(--text);
 }
 #barTabs a[aria-current],
 #barExtras a[aria-expanded="true"] {
-  color: #f4f4f5;
+  color: var(--text);
 }
 #barTabs a[aria-current]::after,
 #barExtras a[aria-expanded="true"]::after {
@@ -104,7 +104,7 @@ body {
   bottom: 0;
   height: 2px;
   border-radius: 2px;
-  background: #f7941d;
+  background: var(--accent);
 }
 #besides {
   display: flex;
@@ -160,14 +160,14 @@ body {
   cursor: pointer;
 }
 #barAdmin {
-  color: #a1a1aa;
+  color: var(--dim);
 }
 #barAdmin:hover,
 #barAdmin[aria-current] {
-  color: #f4f4f5;
+  color: var(--text);
 }
 #barAdmin[aria-current] {
-  color: #f7941d;
+  color: var(--accent);
 }
 #barAdmin[hidden] {
   display: none;
@@ -192,8 +192,8 @@ body {
   min-height: 34px;
   height: 34px;
   margin-left: 4px;
-  background: #3a2a14;
-  color: #f7c27a;
+  background: color-mix(in srgb, var(--panel), var(--accent) 18%);
+  color: color-mix(in srgb, var(--accent), var(--text) 45%);
   font-size: 13px;
   font-weight: 700;
 }
@@ -202,7 +202,7 @@ body {
 }
 #barAccount[open] #barWho,
 #barWho.here {
-  box-shadow: 0 0 0 2px #f7941d;
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
 /* The lists those open. */
@@ -211,13 +211,13 @@ body {
   position: absolute;
   top: calc(100% + 6px);
   z-index: 10;
-  background: #121214;
-  border: 1px solid #26262b;
+  background: var(--panel);
+  border: 1px solid var(--rail);
   border-radius: 12px;
   padding: 6px;
   min-width: 200px;
   display: grid;
-  box-shadow: 0 12px 32px #000a;
+  box-shadow: 0 12px 32px var(--shadow);
 }
 #barList {
   left: 0;
@@ -240,18 +240,18 @@ body {
 #barList a:hover,
 #barMenu a:hover,
 #barMenu button:hover {
-  background: #26262b;
+  background: var(--rail);
 }
 #barList a[aria-current],
 #barMenu a[aria-current] {
-  color: #f7941d;
+  color: var(--accent);
 }
 #barMenu p {
   margin: 0;
   padding: 8px 12px 10px;
-  color: #a1a1aa;
+  color: var(--dim);
   font-size: 13px;
-  border-bottom: 1px solid #26262b;
+  border-bottom: 1px solid var(--rail);
   margin-bottom: 4px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -281,8 +281,8 @@ body {
   height: min(62dvh,560px);
   display: flex;
   flex-direction: column;
-  border-top: 1px solid #26262b;
-  background: #000;
+  border-top: 1px solid var(--rail);
+  background: var(--chassis);
 }
 #beside[hidden] {
   display: none;
@@ -303,7 +303,7 @@ body {
   font: inherit;
   font-family: "Montserrat",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   font-size: 13px;
-  color: #a1a1aa;
+  color: var(--dim);
   background: none;
   border: 0;
   border-radius: 8px;
@@ -312,7 +312,7 @@ body {
   cursor: pointer;
 }
 #besideClose:focus-visible {
-  outline: 2px solid #f7941d;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 #beside.drawer {
@@ -321,18 +321,18 @@ body {
   left: 0;
   right: 0;
   bottom: 0;
-  box-shadow: 0 -12px 32px #000a;
+  box-shadow: 0 -12px 32px var(--shadow);
 }
 @media (min-width: 860px) {
   #beside {
     height: auto;
     width: 400px;
     border-top: 0;
-    border-left: 1px solid #26262b;
+    border-left: 1px solid var(--rail);
   }
   #beside.drawer {
     left: auto;
     top: 52px;
-    box-shadow: -12px 0 32px #000a;
+    box-shadow: -12px 0 32px var(--shadow);
   }
 }

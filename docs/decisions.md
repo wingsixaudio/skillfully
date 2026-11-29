@@ -683,6 +683,15 @@ it, so a press is not held for the rest of a tick it had no part in.
 document, everyone on the screen who may read it gets `doc` with that one document. Sending everything again
 was the simplest thing and grew with the number of documents times the number of phones.
 
+**The colours are written down once, and a screen loads them from the hub.** The same nine values had been
+copied into five stylesheets, and two more wrote them as bare colours because they had no copy. They are now
+in `core/web/tokens.css` and used everywhere by name. Each name says what a colour is for, such as `--accent`
+and `--on-accent`, so a theme can be another set of values for the same names: plain data that the hub can
+check, with no code and no stylesheet in it. A shade between two names is mixed from them where it is used, so
+it follows whatever values are in force. A screen may load that one file from the hub and nothing else of the
+hub's; before this a screen could load only its own files, so each kept its own copy and would not have
+followed a change. A test fails if any stylesheet, page or script here holds a colour of its own.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

@@ -1,0 +1,36 @@
+/* The hub's colours and its typeface, each written down once.
+
+   Every page of the hub and every screen uses these by name, var(--accent), and never writes the colour
+   itself. A screen gets them by linking /_hub/tokens.css. No other stylesheet, page or script in the hub or
+   in a plugin here may hold a colour; tests/tokens_test.ts keeps that line.
+
+   A name says what a colour is for, not what it looks like, so that a theme can be another set of values
+   for these same names and nothing more. Where a shade between two of them is needed, mix it from them
+   with color-mix() where it is used, so it follows whatever values are in force. */
+:root {
+  /* Surfaces, from the back forward. */
+  --chassis: #000; /* the page behind everything */
+  --panel: #121214; /* a card or a sheet on the page */
+  --well: #19191c; /* an area set into a panel */
+  --rail: #26262b; /* a line between things */
+
+  /* Words. */
+  --text: #f4f4f5;
+  --dim: #a1a1aa; /* quieter words: labels and hints */
+
+  /* The one colour that means "this one": what to press, what is on, where you are. */
+  --accent: #f7941d;
+  --on-accent: #000; /* words on the accent, or on any of the four below when lit */
+
+  /* What a thing is saying. */
+  --ok: #4ade80;
+  --warn: #fde047;
+  --bad: #f87171;
+  --info: #60a5fa;
+
+  /* Depth. */
+  --scrim: rgba(0, 0, 0, 0.7); /* the dimming behind a dialog */
+  --shadow: #000a; /* under anything that floats */
+
+  --font: "Montserrat", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}

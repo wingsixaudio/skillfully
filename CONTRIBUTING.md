@@ -146,6 +146,25 @@ What a screen cannot do, by design: reach the network, load code from elsewhere,
 storage, see a PIN or session, say who the person is, or change anything the person was not granted. Put your
 scripts, styles, images and fonts in your folder.
 
+The one thing a screen loads from the hub is its colours and typeface. Put this before your own styles, and
+use the names in it rather than writing a colour:
+
+```html
+<link rel="stylesheet" href="/_hub/tokens.css">
+```
+
+```css
+button {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+```
+
+`core/web/tokens.css` lists the names and says what each is for. A screen that uses them looks like the hub
+around it, and follows the hub when its colours change. For a shade between two, mix them:
+`color-mix(in srgb, var(--panel), var(--accent) 18%)`. A test fails for a screen in this repository that
+writes a colour of its own.
+
 When you show a value after setting it, show the `value` from the `ack`. That is what the device holds, which
 may differ from what was asked.
 
