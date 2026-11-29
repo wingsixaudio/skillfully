@@ -145,7 +145,7 @@ Deno.test("the typeface is kept with the hub, and nothing is fetched from outsid
   assertEquals(named.map((u) => u.slice("/_hub/fonts/".length)).sort(), kept.sort());
   // A browser is told it may keep a font for good, so a name carries the version it is.
   for (const name of kept) assert(/-\d+\.\d+\.\d+-/.test(name), name);
-  // The licence the typeface is shared under travels with it.
+  // The license the typeface is shared under travels with it.
   assert(
     (await Deno.readTextFile(`${ROOT}/core/web/fonts/OFL.txt`)).includes("SIL OPEN FONT LICENSE Version 1.1"),
   );

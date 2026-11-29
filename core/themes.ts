@@ -101,7 +101,7 @@ export function checkTheme(candidate: unknown, own: Record<string, string>): Che
   const problems: string[] = [];
   if (theme.id === OWN) problems.push(`"${OWN}" is the hub's own theme and cannot name another`);
   for (const name of Object.keys(theme.colors)) {
-    if (!(name in own)) problems.push(`"${name}" is not a colour the hub has`);
+    if (!(name in own)) problems.push(`"${name}" is not a color the hub has`);
     // Two colours can only be measured against each other when neither lets the other show through.
     else if (MEASURED.has(name) && parts(theme.colors[name])[3] < 1) {
       problems.push(`${name} must be solid: only scrim and shadow may be see-through`);
