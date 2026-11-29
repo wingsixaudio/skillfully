@@ -205,6 +205,9 @@ later change to the hub's own colours cannot spoil it.
 
 To see it, run `deno task hub` and choose it in Settings, under Appearance.
 
+A theme does not have to be in this repository to be used. Any hub takes one from a file: Settings,
+Appearance, Add theme. It is held to the same rules, and the page says why if the hub will not take it.
+
 ## How a change lands
 
 Nobody pushes to `main`, including the maintainers. Every change is a pull request:

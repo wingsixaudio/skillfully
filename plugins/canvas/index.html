@@ -1240,6 +1240,20 @@
         transition: none;
       }
     }
+
+    /* On a touch screen every control is tall enough for a finger: 44 px. A mouse keeps the compact sizes above. */
+    @media (pointer: coarse) {
+      button,
+      #switchList button,
+      #layouts button,
+      #pages button,
+      .field input[type="text"],
+      .field input[type="number"],
+      .field select,
+      #picker input {
+        min-height: 44px;
+      }
+    }
     </style>
   </head>
   <body>

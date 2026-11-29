@@ -8,6 +8,9 @@
 // digits, and words that can still be read on what they sit on. The one chosen in Settings is served
 // from the same /_hub/tokens.css everything already loads, after the hub's own values, so no page and no
 // screen has to know that themes exist.
+//
+// Some themes ship with the hub, in themes/. A superuser can add others from a file, which the hub keeps
+// in its database. Both kinds are held to the same rules, and those rules are all a store would need.
 
 import { ajv, type Checked, explain } from "../contract/mod.ts";
 import themeSchema from "../contract/v1/theme.schema.json" with { type: "json" };
@@ -25,7 +28,18 @@ export interface Theme {
   colors: Record<string, string>;
 }
 
+/** A theme with where it is from: one that ships with the hub, or one a superuser added from a file. */
+export interface Shown extends Theme {
+  /** Added on this hub, so it can be removed here. */
+  added: boolean;
+}
+
 export const THEMES_DIR = here("../themes", import.meta.url);
+/** Where a theme added on this hub is kept, by its id. */
+const ADDED = "theme.added.";
+/** How many themes a hub holds beyond its own, and how long a theme file may be. Both far more than needed. */
+const ADDED_MOST = 50;
+export const THEME_FILE_MAX = 8000;
 const TOKENS = here("./web/tokens.css", import.meta.url);
 /** The hub's own colours, as tokens.css has them. Always there, and what every other theme starts from. */
 const OWN = "dark";
@@ -94,7 +108,18 @@ export function checkTheme(candidate: unknown, own: Record<string, string>): Che
     }
   }
   if (problems.length) return { ok: false, problem: problems.join("; ") };
-  for (const m of measured({ ...own, ...theme.colors })) {
+  const seen = { ...own, ...theme.colors };
+  // The browser draws its own parts by which way round a theme says it is, so it has to be that way round.
+  const [page, words] = [lightness(seen.chassis), lightness(seen.text)];
+  if (page !== words && (page < words) !== (theme.scheme === "dark")) {
+    return {
+      ok: false,
+      problem: `it says it is ${theme.scheme}, and its page is ${
+        page < words ? "darker" : "lighter"
+      } than its words`,
+    };
+  }
+  for (const m of measured(seen)) {
     if (m.is < m.least) {
       problems.push(`${m.a} on ${m.b} is ${m.is.toFixed(2)} to 1 and must be at least ${m.least} to 1`);
     }
@@ -109,6 +134,8 @@ export function checkTheme(candidate: unknown, own: Record<string, string>): Che
 
 export class Themes {
   #themes = new Map<string, Theme>();
+  /** The ids of the themes added on this hub. The rest ship with it. */
+  #added = new Set<string>();
   #own: Record<string, string>;
 
   private constructor(own: Record<string, string>, private kept: Kept, private log: Log) {
@@ -136,6 +163,31 @@ export class Themes {
       }
       all.#themes.set(checked.value.id, checked.value);
     }
+    // Then the ones added on this hub. Each is checked again, because the hub's own colours or the marks
+    // may have changed since it was added. One that no longer passes is left out and kept, with why in the
+    // log: a later version may take it again, and it stopped nothing from starting.
+    for (const name of kept.names(ADDED)) {
+      let checked: Checked<Theme>;
+      try {
+        checked = checkTheme(JSON.parse(kept.get(name) ?? ""), all.#own);
+      } catch {
+        checked = { ok: false, problem: "not JSON" };
+      }
+      const id = name.slice(ADDED.length);
+      if (checked.ok && checked.value.id === id && !all.#themes.has(id)) {
+        all.#themes.set(id, checked.value);
+        all.#added.add(id);
+      } else {
+        log.append({
+          type: "skillfully.theme.refused",
+          source: "core",
+          data: {
+            theme: id,
+            problem: checked.ok ? "a theme with this id ships with the hub" : checked.problem,
+          },
+        });
+      }
+    }
     return all;
   }
 
@@ -150,8 +202,70 @@ export class Themes {
   }
 
   /** Every theme, the hub's own first, each with every colour as it would be seen. */
-  list(): Theme[] {
-    return [...this.#themes.values()].map((t) => ({ ...t, colors: { ...this.#own, ...t.colors } }));
+  list(): Shown[] {
+    return [...this.#themes.values()].map((t) => ({
+      ...t,
+      colors: { ...this.#own, ...t.colors },
+      added: this.#added.has(t.id),
+    }));
+  }
+
+  /**
+   * Add a theme from the text of a file a superuser chose, or put a newer copy of one added before in its
+   * place. It is held to the same rules as one that ships with the hub, and nothing of it is kept unless it
+   * passes. Adding does not choose it.
+   */
+  add(text: unknown, by: string): Outcome<{ theme: string; title: string }> {
+    const no = (message: string) => ({ ok: false as const, code: "invalid", message });
+    if (typeof text !== "string" || !text.trim()) return no("Choose a theme file.");
+    if (text.length > THEME_FILE_MAX) return no("File too large for a theme.");
+    let candidate: unknown;
+    try {
+      candidate = JSON.parse(text);
+    } catch {
+      return no("Not a theme file: invalid JSON.");
+    }
+    const checked = checkTheme(candidate, this.#own);
+    if (!checked.ok) return no(`Theme not added: ${checked.problem}.`);
+    const { id, title } = checked.value;
+    const again = this.#added.has(id);
+    if (this.#themes.has(id) && !again) return no(`A theme with the ID "${id}" comes with the hub.`);
+    if (!again && this.#added.size >= ADDED_MOST) return no(`Limit reached: ${ADDED_MOST} added themes.`);
+    this.kept.set(ADDED + id, JSON.stringify(checked.value));
+    this.#themes.set(id, checked.value);
+    this.#added.add(id);
+    this.log.append({
+      type: again ? "skillfully.theme.replaced" : "skillfully.theme.added",
+      source: "core",
+      actor: by,
+      via: "admin",
+      data: { theme: id },
+    });
+    return { ok: true, theme: id, title };
+  }
+
+  /** Take away a theme that was added here. If it was the one in use, the hub goes back to its own. */
+  remove(id: unknown, by: string): Outcome<{ theme: string }> {
+    if (typeof id !== "string" || !this.#themes.has(id)) {
+      return { ok: false, code: "unknown", message: "Theme not found." };
+    }
+    if (!this.#added.has(id)) {
+      return { ok: false, code: "built_in", message: "Themes that come with the hub cannot be removed." };
+    }
+    const wasChosen = this.chosen.id === id;
+    this.#themes.delete(id);
+    this.#added.delete(id);
+    this.kept.remove(ADDED + id);
+    // So that a theme added later under the same id is not in use the moment it arrives.
+    if (wasChosen) this.kept.set("theme", OWN);
+    this.log.append({
+      type: "skillfully.theme.removed",
+      source: "core",
+      actor: by,
+      via: "admin",
+      data: { theme: id, ...(wasChosen ? { wasChosen: true } : {}) },
+    });
+    return { ok: true, theme: this.chosen.id };
   }
 
   choose(id: unknown, by: string): Outcome<{ theme: string }> {
