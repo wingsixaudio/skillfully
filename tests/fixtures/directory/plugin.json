@@ -1,0 +1,16 @@
+{
+  "kind": "driver",
+  "id": "directory",
+  "name": "Staff directory (test fixture)",
+  "description": "Knows a few people and nothing else, the way a directory or a group chat would.",
+  "version": "0.0.1",
+  "contract": "1",
+  "runtime": "deno",
+  "entry": "main.ts",
+  "capabilities": {
+    "people": {}
+  },
+  "settings": {
+    "type": "object"
+  }
+}

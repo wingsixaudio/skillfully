@@ -1,0 +1,47 @@
+{
+  "capability": "people",
+  "version": 1,
+  "title": "People",
+  "description": "A device that knows a set of people: a directory, the members of a team, a group chat. It says who they are and nothing more. The hub can then offer to add each as an account, or link them to one it already has.",
+  "options": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "values": [
+    {
+      "key": "everyone",
+      "title": "Everyone",
+      "description": "Each person the device knows, once. Only who they are and what they are called: nothing to reach them by, and nothing about them.",
+      "kind": "list",
+      "writable": false,
+      "rows": 500,
+      "people": {
+        "id": "id",
+        "name": "name"
+      },
+      "fields": [
+        {
+          "name": "id",
+          "title": "ID",
+          "description": "What the device knows this person by. The same from one day to the next, and not a name.",
+          "kind": "text",
+          "maxLength": 64
+        },
+        {
+          "name": "name",
+          "title": "Name",
+          "kind": "text",
+          "maxLength": 80
+        },
+        {
+          "name": "group",
+          "title": "Group",
+          "description": "A team, department or group they are in, when the device has one to say.",
+          "kind": "text",
+          "maxLength": 60,
+          "optional": true
+        }
+      ]
+    }
+  ]
+}

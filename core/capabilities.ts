@@ -177,6 +177,19 @@ export class Capabilities {
         if (new Set(names).size !== names.length) {
           throw new Error(`${dir}/${name}: the list "${v.key}" names a field twice`);
         }
+        // A list about people says which of its own text fields is the person and which their name.
+        for (const role of v.people ? [v.people.id, v.people.name] : []) {
+          if (v.fields?.find((f) => f.name === role)?.kind !== "text") {
+            throw new Error(
+              `${dir}/${name}: the list "${v.key}" says "${role}" says who a row is about, and has no text field of that name`,
+            );
+          }
+        }
+        if (v.people && v.people.id === v.people.name) {
+          throw new Error(
+            `${dir}/${name}: the list "${v.key}" gives one field as both who a person is and what they are called`,
+          );
+        }
       }
       if (`${checked.value.capability}.json` !== name) {
         throw new Error(`${dir}/${name} defines ${checked.value.capability}; the file name must match`);

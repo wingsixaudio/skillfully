@@ -47,12 +47,12 @@ const ORDER: Row[] = ITEMS.map((item, i) => ({
 }));
 /** Who is on. Made-up names: one person doing two things, and one who has not answered. */
 const PEOPLE: Row[] = [
-  { name: "Ada Okafor", team: "Band", position: "Vocals", status: "confirmed" },
-  { name: "Ada Okafor", team: "Band", position: "Acoustic guitar", status: "confirmed" },
-  { name: "Ben Ruiz", team: "Band", position: "Drums", status: "confirmed" },
-  { name: "Chloe Tan", team: "Band", position: "Keys", status: "unconfirmed" },
-  { name: "Dev Patel", team: "Production", position: "Sound", status: "confirmed" },
-  { name: "Eli Stone", team: "Production", position: "Slides", status: "declined" },
+  { name: "Ada Okafor", team: "Band", position: "Vocals", status: "confirmed", person: "101" },
+  { name: "Ada Okafor", team: "Band", position: "Acoustic guitar", status: "confirmed", person: "101" },
+  { name: "Ben Ruiz", team: "Band", position: "Drums", status: "confirmed", person: "102" },
+  { name: "Chloe Tan", team: "Band", position: "Keys", status: "unconfirmed", person: "103" },
+  { name: "Dev Patel", team: "Production", position: "Sound", status: "confirmed", person: "104" },
+  { name: "Eli Stone", team: "Production", position: "Slides", status: "declined", person: "105" },
 ];
 
 /** The next Sunday at ten in the morning, by this computer's clock. */

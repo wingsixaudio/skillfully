@@ -884,3 +884,11 @@ button.pick-row small {
   font-weight: 400;
   overflow-wrap: anywhere;
 }
+
+/* People the devices know, under the people the hub has. */
+.found {
+  margin-top: 22px;
+}
+.found .row {
+  margin-top: 8px;
+}

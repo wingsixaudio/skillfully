@@ -123,6 +123,11 @@ export interface ValueDef {
   fields?: FieldDef[];
   /** For a list: the most rows it may hold. */
   rows?: number;
+  /**
+   * For a list whose rows are each about a person: which field holds what the device knows that person by,
+   * and which holds what they are called. It says what the rows are and nothing about what to do with them.
+   */
+  people?: { id: string; name: string };
   writable: boolean;
   /** Parts in braces that are names the driver chooses, not numbers. */
   names?: string[];

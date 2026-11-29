@@ -629,6 +629,8 @@
         ...(def.format ? { format: def.format } : {}),
         // Set only for a list: what every row holds.
         ...(def.fields ? { fields: def.fields } : {}),
+        // Set only for a list about people: which field is the person, and which their name.
+        ...(def.people ? { people: def.people } : {}),
         min: bound(def.min),
         max: bound(def.max),
       };

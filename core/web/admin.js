@@ -6,6 +6,8 @@
 //   /admin/people     People   who is on the team and what each can do
 //   /admin/hub        Hub      the hub's own settings
 let people = [], roles = [], offered = [], drivers = [], tags = [], agents = [], meId = "";
+/** People the devices know who have no account yet. */
+let found = [];
 // Which agent the Agent card is showing, by its ID. The default until another is chosen.
 let agentShown = "";
 let proposed = { changes: 0, power: 0, problems: 0 };
@@ -168,6 +170,7 @@ async function load() {
   if (r.away) return;
   if (!r.ok) return location.replace("/");
   ({ people, roles, offered, drivers } = r);
+  found = r.found || [];
   tags = r.tags || [];
   meId = r.me;
   agents = r.agents || [];
@@ -216,6 +219,15 @@ function drawPeople() {
     const theirs = agents.find((a) => a.givenTo.includes(p.id));
     if (theirs) chips.append(el("span", { className: "chip", textContent: "Agent: " + theirs.person.name }));
     if (p.disabled) chips.append(el("span", { className: "chip", textContent: "Disabled" }));
+    // Which of the people a device knows this account is. The account is the hub's own either way.
+    for (const l of p.links || []) {
+      chips.append(
+        el("span", {
+          className: "chip",
+          textContent: "Linked: " + l.deviceName + (l.listed ? "" : " (not listed)"),
+        }),
+      );
+    }
     if (!p.hasSecret && !isAgent) {
       chips.append(el("span", { className: "chip", textContent: "Invited" }));
     }
@@ -359,8 +371,79 @@ function drawPeople() {
       say("peopleMsg", r.ok ? "" : r.message, "bad");
       load();
     });
+    for (const l of p.links || []) {
+      btn("Unlink " + l.deviceName, async () => {
+        const r = await call("/admin/api/person/unlink", { id: p.id, device: l.device });
+        say(
+          "peopleMsg",
+          r.ok ? p.name + " was unlinked from " + l.deviceName + "." : r.message,
+          r.ok ? "ok" : "bad",
+        );
+        load();
+      });
+    }
     item.append(chips, row);
     box.append(item);
+  }
+  drawFound();
+}
+
+/** People the devices know who have no account yet: each can be added, or linked to an account. */
+function drawFound() {
+  $("found").hidden = !found.length;
+  const box = $("foundList");
+  box.innerHTML = "";
+  for (const f of found) {
+    const row = el("div", { className: "row" });
+    const add = el("button", { className: "small quiet", type: "button", textContent: "Add" });
+    add.onclick = async () => {
+      const r = await busy(
+        add,
+        () => call("/admin/api/person/offered", { device: f.device, external: f.external }),
+      );
+      if (!r) return;
+      say(
+        "peopleMsg",
+        r.ok ? "Added " + f.name + ". Select Invite to create their invite code." : r.message,
+        r.ok ? "ok" : "bad",
+      );
+      load();
+    };
+    // Someone who already has an account: say which, and nothing about the account changes.
+    const link = el("button", { className: "small quiet", type: "button", textContent: "Link to account" });
+    const could = people.filter((p) =>
+      p.kind !== "agent" && !(p.links || []).some((l) => l.device === f.device)
+    );
+    link.disabled = !could.length;
+    link.onclick = () =>
+      ask(
+        "Link " + f.name,
+        (b) => {
+          b.append(
+            el("p", {
+              className: "dim",
+              textContent: "Choose the account that is " + f.name + " on " + f.deviceName +
+                ". The account stays as it is.",
+            }),
+          );
+          const sel = el("select", { id: "linkTo" });
+          for (const p of could) sel.append(el("option", { value: p.id, textContent: p.name }));
+          b.append(el("label", { htmlFor: "linkTo", textContent: "Account" }), sel);
+        },
+        () =>
+          call("/admin/api/person/link", { id: $("linkTo").value, device: f.device, external: f.external }),
+        "Link",
+      );
+    row.append(add, link);
+    box.append(
+      el(
+        "div",
+        { className: "item" },
+        el("h3", { textContent: f.name }),
+        el("div", {}, el("span", { className: "chip", textContent: f.deviceName })),
+        row,
+      ),
+    );
   }
 }
 $("add").addEventListener("submit", async (e) => {

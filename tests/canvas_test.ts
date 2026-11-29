@@ -730,6 +730,9 @@ Deno.test("a list piece shows a list a device holds, and says which row to mark"
     "title",
   ]]);
   assertEquals(C.describe("plan/next/title", defs, null).fields, undefined);
+  // A list about people says which field is the person, so a screen can leave that one out of what it shows.
+  assertEquals(C.describe("plan/people", defs, null).people, { id: "person", name: "name" });
+  assertEquals(info.people, undefined);
 });
 
 Deno.test("a length of time in seconds is said the way a person reads one", () => {
