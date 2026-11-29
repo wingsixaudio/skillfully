@@ -146,9 +146,28 @@ interface Fade {
 /** What a trigger remembers between looks. */
 interface Memory {
   was: Tri;
-  /** For "changes": what the value last was, when the hub could vouch for it. For "at": the minute it last fired. */
+  /**
+   * For "changes": what the value last was, when the hub could vouch for it. For "at": the minute it last
+   * fired. For "time": the date and time it last fired for, or let go by.
+   */
   last?: Value;
+  /** For "time": the wait under way for its moment. Calling it calls the wait off. */
+  pending?: () => void;
 }
+/** A rule about to run after its moment, waiting to see whether someone calls it off. */
+interface Late {
+  /** When it will run, by the clock. */
+  runs: number;
+  why: string;
+  /** Call it off. */
+  stop: () => void;
+}
+/** How far ahead of its moment a "time" trigger is given a timer. Before that, the minute's look is enough. */
+const TIME_AHEAD_MS = 90_000;
+/** How long a rule that is running late waits for someone to call it off, in the rule's seconds. */
+const LATE_WAIT = 15;
+/** Where the hub keeps which time each "time" trigger last fired for, by rule. */
+const TIMED = "automations.timed.";
 interface Live {
   /** What this copy is live under: the rule's ID, or with for_each the ID and which copy. */
   key: string;
@@ -174,6 +193,8 @@ interface Live {
   sent?: Map<string, { value: Value; at: number }>;
   /** The follow form: the minute it last said in the log that it followed. */
   told?: string;
+  /** It missed its moment and is about to run late, unless someone calls it off. */
+  late?: Late;
 }
 
 /** How a rule stands, for a page. */
@@ -195,6 +216,8 @@ export interface RuleView {
   rate: number;
   lastRan?: string;
   active: boolean;
+  /** When it is about to run late: the date and time it will. Someone may call it off before then. */
+  late?: string;
   approvedBy: string;
   approvedAt: string;
   hash: string;
@@ -294,6 +317,7 @@ export class Automations {
     devices.onChange((source, values, cause) => this.#changed(source, values, cause));
     devices.onHealth((source) => this.#health(source));
     this.#missed();
+    this.#timedAll();
     // Once a minute, on the minute: schedules, and anything that asks what time it is.
     const everyMinute = () => {
       if (this.#stopped) return;
@@ -560,7 +584,29 @@ export class Automations {
 
   views(): RuleView[] {
     const running = new Set([...this.#live.values()].filter((l) => l.run).map((l) => l.kept.id));
-    return [...this.#views.values()].map((v) => ({ ...v, active: running.has(v.id) }));
+    const late = new Map(
+      [...this.#live.values()].flatMap((
+        l,
+      ) => (l.late ? [[l.kept.id, new Date(l.late.runs).toISOString()]] : [])),
+    );
+    return [...this.#views.values()].map((v) => ({
+      ...v,
+      active: running.has(v.id),
+      ...(late.has(v.id) ? { late: late.get(v.id) } : {}),
+    }));
+  }
+
+  /** Call off a rule that is about to run late. Says why not when there is nothing to call off. */
+  cancelLate(id: string, who: { actor?: string; via: string }): string | null {
+    const waiting = [...this.#live.values()].filter((l) => l.kept.id === id && l.late);
+    if (!waiting.length) return "This automation is not waiting to run late.";
+    for (const live of waiting) {
+      const { why } = live.late!;
+      live.late!.stop();
+      live.late = undefined;
+      this.#log("late_cancelled", live, undefined, { why, by: who.actor ?? null, via: who.via });
+    }
+    return null;
   }
   /**
    * What save steps have kept: each name, when it was last saved and by which rule, what it holds, and the
@@ -636,7 +682,7 @@ export class Automations {
   /** How a trigger stands now. */
   #now(live: Live, t: CTrigger): Tri {
     // A schedule is fired by the clock, once, and is never something that is true.
-    if (t.how === "at") return false;
+    if (t.how === "at" || t.how === "time") return false;
     if (t.how === "holds") {
       const now = this.#is(live, t.cond);
       return t.for !== undefined ? this.#held(live)(t, now) : now;
@@ -684,6 +730,8 @@ export class Automations {
     live.c.triggers.forEach((t, i) => {
       const memory = live.memory[i];
       if (t.how === "at") return;
+      // The time it waits for may just have moved.
+      if (t.how === "time") return this.#timed(live, t, i);
       if (t.how === "changes") {
         const value = this.#read(t.at);
         const told = changed?.device === t.at.device && t.at.key in changed.values;
@@ -762,7 +810,90 @@ export class Automations {
       });
       if (live.clocked && this.#live.get(live.key) === live) this.#look(live);
     }
+    this.#timedAll();
     this.deps.kept.set("automations.minute", String(now.getTime()));
+  }
+
+  // --- A moment before or after a time that a value holds ---
+
+  #timedAll(): void {
+    for (const live of [...this.#live.values()]) {
+      live.c.triggers.forEach((t, i) => t.how === "time" && this.#timed(live, t, i));
+    }
+  }
+
+  /** Which time each of a rule's "time" triggers last fired for, as the hub keeps it across a restart. */
+  #timedKept(live: Live): Record<string, string> {
+    try {
+      const kept = JSON.parse(this.deps.kept.get(TIMED + live.key) ?? "{}");
+      return kept && typeof kept === "object" ? kept : {};
+    } catch {
+      return {};
+    }
+  }
+
+  /** This time is dealt with: fired for, or let go by. It is not fired for again, even after a restart. */
+  #timedDone(live: Live, t: CTrigger & { how: "time" }, i: number, held: string): void {
+    live.memory[i].last = held;
+    const kept = this.#timedKept(live);
+    kept[`${t.at.device}\n${t.at.key}\n${t.offset}`] = held;
+    this.deps.kept.set(TIMED + live.key, JSON.stringify(kept));
+  }
+
+  /**
+   * Look at the time a trigger waits for, and wait for its moment. Called when the value changes, every
+   * minute, and when the hub starts, so a moved time moves the wait and a long wait needs no long timer.
+   * A moment already gone by runs late while the time itself is still ahead, and is missed after that.
+   */
+  #timed(live: Live, t: CTrigger & { how: "time" }, i: number): void {
+    const memory = live.memory[i];
+    if (!memory || this.#live.get(live.key) !== live || live.kept.state === "off") return;
+    const held = this.#read(t.at);
+    const time = typeof held === "string" && held ? Date.parse(held) : NaN;
+    memory.last ??= this.#timedKept(live)[`${t.at.device}\n${t.at.key}\n${t.offset}`];
+    // Nothing to wait for, or this time is dealt with already.
+    if (Number.isNaN(time) || memory.last === held) {
+      memory.pending?.();
+      memory.pending = undefined;
+      return;
+    }
+    const now = this.#clockNow().getTime(), due = time + t.offset * 1000;
+    const fire = () => {
+      memory.pending = undefined;
+      if (this.#live.get(live.key) !== live || this.#read(t.at) !== held) return;
+      live.late = undefined;
+      this.#timedDone(live, t, i, held as string);
+      this.#fire(live, { why: triggerWords(t, this.#name) });
+    };
+    if (now < due) {
+      memory.pending?.();
+      memory.pending = due - now <= TIME_AHEAD_MS ? this.#clock.after(due - now, fire) : undefined;
+      return;
+    }
+    if (live.late) return; // already counting down to a late run
+    const why = triggerWords(t, this.#name);
+    if (t.offset < 0 && now < time && !this.#isPaused(live)) {
+      // Late, but the time it leads up to is still ahead: run, after giving someone the chance to call it off.
+      const wait = Math.max(0, Math.min(LATE_WAIT * this.#second, time - now - 1000));
+      const stop = this.#clock.after(wait, fire);
+      live.late = {
+        runs: now + wait,
+        why,
+        stop: () => {
+          stop();
+          this.#timedDone(live, t, i, held as string);
+        },
+      };
+      this.#log("late", live, undefined, {
+        why,
+        at: new Date(due).toISOString(),
+        runs: new Date(now + wait).toISOString(),
+      });
+      return;
+    }
+    // The time itself has come, or it was a moment after a time: it is not run late.
+    this.#timedDone(live, t, i, held as string);
+    this.#log("missed", live, undefined, { why, at: new Date(due).toISOString() });
   }
 
   /**

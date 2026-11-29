@@ -304,6 +304,15 @@ cannot tell which side is right, it takes neither and the run stops: unknown mea
 `toggle` flips something that is on or off. There are no loops. A rule that should repeat is set off again by
 a trigger, where the run limit can see it.
 
+A trigger can also be a moment before or after a date and time that a value holds:
+`{ "key": ..., "before":
+360 }`. It knows nothing about what the time is for. It follows the value, so a time
+that moves takes the moment with it, and it fires once for each time, which the hub remembers across a
+restart. Long waits need no long timer: the hub looks each minute and when the value changes, and only sets a
+timer for the last minute and a half. A moment that has gone by is run late while the time itself is still
+ahead, after a wait of 15 seconds in which a superuser can call it off from the Automations page. From the
+time itself onward it is logged as missed and does not run.
+
 A `save` step remembers what a list of values holds now, under a name, and a `restore` step puts back what was
 saved under that name. One rule can save and another restore: pull levels down for an announcement, put them
 back after. The hub keeps what was saved in its database. A restore lists the values it may put back, so its

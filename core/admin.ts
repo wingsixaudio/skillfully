@@ -643,6 +643,11 @@ export function adminApi(deps: AdminDeps) {
         const why = automations.forget(String(b.name ?? ""), who);
         return why === null ? json({ ok: true }) : refuse(400, why);
       }
+      // Call off a rule that missed its moment and is about to run late.
+      case "automation/late/cancel": {
+        const why = automations.cancelLate(id, who);
+        return why === null ? json({ ok: true }) : refuse(400, why);
+      }
       case "automation/pause":
         automations.pause(b.on === true, who, typeof b.group === "string" && b.group ? b.group : undefined);
         return json({ ok: true });

@@ -60,6 +60,10 @@ export type Trigger =
   | (Ref & { falls_past: number; within?: number })
   | (Ref & { becomes: Value })
   | (Ref & { changes: true })
+  /** So many seconds before the date and time this value holds. */
+  | (Ref & { before: number })
+  /** So many seconds after the date and time this value holds. */
+  | (Ref & { after: number })
   | { holds: Condition; for?: number }
   | { at: string; days?: Day[] };
 
@@ -136,6 +140,8 @@ export const LIMITS = {
   waitSeconds: 600,
   overSeconds: 600,
   forSeconds: 3600,
+  /** How far before or after a time a value holds a rule may wait: thirty days. A slip of the hand is longer. */
+  leadSeconds: 30 * 24 * 3600,
   queue: 10,
   linked: 256,
   /** The most values one name with a range may stand for, and the most steps done together. */
@@ -330,10 +336,13 @@ export function checkRule(candidate: unknown): { ok: true; rule: Rule } | { ok: 
       clock(`${where}.at`, t.at);
       return days(`${where}.days`, t.days);
     }
-    const kinds = ["rises_past", "falls_past", "becomes", "changes"].filter((k) => k in t);
+    const kinds = ["rises_past", "falls_past", "becomes", "changes", "before", "after"].filter((k) => k in t);
     only(where, t, ["key", "device", "range", "within", ...kinds.slice(0, 1)]);
     if (kinds.length !== 1) {
-      return say(where, "use exactly one of rises_past, falls_past, becomes, changes, holds or at");
+      return say(
+        where,
+        "use exactly one of rises_past, falls_past, becomes, changes, before, after, holds or at",
+      );
     }
     ref(where, t, true);
     const kind = kinds[0];
@@ -344,6 +353,12 @@ export function checkRule(candidate: unknown): { ok: true; rule: Rule } | { ok: 
       say(`${where}.becomes`, "must be a number, text, true or false");
     }
     if (kind === "changes" && t.changes !== true) say(`${where}.changes`, "must be true");
+    if (kind === "before" || kind === "after") {
+      const n = t[kind];
+      if (!isNumber(n) || n < 0 || n > LIMITS.leadSeconds) {
+        say(`${where}.${kind}`, `must be a number of seconds from 0 to ${LIMITS.leadSeconds}`);
+      }
+    }
     if (t.within !== undefined) {
       if (kind !== "rises_past" && kind !== "falls_past") {
         say(`${where}.within`, "goes with rises_past or falls_past");

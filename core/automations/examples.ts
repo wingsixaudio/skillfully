@@ -134,6 +134,16 @@ export const RULE_EXAMPLES: { about: string; rule: Rule }[] = [
     },
   },
   {
+    about: "So long before a time that a value holds. The condition says which kind of time it is for",
+    rule: {
+      kind: "automation",
+      name: "Before rehearsal",
+      when: [{ key: "plan/time/next/starts", before: 360 }],
+      if: { key: "plan/time/next/kind", is: "rehearsal" },
+      do: [{ key: "tag/flag/stage-ready", value: true }],
+    },
+  },
+  {
     about: "One rule, a copy for each number, every copy on its own",
     rule: {
       kind: "automation",
