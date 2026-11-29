@@ -136,6 +136,10 @@ export interface ValueDef {
   max?: number | string;
   tolerance?: number;
   when?: string;
+  /** A device has this for some of what it counts and not others. Reported where it exists, not promised. */
+  sometimes?: boolean;
+  /** Why setting this needs care, in a sentence a person can weigh. */
+  caution?: string;
 }
 
 export interface CapabilityDef {

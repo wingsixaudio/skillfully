@@ -310,6 +310,8 @@ export async function look(l: Looking, name: string, input: Record<string, unkno
             : kind.def.writable
             ? { can_be_set: true }
             : {}),
+          // Said by the kind of device, about this kind of value. Passed on as it is.
+          ...(kind.def.caution ? { take_care: kind.def.caution } : {}),
           count: 1,
         });
       };

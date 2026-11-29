@@ -143,8 +143,9 @@ export class Capability {
     const out: { path: string; def: ValueDef; min?: number; max?: number }[] = [];
     for (const t of this.#templates) {
       if (t.def.when && !option(options, t.def.when)) continue;
-      // Values under names the driver chooses are reported, not promised. A trigger holds nothing to report.
-      if (t.def.names?.length || t.def.kind === "trigger") continue;
+      // Values under names the driver chooses are reported, not promised, and so is one a device has only
+      // for some of what it counts. A trigger holds nothing to report.
+      if (t.def.names?.length || t.def.sometimes || t.def.kind === "trigger") continue;
       const range = this.#range(t.def, options);
       let paths = [""];
       for (const part of t.parts) {

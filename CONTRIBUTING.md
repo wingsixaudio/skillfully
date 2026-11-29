@@ -43,7 +43,10 @@ Add one file, `capabilities/<name>.json`. Start from `capabilities/switch.json`,
 - A text value that holds a date and time says so with `"format": "date-time"`. Say what a value is and stop
   there. A screen then shows it in the time zone of whoever is looking, a countdown can count to it and a rule
   can run before it, with nothing in the definition about any of them.
-- Use the words a person setting up a room would use. Never a vendor's names.
+- Use the words a person setting up a room would use. Never a vendor's names. The one place a device's own
+  names belong is a value the definition leaves for them, such as a board's `own/{group}/{setting}` or
+  anything under `generic`: there the driver names the setting as the device does and reports it as text,
+  written the device's way. Do not offer a setting there that has a shared name.
 
 Check first whether an existing capability already fits. A new capability that overlaps an old one splits the
 screens written for both.

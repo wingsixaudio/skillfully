@@ -745,6 +745,33 @@ be from 200; the size any list may be is unchanged and still what protects the h
 option the hub's definition does not have is now told it needs a newer hub, in those words: that is the usual
 reason, and before it read as a schema error.
 
+**A board's own settings travel under the board's own names.** A channel strip has hundreds of settings: an EQ
+model and its bands, a gate, a compressor and what it listens to. Boards do not agree on them, and one board
+does not agree with itself once a channel is given a different EQ model. A shared vocabulary for all of that
+would be the hub deciding what each board's settings mean, and being wrong for the next board. So the
+definition of a board has one place for them, `input/3/own/eq/1g`: a group and a setting the driver names as
+the board does, holding text written the way the board writes it. The hub passes it on, checks who may read
+and set it like any value, and does not say what it means. A screen can show them grouped, save them and put
+them back, on any board, without knowing one from another.
+
+What does have a shared name stays small, and is what a screen needs to work on every board: a name, a mute, a
+fader, and each send's level, pan and switch. A setting with a shared name is offered under that name and not
+a second time as one of the board's own. Each is an option a driver declares, so a board that offers only
+names and send levels promises exactly what it did before.
+
+Values under names a driver chooses are reported, not promised, and the conformance test now welcomes them
+wherever the definition has a place for one. The simulated board has mutes, faders, send switches and six
+settings of its own, enough to show a board writing a value its own way.
+
+**A value can be there for some inputs and not others, and can say that setting it needs care.** Preamp gain
+and phantom power mean the same on every board, so they have shared names: `input/3/preamp/gain` and
+`input/3/preamp/phantom`. Two things about them were new. Not every input has a preamp: one fed from a
+computer has none. A definition can now mark a value `sometimes`, and a driver then reports it where it exists
+and leaves it out where it does not, with nothing made up for the rest. And setting either can do harm: 48
+volts into the wrong microphone, or a gain change heard on every bus at once. A definition can now say why a
+value needs care, in a sentence (`caution`). It is a fact about the value, said once. The agent is told it
+with the value. Whatever comes to set many values at once has it to show those apart.
+
 **A device says who it knows; the hub decides they are accounts.** A plan has people on it, and so does a
 directory or a group chat. A list can say its rows are about people and which field is the person. Nothing in
 the hub is about any one of those devices: it looks for lists that say so, and offers each person to a
