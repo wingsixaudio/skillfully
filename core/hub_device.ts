@@ -14,7 +14,7 @@
 // network and runs nobody's code. What is in a tag is data.
 
 import type { DatabaseSync } from "node:sqlite";
-import type { HealthStatus, Mode, Value, Values } from "../contract/mod.ts";
+import type { HealthStatus, Mode, Sets, Value, Values } from "../contract/mod.ts";
 import type { Capabilities } from "./capabilities.ts";
 import { stable } from "./config.ts";
 import { type Log, newId } from "./log.ts";
@@ -154,11 +154,11 @@ export class HubDevice implements Source {
   }
 
   /** Put a tag and what goes with it into the state. Says what changed. */
-  #hold(tag: Tag, value: Value): Values {
+  #hold(tag: Tag, value: Value): Sets {
     this.#tags.set(tag.name, tag);
-    const now: Values = { [this.#key(tag)]: value, [`${this.#key(tag)}/title`]: tag.title };
+    const now: Sets = { [this.#key(tag)]: value, [`${this.#key(tag)}/title`]: tag.title };
     if (tag.kind === "choice") now[`${this.#key(tag)}/options`] = JSON.stringify(tag.options ?? []);
-    const changed: Values = {};
+    const changed: Sets = {};
     for (const [key, v] of Object.entries(now)) {
       if (this.state.get(key) !== v) changed[key] = v;
       this.state.set(key, v);
@@ -195,7 +195,7 @@ export class HubDevice implements Source {
   extend(
     capability: string,
     part: Part,
-  ): { put(values: Values, cause?: Cause): void; drop(keys: string[]): void } {
+  ): { put(values: Sets, cause?: Cause): void; drop(keys: string[]): void } {
     this.capabilities[capability] = {};
     this.#parts.set(capability, part);
     return {
@@ -426,7 +426,7 @@ export class HubDevice implements Source {
 
   /** A device was added, or its status or health changed. Says so only if what people see of it changed. */
   watch(d: Watched): void {
-    const now: Values = {
+    const now: Sets = {
       [`device/connected/${d.id}`]: d.status === "running" && d.health.status !== "down",
       [`device/connected/${d.id}/title`]: d.name,
       [`device/status/${d.id}`]: statusWord(d),

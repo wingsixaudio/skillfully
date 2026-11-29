@@ -15,7 +15,7 @@
 //
 // Nothing in a rule is run as code. The engine reads data and does the few things this file knows how to do.
 
-import type { Value, Values } from "../../contract/mod.ts";
+import type { Sets, Value, Values } from "../../contract/mod.ts";
 import type { Capabilities } from "../capabilities.ts";
 import type { Devices } from "../devices.ts";
 import { HUB_DEVICE, type HubDevice } from "../hub_device.ts";
@@ -355,7 +355,9 @@ export class Automations {
 
   #read: Read = (at) => {
     const source = this.deps.devices.source(at.device);
-    return source && source.status === "running" ? source.state.get(at.key) : undefined;
+    const held = source && source.status === "running" ? source.state.get(at.key) : undefined;
+    // A rule reads plain values. A list is not one, so to a rule it is not there.
+    return Array.isArray(held) ? undefined : held;
   };
 
   #names: Names;
@@ -457,7 +459,7 @@ export class Automations {
     this.#live = new Map();
     this.#watching = new Map();
     this.#views = new Map();
-    const values: Values = { "automation/paused": this.#paused };
+    const values: Sets = { "automation/paused": this.#paused };
     const groups = new Set<string>();
     for (const kept of all) {
       let settled = this.#settled.get(kept.id);

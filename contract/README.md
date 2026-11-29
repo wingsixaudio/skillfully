@@ -52,6 +52,34 @@ A **key** names one value: the capability, then the value's name within it.
 Keys are in the hub's words, never a vendor's. Numbers in a key count from 1. A value is a number, text, or
 true/false.
 
+A value can also be a list: `"kind": "list"`. A list is rows a device reports whole, such as the items of a
+plan in order. Its definition names the `fields` every row holds, how long each text may be, and the most
+`rows` it may have:
+
+```json
+{
+  "key": "items",
+  "title": "The order",
+  "kind": "list",
+  "writable": false,
+  "rows": 200,
+  "fields": [
+    { "name": "number", "title": "Number", "kind": "number" },
+    { "name": "title", "title": "Title", "kind": "text", "maxLength": 120 }
+  ]
+}
+```
+
+A row has each field named and nothing else, so a list cannot carry what its definition does not name. The hub
+keeps the rows that fit as they were sent, leaves out any that do not and any past the most allowed, and says
+so in the log against the plugin. A driver sends the whole list again when it changes; a list the same as last
+time is not passed on. A list is read and never set, and nothing of it is written to the log but how long it
+is.
+
+Because a list is a value, it has a key like any other. Who may read it, which screens are sent it and how
+they ask for it are what they are for every value, with nothing added. A rule does not read a list: what a
+rule needs is offered beside it as plain values, the way a plan offers the item that is on now.
+
 A text value can say that it holds a time: `"format": "date-time"`. It is then a date and time with its
 offset, such as `2026-03-01T10:00:00-06:00`, or empty when there is none, and the hub does not take anything
 else for it. The definition says only what the value is. What to do with a time is up to whatever reads it: a

@@ -1341,6 +1341,8 @@
           ? "—"
           : typeof v === "boolean"
           ? (v ? "On" : "Off")
+          : Array.isArray(v)
+          ? (v.length === 1 ? "1 row" : v.length + " rows")
           : info && info.format === "date-time"
           ? C.timeWords(v)
           : String(v) + (info && info.unit ? (info.unit === "%" ? "%" : " " + info.unit) : "");

@@ -380,7 +380,13 @@ export function adminApi(deps: AdminDeps) {
       total++;
       const label = generic ? cut(host.state.get(`${key}/title`) ?? generic[2], 120) : key;
       if (hit(`${label} ${key}`) && readings.length < most) {
-        readings.push({ key, label, value: typeof value === "string" ? value.slice(0, 200) : value });
+        // A list is named by how long it is. What is in it is for a screen that was given it.
+        const shown = Array.isArray(value)
+          ? `${value.length} ${value.length === 1 ? "row" : "rows"}`
+          : typeof value === "string"
+          ? value.slice(0, 200)
+          : value;
+        readings.push({ key, label, value: shown });
       }
     }
     return json(

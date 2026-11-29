@@ -701,6 +701,18 @@ before or after it. Nothing here is about plans, and a screen has no list of whi
 shown never depends on which day today is ("Sun 9:00 AM", never "tomorrow"), so it stays true while it sits on
 a screen.
 
+**A list is a kind of value, not a second channel.** A plan has an order and people on it, and one value at a
+time cannot hold either. The first design gave lists their own messages, their own copy in the database and
+four abilities of their own (see the plan, see who is scheduled, and so on). That would have put the shape of
+one provider's data into the hub. Making a list a kind of value needs none of it: it has a key, so the say
+over who reads which key already covers it, a screen is sent it the way it is sent any value, and a role that
+should not see who is scheduled is simply not given that key. The definition names every field and a longest
+length for each text, a row with anything else is left out, and the log records only how long a list is. Three
+things were given up on purpose. A list is sent whole each time it changes, which is fine at a few hundred
+rows and would not be at many thousand. A person is given a whole list or none of it, not some of its fields,
+so what only some may see goes in a list of its own. And the hub keeps no copy across a restart: a driver that
+wants one keeps it itself, as it keeps anything else.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or
