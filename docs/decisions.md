@@ -721,6 +721,13 @@ show. The row that is on now stands out because a canvas can say "mark the row w
 what an item is, so the same piece marks the active scene in a list of scenes or the input in use in a list of
 inputs.
 
+**A list can gain a field without anything falling out.** The first cut of lists took a row only if it held
+exactly the fields named. That made every later field a break: a newer plugin's rows would all be left out by
+an older hub, and an older plugin's by a newer one, and the store and the hub are updated apart. So a field
+the definition does not name is now left out of its row rather than held against it, and a field can be marked
+optional so rows without it still fit. Nothing unnamed gets through either way. The conformance suite stays
+strict: against the definition it is tested with, a driver's rows name only what the list names.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

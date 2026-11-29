@@ -35,21 +35,32 @@ export const isInstant = (text: string): boolean => INSTANT.test(text) && !Numbe
 /** A list is held whole in memory and sent whole to every screen showing it, so it has a size it cannot pass. */
 export const LIST_MAX_CHARS = 256 * 1024;
 
-/** Does this row hold exactly the fields its list names, each of the right kind and no longer than allowed? */
-function rowFits(row: unknown, fields: FieldDef[]): row is Row {
-  if (row === null || typeof row !== "object" || Array.isArray(row)) return false;
+/**
+ * A row as the hub keeps it, or null when it does not fit. Every field the list names is of the right kind
+ * and no longer than allowed, and is there unless the definition says it may be left out. A field the list
+ * does not name is left out of the row, not held against it: that is how a list can gain a field later
+ * without a newer plugin and an older hub falling out, and it is still true that nothing unnamed gets through.
+ */
+function rowOf(row: unknown, fields: FieldDef[]): Row | null {
+  if (row === null || typeof row !== "object" || Array.isArray(row)) return null;
   const given = row as Record<string, unknown>;
-  if (Object.keys(given).length !== fields.length) return false;
+  let named = 0;
   for (const f of fields) {
     const v = given[f.name];
-    if (KIND_OF[typeof v] !== f.kind) return false;
-    if (typeof v === "number" && !Number.isFinite(v)) return false;
+    if (v === undefined && f.optional) continue;
+    if (KIND_OF[typeof v] !== f.kind) return null;
+    if (typeof v === "number" && !Number.isFinite(v)) return null;
     if (typeof v === "string") {
-      if (v.length > (f.maxLength ?? 0)) return false;
-      if (f.format === "date-time" && v !== "" && !isInstant(v)) return false;
+      if (v.length > (f.maxLength ?? 0)) return null;
+      if (f.format === "date-time" && v !== "" && !isInstant(v)) return null;
     }
+    named++;
   }
-  return true;
+  // With nothing extra it is kept as it was sent. Otherwise it is the named fields and nothing else.
+  if (Object.keys(given).length === named) return given as Row;
+  const kept: Row = {};
+  for (const f of fields) if (given[f.name] !== undefined) kept[f.name] = given[f.name] as Value;
+  return kept;
 }
 
 /** A name a driver may choose for one of its own values. It becomes one part of a key. */
@@ -205,18 +216,19 @@ export class Capabilities {
   }
 
   /**
-   * A list as a driver reported it, held to its definition. A row with a field the definition does not name,
-   * one missing, one of the wrong kind or a text too long is left out, and so is every row past the most the
-   * list may hold. The rows kept are as they were sent: the hub never changes one. Null when what was sent
-   * is not a list at all, or is larger than a list may be.
+   * A list as a driver reported it, held to its definition. A row with a field missing that may not be, one
+   * of the wrong kind or a text too long is left out, and so is every row past the most the list may hold.
+   * A field the definition does not name is left out of its row. Nothing else about a row is changed. Null
+   * when what was sent is not a list at all, or is larger than a list may be.
    */
   listOf(found: Resolved, value: unknown): { rows: Row[]; leftOut: number } | null {
     const { fields, rows: most } = found.def;
     if (found.def.kind !== "list" || !fields || !most || !Array.isArray(value)) return null;
     const rows: Row[] = [];
     let leftOut = 0;
-    for (const row of value) {
-      if (rows.length < most && rowFits(row, fields)) rows.push(row);
+    for (const sent of value) {
+      const row = rows.length < most ? rowOf(sent, fields) : null;
+      if (row) rows.push(row);
       else leftOut++;
     }
     return JSON.stringify(rows).length > LIST_MAX_CHARS ? null : { rows, leftOut };

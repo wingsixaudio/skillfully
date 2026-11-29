@@ -65,7 +65,7 @@ Deno.test("a state message can carry a list, and a command and its result cannot
   );
 });
 
-Deno.test("the hub holds every row of a list to its definition and never changes one", async () => {
+Deno.test("the hub holds every row of a list to its definition, and leaves out only what the list does not name", async () => {
   const all = await Capabilities.load(CAPABILITIES_DIR);
   const found = all.resolve({ plan: {} }, "plan/items")!;
   assertEquals(found.def.kind, "list");
@@ -76,8 +76,12 @@ Deno.test("the hub holds every row of a list to its definition and never changes
   assert(taken.rows[0] === row, "a row that fits is kept as it was sent");
   assertEquals(all.listOf(found, []), { rows: [], leftOut: 0 }, "an empty list is a list");
 
+  // A field the list does not name is left out of its row. The row stays, and nothing else of it is changed.
+  const more = all.listOf(found, [{ ...row, email: "a@b.c" }])!;
+  assertEquals(more, { rows: [row], leftOut: 0 });
+  assert(more.rows[0] !== row && !("email" in more.rows[0]));
+
   const bad: unknown[] = [
-    { ...row, email: "a@b.c" }, // a field the definition does not name
     { number: 1, title: "x" }, // fields missing
     { ...row, length: "long" }, // the wrong kind
     { ...row, length: Infinity },
@@ -121,6 +125,23 @@ Deno.test("a time in a row is held to being a time, like a time anywhere", async
     const rows = [{ at: "2026-11-29T15:00:00Z" }, { at: "" }, { at: "Sunday" }];
     assertEquals(all.listOf(found, rows), { rows: rows.slice(0, 2), leftOut: 1 });
 
+    // A field marked optional may be left out of a row, so a list can gain one and older drivers still fit.
+    await Deno.writeTextFile(
+      `${dir}/sample.json`,
+      JSON.stringify(definition({
+        kind: "list",
+        rows: 10,
+        fields: [field, { name: "person", title: "Person", kind: "text", maxLength: 40, optional: true }],
+      })),
+    );
+    const grown = await Capabilities.load(dir);
+    const list = grown.resolve({ sample: {} }, "sample/things")!;
+    const old = { title: "As before" }, now = { title: "With it", person: "p1" };
+    assertEquals(grown.listOf(list, [old, now, { person: "p2" }, { title: "Wrong", person: 7 }]), {
+      rows: [old, now],
+      leftOut: 2,
+    });
+
     // A definition that names a field twice does not load: a row could not hold both.
     await Deno.writeTextFile(
       `${dir}/sample.json`,
@@ -148,7 +169,10 @@ Deno.test("a driver's lists are taken row by row, said once, and kept out of the
     const invalid = ofType(hub, "skillfully.plugin.invalid").map((e) =>
       String((e.data as { problem: string }).problem)
     );
-    assert(invalid.some((p) => p.includes("5 rows of a list")), invalid.join(" | "));
+    assert(invalid.some((p) => p.includes("4 rows of a list")), invalid.join(" | "));
+    // The row that carried an email is kept, without it.
+    assertEquals(items[2], { number: 3, title: "Item 3", kind: "item", length: 60, part: "during", key: "" });
+    assert(!JSON.stringify(items).includes("example.com"));
     assert(invalid.some((p) => p.includes("1 rows of a list")), invalid.join(" | "));
     assert(
       invalid.some((p) => p.includes("1 values that its manifest does not declare")),
@@ -162,8 +186,8 @@ Deno.test("a driver's lists are taken row by row, said once, and kept out of the
         (e.data as { changes: Record<string, { before: unknown; value: unknown }> }).changes["plan/items"]
       )
       .filter(Boolean);
-    assertEquals(changes.map((c) => [c.before, c.value]).sort(), [["2 rows", "3 rows"], [
-      "3 rows",
+    assertEquals(changes.map((c) => [c.before, c.value]).sort(), [["3 rows", "4 rows"], [
+      "4 rows",
       "200 rows",
     ]]);
     assert(

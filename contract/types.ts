@@ -103,6 +103,8 @@ export interface FieldDef {
   unit?: string;
   format?: "date-time";
   maxLength?: number;
+  /** A row may leave this field out. For a field a list gains after drivers for it already exist. */
+  optional?: boolean;
 }
 
 export interface ValueDef {
