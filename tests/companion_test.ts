@@ -231,7 +231,7 @@ Deno.test("what a module saves for itself is kept for it, and what it fills in i
     // Starting, a module saves its own defaults. That is not something to keep.
     assertEquals(ofType(first, "skillfully.plugin.kept").length, 0);
 
-    // It pairs: it saves a token the device handed it, ticks its own Paired box, fills in the network
+    // It pairs: it saves a token the device handed it, checks its own Paired box, fills in the network
     // card it found, and tries to move its own address.
     assert((await host.set(ACTION("pair"), true, { via: "test" })).ok);
     await until("the hub has kept it", () => ofType(first, "skillfully.plugin.kept").length === 1);

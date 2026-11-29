@@ -2150,7 +2150,7 @@ async function drawTry(id) {
 // it may reach, whether people can control it, which screens use it. Nothing waits on anything else.
 function drawDevice(d, box) {
   // Each part is drawn again whenever the hub is asked how things are, except a part someone is in the
-  // middle of filling in: what they typed or ticked is never drawn over.
+  // middle of filling in: what they typed or checked is never drawn over.
   const part = (id, title, fill) => {
     let s = $(id);
     if (!s) {
@@ -2255,7 +2255,7 @@ function drawDevice(d, box) {
         }),
       );
       for (const a of d.asks) {
-        // The store's reviewers, when they have said something about this, decide what starts ticked.
+        // The store's reviewers, when they have said something about this, decide what starts checked.
         const advice = !a.advice ? "" : el("span", {
           className: a.advice.say === "no" ? "caution" : "advice",
           textContent: (a.advice.say === "no"
@@ -2508,7 +2508,7 @@ function openAccess(id) {
         }),
       );
       for (const a of d.asks) {
-        // The store's reviewers, when they have said something about this, decide what starts ticked.
+        // The store's reviewers, when they have said something about this, decide what starts checked.
         const box = el("input", {
           type: "checkbox",
           value: a.value,
@@ -2860,7 +2860,7 @@ setInterval(() => {
   if (!$("dlg").open && document.visibilityState === "visible") load();
 }, 4000);
 
-// --- Appearance: which colours the hub and every screen are shown in ---
+// --- Appearance: which colors the hub and every screen are shown in ---
 let themesDrawn = "";
 function drawThemes(themes, chosen) {
   // Drawn again only when something changed, so a choice being made from the keyboard keeps its place.
@@ -2870,7 +2870,7 @@ function drawThemes(themes, chosen) {
   const box = $("themes");
   box.innerHTML = "";
   for (const t of themes) {
-    // A small picture of the theme, drawn with its own colours under the names every style uses.
+    // A small picture of the theme, drawn with its own colors under the names every style uses.
     const sample = el(
       "span",
       { className: "sample" },
@@ -2905,13 +2905,13 @@ function drawThemes(themes, chosen) {
     box.append(el("div", { className: "theme-choice" }, choice, remove));
   }
 }
-// Ask for the colours again where this page already links them, so it changes now.
-function freshColours() {
+// Ask for the colors again where this page already links them, so it changes now.
+function freshColors() {
   const link = document.querySelector('link[href^="/_hub/tokens.css"]');
   if (link) link.href = "/_hub/tokens.css?" + Date.now();
 }
 function themeDone(r, words) {
-  if (r.ok) freshColours();
+  if (r.ok) freshColors();
   say("themeMsg", r.ok ? words : r.message, r.ok ? "ok" : "bad");
   load();
 }

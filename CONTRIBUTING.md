@@ -8,7 +8,7 @@ There are five things you can add. None needs a change to the hub.
 | Connect a specific device    | [Driver](#a-driver)         | The device's protocol, and TypeScript or JavaScript  |
 | Give people something to tap | [Screen](#a-screen)         | HTML, and whatever else you like to build pages with |
 | Teach an agent a job         | [Skill](#a-skill)           | How to write the job down clearly                    |
-| Change how the hub looks     | [Theme](#a-theme)           | Which colours you want                               |
+| Change how the hub looks     | [Theme](#a-theme)           | Which colors you want                                |
 
 Every plugin is a folder in `plugins/` with a `plugin.json`. Check it with
 `deno task check-plugin plugins/<your-plugin>`, which tells you exactly what the hub would say. Then run
@@ -156,8 +156,8 @@ What a screen cannot do, by design: reach the network, load code from elsewhere,
 storage, see a PIN or session, say who the person is, or change anything the person was not granted. Put your
 scripts, styles, images and fonts in your folder.
 
-The one thing a screen loads from the hub is its colours and typeface. Put this before your own styles, and
-use the names in it rather than writing a colour:
+The one thing a screen loads from the hub is its colors and typeface. Put this before your own styles, and use
+the names in it rather than writing a color:
 
 ```html
 <link rel="stylesheet" href="/_hub/tokens.css">
@@ -173,7 +173,7 @@ button {
 `core/web/tokens.css` lists the names and says what each is for. A screen that uses them looks like the hub
 around it, and follows whichever [theme](#a-theme) is chosen with nothing more to do. For a shade between two,
 mix them: `color-mix(in srgb, var(--panel), var(--accent) 18%)`. A test fails for a screen in this repository
-that writes a colour of its own.
+that writes a color of its own.
 
 The same file brings the hub's typeface. Use it as `font-family: var(--font)` and the screen is drawn in it on
 every device, with nothing fetched from outside. A screen that wants another typeface ships the file in its
@@ -195,17 +195,17 @@ A skill is a folder with a `SKILL.md` in the open [Agent Skills](https://agentsk
 
 ## A theme
 
-A theme is one JSON file in `themes/`: a colour for each name it changes. It holds no code and no styles.
+A theme is one JSON file in `themes/`: a color for each name it changes. It holds no code and no styles.
 
 1. Copy `themes/light.json` and name the copy for its `id`.
-2. Give it a `title`, say whether it is `dark` or `light`, and set the colours. Each is `#` and hex digits.
+2. Give it a `title`, say whether it is `dark` or `light`, and set the colors. Each is `#` and hex digits.
    `core/web/tokens.css` says what each name is for.
-3. Run `deno task check-theme themes/<your-theme>.json`. It says how readable each pair of colours is.
+3. Run `deno task check-theme themes/<your-theme>.json`. It says how readable each pair of colors is.
 
 The hub refuses a theme whose words would be hard to read: text on each surface, words on the accent and on
-each state colour, and the accent and each state on each surface. The check tells you which pair and by how
+each state color, and the accent and each state on each surface. The check tells you which pair and by how
 much. A name you leave out keeps the hub's own value, but a theme in this repository sets every one, so a
-later change to the hub's own colours cannot spoil it.
+later change to the hub's own colors cannot spoil it.
 
 To see it, run `deno task hub` and choose it in Settings, under Appearance.
 
@@ -266,6 +266,8 @@ names, "driver", "sandbox", "payload", "capability".
 | Enable · Disable · Enabled · Disabled       | Turn on · Turn off · On · Off                         |
 | Pending approval · Condition not met        | Waiting for a yes · It could not tell                 |
 | Max steps · Max output tokens · Rate limit  | Steps per question · Room to answer · Ran too often   |
+
+Spell words the American way, on screen and in comments and docs: color, license, center, checked.
 
 Errors say what failed, then why, then what to do: "Connection failed: check the IP address. Error: connect
 ECONNREFUSED 192.168.1.20:6467". They do not apologize and are never vague.

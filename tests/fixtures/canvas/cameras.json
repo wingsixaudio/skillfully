@@ -9,7 +9,7 @@
         {
           "type": "group",
           "at": [1, 1, 4],
-          "repeat": { "as": "cam", "each": ["left", "centre", "right"] },
+          "repeat": { "as": "cam", "each": ["left", "center", "right"] },
           "pieces": [
             { "type": "label", "at": [1, 1, 4, 1], "text": "Camera {cam}" },
             {

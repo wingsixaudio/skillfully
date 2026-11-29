@@ -17,10 +17,10 @@ it unchanged.
 A **capability** is not a plugin. It is a definition file in `capabilities/` that drivers implement and
 screens use.
 
-A **theme** is not a plugin either. It is a file of colours in `themes/`, in the shape `v1/theme.schema.json`
-gives: an `id`, a `title`, a `scheme` (`dark` or `light`) and a colour for each name it changes. A colour is
-`#` and hex digits. The hub also refuses a theme whose words would be hard to read; `deno task check-theme`
-runs the same check.
+A **theme** is not a plugin either. It is a file of colors in `themes/`, in the shape `v1/theme.schema.json`
+gives: an `id`, a `title`, a `scheme` (`dark` or `light`) and a color for each name it changes. A color is `#`
+and hex digits. The hub also refuses a theme whose words would be hard to read; `deno task check-theme` runs
+the same check.
 
 Every manifest has `kind`, `id`, `name`, `version` (Semantic Versioning), `contract` (`"1"`), and optionally
 `description` and `license` (an SPDX identifier). All text in a manifest is data. It is shown to people and

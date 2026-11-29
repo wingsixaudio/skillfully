@@ -220,7 +220,7 @@ form > button {
   flex: none;
   margin-top: 2px;
 }
-/* Choosing a theme: a small picture of each, drawn in its own colours, with its name under it. */
+/* Choosing a theme: a small picture of each, drawn in its own colors, with its name under it. */
 .themes {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));

@@ -1,10 +1,10 @@
-// Themes: other values for the hub's colours.
+// Themes: other values for the hub's colors.
 //
-// The hub's colours are named once, in core/web/tokens.css, and every page and screen uses them by name.
-// A theme is a small file of data: a colour for each name it changes. It is not a stylesheet and holds no
-// code, so the most a theme from anyone can do is recolour.
+// The hub's colors are named once, in core/web/tokens.css, and every page and screen uses them by name.
+// A theme is a small file of data: a color for each name it changes. It is not a stylesheet and holds no
+// code, so the most a theme from anyone can do is recolor.
 //
-// A theme is checked before it is ever used: only names the hub has, only colours written as # and hex
+// A theme is checked before it is ever used: only names the hub has, only colors written as # and hex
 // digits, and words that can still be read on what they sit on. The one chosen in Settings is served
 // from the same /_hub/tokens.css everything already loads, after the hub's own values, so no page and no
 // screen has to know that themes exist.
@@ -22,9 +22,9 @@ import { here } from "./paths.ts";
 export interface Theme {
   id: string;
   title: string;
-  /** Which way round it is, so the browser can draw its own parts to match. */
+  /** Which way around it is, so the browser can draw its own parts to match. */
   scheme: "dark" | "light";
-  /** A colour for each name it changes, such as { accent: "#b45309" }. */
+  /** A color for each name it changes, such as { accent: "#b45309" }. */
   colors: Record<string, string>;
 }
 
@@ -41,32 +41,32 @@ const ADDED = "theme.added.";
 const ADDED_MOST = 50;
 export const THEME_FILE_MAX = 8000;
 const TOKENS = here("./web/tokens.css", import.meta.url);
-/** The hub's own colours, as tokens.css has them. Always there, and what every other theme starts from. */
+/** The hub's own colors, as tokens.css has them. Always there, and what every other theme starts from. */
 const OWN = "dark";
 const validate = ajv.compile(themeSchema);
 
-/** The colours a stylesheet names, such as { accent: "#f7941d" }. Anything that is not a colour is not here. */
-export function coloursIn(css: string): Record<string, string> {
+/** The colors a stylesheet names, such as { accent: "#f7941d" }. Anything that is not a color is not here. */
+export function colorsIn(css: string): Record<string, string> {
   const found: Record<string, string> = {};
   for (const m of css.matchAll(/^\s*--([a-z-]+):\s*(#[0-9a-f]{3,8})\s*;/gim)) found[m[1]] = m[2];
   return found;
 }
 
 /** Red, green, blue and how solid, each from 0 to 1. */
-function parts(colour: string): [number, number, number, number] {
-  let hex = colour.slice(1);
+function parts(color: string): [number, number, number, number] {
+  let hex = color.slice(1);
   if (hex.length < 6) hex = [...hex].map((c) => c + c).join("");
   const at = (i: number) => parseInt(hex.slice(i, i + 2), 16) / 255;
   return [at(0), at(2), at(4), hex.length === 8 ? at(6) : 1];
 }
 
-/** How light a colour is, from 0 to 1, as WCAG counts it. */
-function lightness(colour: string): number {
-  const [r, g, b] = parts(colour).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+/** How light a color is, from 0 to 1, as WCAG counts it. */
+function lightness(color: string): number {
+  const [r, g, b] = parts(color).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** How far apart two colours are, from 1 (the same) to 21 (black on white), as WCAG counts it. */
+/** How far apart two colors are, from 1 (the same) to 21 (black on white), as WCAG counts it. */
 export function contrast(a: string, b: string): number {
   const [low, high] = [lightness(a), lightness(b)].sort((x, y) => x - y);
   return (high + 0.05) / (low + 0.05);
@@ -84,16 +84,16 @@ export const READABLE: { these: string[]; on: string[]; least: number }[] = [
 ];
 const MEASURED = new Set(READABLE.flatMap((r) => [...r.these, ...r.on]));
 
-/** Each pair that has to be readable, with how far apart a set of colours puts it. */
-export function measured(colours: Record<string, string>) {
+/** Each pair that has to be readable, with how far apart a set of colors puts it. */
+export function measured(colors: Record<string, string>) {
   return READABLE.flatMap(({ these, on, least }) =>
-    these.flatMap((a) => on.map((b) => ({ a, b, least, is: contrast(colours[a], colours[b]) })))
+    these.flatMap((a) => on.map((b) => ({ a, b, least, is: contrast(colors[a], colors[b]) })))
   );
 }
 
 /**
- * Hold a theme to the rules. `own` is the hub's own colours, which a theme's are laid over: the check is
- * of what a person would see, so a theme that changes one colour is measured with the rest as they are.
+ * Hold a theme to the rules. `own` is the hub's own colors, which a theme's are laid over: the check is
+ * of what a person would see, so a theme that changes one color is measured with the rest as they are.
  */
 export function checkTheme(candidate: unknown, own: Record<string, string>): Checked<Theme> {
   if (!validate(candidate)) return { ok: false, problem: explain(validate.errors) };
@@ -101,15 +101,15 @@ export function checkTheme(candidate: unknown, own: Record<string, string>): Che
   const problems: string[] = [];
   if (theme.id === OWN) problems.push(`"${OWN}" is the hub's own theme and cannot name another`);
   for (const name of Object.keys(theme.colors)) {
-    if (!(name in own)) problems.push(`"${name}" is not a colour the hub has`);
-    // Two colours can only be measured against each other when neither lets the other show through.
+    if (!(name in own)) problems.push(`"${name}" is not a color the hub has`);
+    // Two colors can only be measured against each other when neither lets the other show through.
     else if (MEASURED.has(name) && parts(theme.colors[name])[3] < 1) {
       problems.push(`${name} must be solid: only scrim and shadow may be see-through`);
     }
   }
   if (problems.length) return { ok: false, problem: problems.join("; ") };
   const seen = { ...own, ...theme.colors };
-  // The browser draws its own parts by which way round a theme says it is, so it has to be that way round.
+  // The browser draws its own parts by which way around a theme says it is, so it has to be that way around.
   const [page, words] = [lightness(seen.chassis), lightness(seen.text)];
   if (page !== words && (page < words) !== (theme.scheme === "dark")) {
     return {
@@ -148,7 +148,7 @@ export class Themes {
    * starting, as a capability definition that does not pass would: it is a mistake in the hub itself.
    */
   static async load(dir: string, kept: Kept, log: Log): Promise<Themes> {
-    const all = new Themes(coloursIn(await Deno.readTextFile(TOKENS)), kept, log);
+    const all = new Themes(colorsIn(await Deno.readTextFile(TOKENS)), kept, log);
     const names: string[] = [];
     try {
       for await (const f of Deno.readDir(dir)) if (f.isFile && f.name.endsWith(".json")) names.push(f.name);
@@ -163,7 +163,7 @@ export class Themes {
       }
       all.#themes.set(checked.value.id, checked.value);
     }
-    // Then the ones added on this hub. Each is checked again, because the hub's own colours or the marks
+    // Then the ones added on this hub. Each is checked again, because the hub's own colors or the marks
     // may have changed since it was added. One that no longer passes is left out and kept, with why in the
     // log: a later version may take it again, and it stopped nothing from starting.
     for (const name of kept.names(ADDED)) {
@@ -191,7 +191,7 @@ export class Themes {
     return all;
   }
 
-  /** The hub's own colours, which every theme is laid over. */
+  /** The hub's own colors, which every theme is laid over. */
   get own(): Record<string, string> {
     return { ...this.#own };
   }
@@ -201,7 +201,7 @@ export class Themes {
     return this.#themes.get(this.kept.get("theme") ?? OWN) ?? this.#themes.get(OWN)!;
   }
 
-  /** Every theme, the hub's own first, each with every colour as it would be seen. */
+  /** Every theme, the hub's own first, each with every color as it would be seen. */
   list(): Shown[] {
     return [...this.#themes.values()].map((t) => ({
       ...t,

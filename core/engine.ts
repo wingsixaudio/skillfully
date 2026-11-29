@@ -7,7 +7,7 @@
 // The model is not trusted with anything. It is told what it may ask for. Whether it is told what it
 // asked for is decided here, each time, from what the agent's own roles let it see, and it is never told
 // more than the person asking may see for themselves. So an agent that can see the whole board does not
-// become a way round the limits of a musician who can see one mix. What comes back from looking is data:
+// become a way around the limits of a musician who can see one mix. What comes back from looking is data:
 // it goes to the model as the result of a tool, apart from what the hub itself says to it.
 //
 // Everything a run does is in the log under the agent's own ID: that it was asked and by whom, each
@@ -665,7 +665,7 @@ export class Engine {
         }
 
         // It waits here for the person. What it waits on is kept by the hub, with this run, until they
-        // answer or the time runs out. The run that goes on afterwards is another AG-UI run of the same
+        // answer or the time runs out. The run that goes on afterward is another AG-UI run of the same
         // conversation.
         const expires = Date.now() + (this.tuning.answerMs ?? ANSWER_MS);
         const interrupts: Interrupt[] = open.map(({ use, id, proposal: p }) => ({

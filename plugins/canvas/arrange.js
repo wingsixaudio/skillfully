@@ -571,7 +571,7 @@
     }
     const colors = (p) =>
       field(
-        "Colour",
+        "Color",
         choice(p.color ?? "", [
           ["", "Orange (default)"],
           ...C.COLORS.filter((c) => c !== "orange").map((c) => [c, c[0].toUpperCase() + c.slice(1)]),

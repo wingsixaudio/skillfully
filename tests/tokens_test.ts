@@ -1,6 +1,6 @@
-// The hub's colours and typeface are written down once, in core/web/tokens.css, and used everywhere by
+// The hub's colors and typeface are written down once, in core/web/tokens.css, and used everywhere by
 // name. That is what lets a theme be another set of values for the same names. These tests keep the line:
-// nothing else here may hold a colour, and every page and screen reads the one file.
+// nothing else here may hold a color, and every page and screen reads the one file.
 
 import { assert, assertEquals } from "./assert.ts";
 import { hubWith, ROOT, SIM } from "./helpers.ts";
@@ -35,7 +35,7 @@ function styles(path: string, text: string): string {
   return "";
 }
 
-/** What each declaration sets, without the selectors, so that an id like #add is not read as a colour. */
+/** What each declaration sets, without the selectors, so that an id like #add is not read as a color. */
 const values = (css: string) =>
   [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/[{;]\s*([a-z-]+)\s*:\s*([^;{}]+)/g)].map((m) => ({
     what: m[1],
@@ -45,7 +45,7 @@ const values = (css: string) =>
 const WRITTEN = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/i;
 const NAMED = /\b(?:white|black|red|green|blue|yellow|orange|purple|pink|gr[ae]y|silver)\b/i;
 
-Deno.test("no stylesheet, page or script holds a colour of its own", async () => {
+Deno.test("no stylesheet, page or script holds a color of its own", async () => {
   const problems: string[] = [];
   for (const path of await shown()) {
     const text = await read(path);
@@ -54,7 +54,7 @@ Deno.test("no stylesheet, page or script holds a colour of its own", async () =>
         problems.push(`${path}: ${what}: ${value}`);
       }
     }
-    // A colour given to an element from a script, or written into a drawing in a page.
+    // A color given to an element from a script, or written into a drawing in a page.
     const outside = path.endsWith(".css") ? "" : text.replace(/<style[^>]*>[\s\S]*?<\/style>/g, "");
     for (const m of outside.matchAll(/#(?:[0-9a-f]{8}|[0-9a-f]{6})\b|\b(?:rgba?|hsla?)\(/gi)) {
       problems.push(
@@ -103,18 +103,18 @@ Deno.test("every page of the hub and every screen here reads the one file, befor
     const at = text.indexOf(link);
     assert(at > 0, `${path} does not link /_hub/tokens.css`);
     const other = text.search(/<style|<link rel="stylesheet" href="(?!\/_hub\/tokens\.css)/);
-    assert(other === -1 || at < other, `${path} links the colours after its own styles`);
+    assert(other === -1 || at < other, `${path} links the colors after its own styles`);
   }
 });
 
-Deno.test("the hub serves the colours, and lets a screen load them and nothing else of the hub's", async () => {
+Deno.test("the hub serves the colors, and lets a screen load them and nothing else of the hub's", async () => {
   const hub = await hubWith([{ dir: SIM, mode: "act" }]);
   const origin = `http://127.0.0.1:${hub.port}`;
   try {
     const sheet = await hub.get("/_hub/tokens.css", null);
     assertEquals(sheet.status, 200);
     assert((sheet.headers.get("content-type") ?? "").startsWith("text/css"));
-    // Asked for again each time, so a change of colours shows on the next load.
+    // Asked for again each time, so a change of colors shows on the next load.
     assertEquals(sheet.headers.get("cache-control"), "no-cache");
     assert((await sheet.text()).includes("--accent:"));
 
@@ -145,7 +145,7 @@ Deno.test("the typeface is kept with the hub, and nothing is fetched from outsid
   assertEquals(named.map((u) => u.slice("/_hub/fonts/".length)).sort(), kept.sort());
   // A browser is told it may keep a font for good, so a name carries the version it is.
   for (const name of kept) assert(/-\d+\.\d+\.\d+-/.test(name), name);
-  // The licence the typeface is shared under travels with it.
+  // The license the typeface is shared under travels with it.
   assert(
     (await Deno.readTextFile(`${ROOT}/core/web/fonts/OFL.txt`)).includes("SIL OPEN FONT LICENSE Version 1.1"),
   );

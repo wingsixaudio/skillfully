@@ -195,7 +195,7 @@ up, not for running a service.
 ### Plans
 
 Not everything a hub connects to is a device. The `plan` capability (`capabilities/plan.json`) describes the
-order of an occasion and where it has got to: the next occasion and when it starts, whether a plan is running,
+order of an occasion and how far along it is: the next occasion and when it starts, whether a plan is running,
 the item that is on now with its number, title, kind, key, length and part, the item after it, and the plan's
 times: the next one that has not started and the one under way, each with its kind. These are the plan's own
 facts. What a team makes of them (when the service is live, what happens before a rehearsal) is a rule the

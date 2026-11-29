@@ -126,7 +126,7 @@ core/          The hub. Its own pages are ordinary files in core/web/
 runtimes/      What can run a driver: an ordinary program, or a Companion module
 plugins/       Drivers, screens and skills. One folder each, with a plugin.json
 sdk/           An optional helper for drivers written for Deno
-themes/        Other colours for the hub, as data. One file each
+themes/        Other colors for the hub, as data. One file each
 mod.ts         The only file a tool outside this repository may import
 conformance/   The conformance test for drivers
 tests/         The test suite, with misbehaving test plugins

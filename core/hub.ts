@@ -92,7 +92,7 @@ export interface Hub {
   screening: Screens;
   /** Which accounts are which of the people a device knows. */
   links: Links;
-  /** The colours the hub can be shown in, and which is chosen. */
+  /** The colors the hub can be shown in, and which is chosen. */
   themes: Themes;
   /** Which connections each screen may use. */
   approvals: Approvals;
@@ -350,7 +350,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
       // --- A screen's own files. Code, not secrets: served to anyone, locked down by policy. ---
       // The sandbox header gives the page no origin, so it cannot read the hub's API, open its own
       // connection or touch the page around it. connect-src 'none' closes the network.
-      // The one thing it may load that is not its own is the hub's colours, so a screen looks like the hub
+      // The one thing it may load that is not its own is the hub's colors, so a screen looks like the hub
       // around it and follows a change of them.
       const file = /^\/screens\/([a-z0-9][a-z0-9-]{1,62})\/([A-Za-z0-9_./-]+)$/.exec(path);
       if (req.method === "GET" && file) {
@@ -375,7 +375,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
         return new Response("not found", { status: 404 });
       }
 
-      // --- The hub's colours, with the chosen theme's over them. Asked for again each time, so a change of
+      // --- The hub's colors, with the chosen theme's over them. Asked for again each time, so a change of
       // theme shows on the next load of any page or screen. ---
       if (req.method === "GET" && path === "/_hub/tokens.css") {
         return new Response(await themes.sheet(), {

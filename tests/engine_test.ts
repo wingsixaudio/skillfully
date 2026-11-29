@@ -224,7 +224,7 @@ Deno.test("the agent is never told more than the person asking may see, or more 
   ]);
   assert(plugs.read.values["switch/outlet/1/on"] !== undefined);
 
-  // And the other way round. An agent given only a musician's role, with ears of its own on bus 2, shows
+  // And the other way around. An agent given only a musician's role, with ears of its own on bus 2, shows
   // the superuser no more than that, however much the superuser could see for themselves.
   assert(hub.accounts.setRoles(hub.owner.id, t.robin, [hub.musician]).ok);
   assert(hub.accounts.setSlots(hub.owner.id, t.robin, { ears: 2 }).ok);

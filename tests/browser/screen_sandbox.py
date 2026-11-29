@@ -108,10 +108,10 @@ async def main():
         check("there are six places", await owner.locator("#places a").all_inner_texts() == ["Home", "Devices", "Screens", "Automations", "People", "Settings"])
         # Pulled past its top, a page with the bar does not stretch: the bar and the list of places cannot come apart.
         check("the admin pages do not stretch when pulled", await owner.evaluate("() => getComputedStyle(document.documentElement).overscrollBehaviorY") == "none")
-        # The hub's colours are written down once and every page reads them by name.
+        # The hub's colors are written down once and every page reads them by name.
         accent = "() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()"
         hub_accent = await owner.evaluate(accent)
-        check("the admin pages have the hub's colours", hub_accent.startswith("#") and await owner.evaluate("() => getComputedStyle(document.body).backgroundColor") == "rgb(0, 0, 0)", hub_accent)
+        check("the admin pages have the hub's colors", hub_accent.startswith("#") and await owner.evaluate("() => getComputedStyle(document.body).backgroundColor") == "rgb(0, 0, 0)", hub_accent)
         check("a new owner starts at Home, which says how the hub is", await places_shown() == [""] and "All systems normal" in await owner.locator("#homeStatus").inner_text(), await owner.locator("#home").inner_text())
         check("Home lists each device and how it is", await owner.locator("#homeDeviceList a.line").count() == BUILT_IN and "Connected" in await owner.locator("#homeDeviceList").inner_text(), await owner.locator("#homeDeviceList").inner_text())
         check("with nothing waiting, nothing claims to need you", not await owner.locator("#needs").is_visible())
@@ -444,11 +444,11 @@ async def main():
         check("and warns when it is not the ordinary case", "only if you know what is listening there" in asked)
         check("and shows what the store's reviewers advise", "Not recommended by store reviewers" in asked and "run on the hub's own computer yourself" in asked, asked)
         box = owner.locator("#deviceReach .askBox")
-        check("nothing unusual is ticked for you", not await box.is_checked())
+        check("nothing unusual is checked for you", not await box.is_checked())
         await box.check()
         if shots: await owner.screenshot(path=f"{shots}/6b-asks.png", full_page=True)
         await owner.wait_for_timeout(4500)
-        check("a tick is not drawn over either, while the page keeps itself current", await box.is_checked())
+        check("a checked box is not drawn over either, while the page keeps itself current", await box.is_checked())
         await owner.locator("#deviceReach").get_by_role("button", name="Allow selected").click(); await act()
         await spare.locator("#deviceStatus.ok").wait_for(timeout=15000)
         check("what was allowed is listed, with a way to take it away", await owner.locator("#deviceReach .grant").count() == 1 and await owner.locator("#deviceReach").get_by_role("button", name="Revoke").count() == 1)
@@ -973,7 +973,7 @@ async def main():
             if (await now.inner_text()).strip() == "50": break
             await owner.wait_for_timeout(100)
         check("and drawn larger, a slider still lands where the pointer let it go", (await now.inner_text()).strip() == "50", await now.inner_text())
-        # Let go of, a slider does not keep the keyboard: a key pressed afterwards for something else moves nothing.
+        # Let go of, a slider does not keep the keyboard: a key pressed afterward for something else moves nothing.
         held = await knob.evaluate("(e) => document.activeElement === e")
         await owner.keyboard.press("End"); await owner.keyboard.press("ArrowUp"); await owner.wait_for_timeout(400)
         check("a slider moved by hand lets go of the keyboard when the hand lets go", not held and (await now.inner_text()).strip() == "50", f"{held} {await now.inner_text()}")
@@ -1521,8 +1521,8 @@ async def main():
         check("a screen's page does not stretch when pulled either", await owner.evaluate("() => getComputedStyle(document.documentElement).overscrollBehaviorY") == "none")
         tv = owner.frame_locator("#screen")
         await tv.locator('#switchList [data-id="times"]').wait_for(state="attached", timeout=10000)
-        # A screen is shut in its own box, and still wears the hub's colours: it loads the one file they are in.
-        check("a screen has the same colours as the hub around it", await tv.locator("html").evaluate(accent) == hub_accent and await tv.locator("body").evaluate("e => getComputedStyle(e).color") == "rgb(244, 244, 245)")
+        # A screen is shut in its own box, and still wears the hub's colors: it loads the one file they are in.
+        check("a screen has the same colors as the hub around it", await tv.locator("html").evaluate(accent) == hub_accent and await tv.locator("body").evaluate("e => getComputedStyle(e).color") == "rgb(244, 244, 245)")
         await choose(tv, "times"); await tv.locator("#board .countdown .num").first.wait_for()
         counting = re.compile(r"^\+?\d+:\d\d(:\d\d)?$")
         shown = ""
@@ -1637,27 +1637,27 @@ async def main():
         check("and so is a screen in its sandbox, which has no origin of its own", ok)
         check("every typeface asked for is the hub's own file", all(u.startswith(base + "/_hub/fonts/") for u in asked), str(asked))
 
-        # --- Appearance: a theme is other values for the hub's colours, chosen once for the hub and every screen ---
+        # --- Appearance: a theme is other values for the hub's colors, chosen once for the hub and every screen ---
         ground = "(b) => getComputedStyle(b).backgroundColor"
         await owner.goto(base + "/admin/hub"); await owner.wait_for_selector("#themes .theme")
         offered = await owner.locator("#themes .theme-pick").all_inner_texts()
         check("Settings offers the hub's own theme first and the ones that ship with it", [t.strip() for t in offered] == ["Dark", "Light"] and await owner.locator("#themes input:checked").get_attribute("value") == "dark", str(offered))
         dark = await owner.locator("body").evaluate(ground)
         samples = await owner.evaluate("() => [...document.querySelectorAll('#themes .sample')].map((s) => getComputedStyle(s).backgroundColor)")
-        check("each theme is shown as a sample in its own colours, whichever is in use", len(set(samples)) == 2 and samples[0] == dark, str(samples))
+        check("each theme is shown as a sample in its own colors, whichever is in use", len(set(samples)) == 2 and samples[0] == dark, str(samples))
         if shots: await owner.locator("#secLook").screenshot(path=f"{shots}/27-appearance.png")
         await owner.locator("#themes .theme", has_text="Light").click()
         await owner.locator("#themeMsg", has_text="Saved.").wait_for()
         await owner.wait_for_function("(was) => getComputedStyle(document.body).backgroundColor !== was", arg=dark)
         light = await owner.locator("body").evaluate(ground)
         check("choosing one changes the page at once, with no reload", light == "rgb(236, 236, 239)" and light == samples[1], light)
-        check("and the browser is told which way round it is, for its own scroll bars and controls", await owner.evaluate("() => getComputedStyle(document.documentElement).colorScheme") == "light")
+        check("and the browser is told which way around it is, for its own scroll bars and controls", await owner.evaluate("() => getComputedStyle(document.documentElement).colorScheme") == "light")
         if shots:
             await owner.screenshot(path=f"{shots}/27b-settings-light.png", full_page=True)
             for name, where in [("home", "/admin"), ("devices", "/admin/devices"), ("people", "/admin/people"), ("automations", "/admin/automations"), ("screens", "/admin/screens")]:
                 await owner.goto(base + where); await owner.wait_for_timeout(700)
                 await owner.screenshot(path=f"{shots}/28-light-{name}.png", full_page=True)
-        # A screen is in a sandbox and links one file of the hub's. That file now carries the chosen colours.
+        # A screen is in a sandbox and links one file of the hub's. That file now carries the chosen colors.
         await owner.goto(base + "/s/controls")
         lf = owner.frame_locator("#screen")
         await lf.locator(".lines div").first.wait_for(timeout=10000)
@@ -1685,7 +1685,7 @@ async def main():
         check("the choice is remembered", await owner.locator("#themes input:checked").get_attribute("value") == "light")
         await owner.locator("#themes .theme", has_text="Dark").click()
         await owner.wait_for_function("(was) => getComputedStyle(document.body).backgroundColor === was", arg=dark)
-        check("choosing Dark again puts the hub's own colours back", await owner.evaluate("() => getComputedStyle(document.documentElement).colorScheme") == "dark")
+        check("choosing Dark again puts the hub's own colors back", await owner.evaluate("() => getComputedStyle(document.documentElement).colorScheme") == "dark")
         # A theme from a file: checked by the hub, shown beside the others, and removable. Adding does not choose it.
         sea = {"id": "sea", "title": "Sea", "scheme": "dark", "colors": {"chassis": "#04141c", "panel": "#0b2530", "well": "#10303d", "rail": "#1d4656", "accent": "#38bdf8"}}
         as_file = lambda name, text: {"name": name, "mimeType": "application/json", "buffer": text.encode()}
@@ -1695,7 +1695,7 @@ async def main():
         check("a theme whose words could not be read is refused, with which words on what", "Theme not added" in said and "text on chassis" in said and await owner.locator("#themes .theme").count() == 2, said)
         await owner.set_input_files("#themeFile", as_file("sly.json", json.dumps({**sea, "colors": {"accent": "#fff; background: url(https://example.com/x.png)"}})))
         await owner.locator("#themeMsg.bad", has_text="Theme not added").wait_for()
-        check("and one that tries to carry a style in a colour", await owner.locator("#themes .theme").count() == 2)
+        check("and one that tries to carry a style in a color", await owner.locator("#themes .theme").count() == 2)
         await owner.set_input_files("#themeFile", as_file("sea.json", json.dumps(sea)))
         await owner.locator("#themeMsg", has_text="Added Sea.").wait_for()
         await owner.locator("#themes .theme", has_text="Sea").wait_for()
@@ -1703,12 +1703,12 @@ async def main():
         check("only one added here can be removed", await owner.locator("#themes .theme-choice button").all_inner_texts() == ["Remove"])
         await owner.locator("#themes .theme", has_text="Sea").click()
         await owner.wait_for_function("() => getComputedStyle(document.body).backgroundColor === 'rgb(4, 20, 28)'")
-        check("choosing it shows the hub in its colours", True)
+        check("choosing it shows the hub in its colors", True)
         if shots: await owner.screenshot(path=f"{shots}/27c-added-theme.png", full_page=True)
         await owner.get_by_role("button", name="Remove Sea").click()
         await owner.locator("#themeMsg", has_text="Removed.").wait_for()
         await owner.wait_for_function("(was) => getComputedStyle(document.body).backgroundColor === was", arg=dark)
-        check("removing the one in use puts the hub back in its own colours", await owner.locator("#themes .theme").count() == 2 and await owner.locator("#themes input:checked").get_attribute("value") == "dark")
+        check("removing the one in use puts the hub back in its own colors", await owner.locator("#themes .theme").count() == 2 and await owner.locator("#themes input:checked").get_attribute("value") == "dark")
 
         # --- A control is tall enough for a finger on a touch screen, and keeps its compact size for a mouse ---
         tall = "(sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetParent).map((e) => Math.round(e.getBoundingClientRect().height))"

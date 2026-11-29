@@ -77,7 +77,7 @@ export interface AdminDeps {
   store: Store;
   /** Whether any plugin, of any kind, already has this id. */
   taken: (id: string) => boolean;
-  /** The colours the hub can be shown in. */
+  /** The colors the hub can be shown in. */
   themes: Themes;
 }
 
@@ -247,7 +247,7 @@ export function adminApi(deps: AdminDeps) {
       found: links.offered(),
       roles: accounts.roles(),
       policy: accounts.policy(),
-      // The colours the hub can be shown in, each with every colour as it would be seen, and the one in use.
+      // The colors the hub can be shown in, each with every color as it would be seen, and the one in use.
       themes: themes.list(),
       theme: themes.chosen.id,
       canAdd: devices.canAdd,
@@ -636,7 +636,7 @@ export function adminApi(deps: AdminDeps) {
       }
       case "policy":
         return (await sure()) ?? outcome(accounts.setPolicy(me.id, b.policy));
-      // Which colours the hub is shown in. It hands out nothing and is undone by choosing again.
+      // Which colors the hub is shown in. It hands out nothing and is undone by choosing again.
       case "theme":
         return outcome(themes.choose(b.theme, me.id));
       // A theme from a file a superuser chose: its text, which is checked before anything of it is kept.
