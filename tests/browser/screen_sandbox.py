@@ -106,6 +106,8 @@ async def main():
             if await owner.locator("#dlg[open]").count():
                 await confirm(); await owner.click("#dlgOk"); await owner.wait_for_selector("#dlg:not([open])", state="attached")
         check("there are six places", await owner.locator("#places a").all_inner_texts() == ["Home", "Devices", "Screens", "Automations", "People", "Settings"])
+        # Pulled past its top, a page with the bar does not stretch: the bar and the list of places cannot come apart.
+        check("the admin pages do not stretch when pulled", await owner.evaluate("() => getComputedStyle(document.documentElement).overscrollBehaviorY") == "none")
         check("a new owner starts at Home, which says how the hub is", await places_shown() == [""] and "All systems normal" in await owner.locator("#homeStatus").inner_text(), await owner.locator("#home").inner_text())
         check("Home lists each device and how it is", await owner.locator("#homeDeviceList a.line").count() == BUILT_IN and "Connected" in await owner.locator("#homeDeviceList").inner_text(), await owner.locator("#homeDeviceList").inner_text())
         check("with nothing waiting, nothing claims to need you", not await owner.locator("#needs").is_visible())
@@ -1507,6 +1509,7 @@ async def main():
                 {"type": "countdown", "at": [1, 1, 4, 2], "title": "Next", "until": {"key": "plan/time/next/starts", "device": "sim-plan"}},
                 {"type": "countdown", "at": [1, 3, 4, 2], "title": "Ends", "until": {"key": "plan/time/now/ends", "device": "sim-plan"}}]}]}, f)
         await owner.goto(base + "/s/canvas")
+        check("a screen's page does not stretch when pulled either", await owner.evaluate("() => getComputedStyle(document.documentElement).overscrollBehaviorY") == "none")
         tv = owner.frame_locator("#screen")
         await tv.locator('#switchList [data-id="times"]').wait_for(state="attached", timeout=10000)
         await choose(tv, "times"); await tv.locator("#board .countdown .num").first.wait_for()
