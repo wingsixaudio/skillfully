@@ -1647,6 +1647,17 @@ async def main():
         await sam_item.get_by_role("button", name="Unlink Simulated plan").click()
         await owner.wait_for_function("() => document.querySelectorAll('#foundList .item').length === 4")
         check("Unlink takes the link away and leaves the account", await sam_item.count() == 1 and "Linked" not in await sam_item.inner_text(), await sam_item.inner_text())
+        # Someone who will never use the hub can be hidden, is listed as hidden, and can be shown again.
+        await owner.get_by_role("button", name="Hide Eli Stone").click()
+        await owner.wait_for_function("() => document.querySelectorAll('#foundList .item').length === 3")
+        check("Hide stops someone being offered, and says how many are hidden", await owner.locator("#hiddenFoundCount").inner_text() == "Hidden (1)" and "Eli Stone" not in await owner.locator("#foundList").inner_text())
+        check("the hidden are out of the way until asked for", not await owner.locator("#hiddenFoundList").is_visible())
+        await owner.locator("#hiddenFoundCount").click()
+        check("and are listed by name with where they are from", "Eli Stone" in await owner.locator("#hiddenFoundList").inner_text() and "Simulated plan" in await owner.locator("#hiddenFoundList").inner_text())
+        if shots: await owner.locator("#found").screenshot(path=f"{shots}/26a-hidden-people.png")
+        await owner.get_by_role("button", name="Show Eli Stone").click()
+        await owner.wait_for_function("() => document.querySelectorAll('#foundList .item').length === 4")
+        check("Show offers them again, and with nobody hidden the list of hidden is gone", "Eli Stone" in await owner.locator("#foundList").inner_text() and not await owner.locator("#hiddenFound").is_visible())
 
         sam_screens = [s["id"] for s in (await (await sam_ctx.request.get(base + "/auth/me")).json()).get("screens", [])]
         check("someone who was not given the ability has no Ask screen", "ask" not in sam_screens and len(sam_screens) > 0, str(sam_screens))

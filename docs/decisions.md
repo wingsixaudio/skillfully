@@ -737,6 +737,15 @@ device, leaves the account as it was. So someone no device has heard of is an ac
 same person known to two devices is one account with two links. A plugin never makes an account, never learns
 which account a person is, and is not told a link exists.
 
+**Someone a device knows can be hidden, and the hidden can be seen.** A planning service lists everyone
+scheduled, and many of them will never use the hub. Each person offered on the People page has Hide, which
+only stops them being offered: nothing about any account changes. Whoever is hidden is listed under one line
+that says how many, with Show to offer them again, so hiding is never a way to lose someone. The hub keeps the
+name the device gave when they were hidden, because a list of the hidden that could not name someone the
+device no longer lists would be no use. Hiding is kept by the device and what it knows the person by, so
+someone hidden stays hidden when they are scheduled again. Linking someone to an account unhides them, since
+it says they are wanted. The log records that someone was hidden, on which device and by whom, and not who.
+
 **A theme is data, and reaches every page through the file they already load.** Once the colors had names, a
 theme could be another value for each name. It is a small JSON file (`contract/v1/theme.schema.json`): an id,
 a title, which way around it is, and a color for each name it changes. A color is `#` and hex digits and

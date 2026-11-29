@@ -41,7 +41,13 @@
           <div id="found" class="found" hidden>
             <h3>From your devices</h3>
             <p class="dim">People your devices know who have no account yet.</p>
+            <p class="dim" id="foundNone" hidden>Everyone is hidden or has an account.</p>
             <div id="foundList"></div>
+            <details id="hiddenFound" class="hidden-found" hidden>
+              <summary id="hiddenFoundCount">Hidden</summary>
+              <p class="dim">People you chose not to be offered. They stay hidden until you show them again.</p>
+              <div id="hiddenFoundList"></div>
+            </details>
           </div>
         </section>
         <section class="card"
