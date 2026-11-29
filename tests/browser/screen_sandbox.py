@@ -1619,6 +1619,24 @@ async def main():
         sam_screens = [s["id"] for s in (await (await sam_ctx.request.get(base + "/auth/me")).json()).get("screens", [])]
         check("someone who was not given the ability has no Ask screen", "ask" not in sam_screens and len(sam_screens) > 0, str(sam_screens))
 
+        # --- The typeface is a file of the hub's own, on its pages and inside a screen's sandbox ---
+        drawn = "() => [...document.fonts].some((f) => f.family.replace(/[\"']/g, '') === 'Montserrat' && f.status === 'loaded')"
+        await owner.goto(base + "/admin/people"); await owner.wait_for_selector("#people .item")
+        try:
+            await owner.wait_for_function(drawn, timeout=10000); ok = True
+        except Exception: ok = False
+        check("a page of the hub is drawn in the typeface kept with the hub", ok)
+        asked = []
+        owner.on("request", lambda r: asked.append(r.url) if "font" in r.resource_type else None)
+        await owner.goto(base + "/s/controls")
+        await owner.frame_locator("#screen").locator(".lines div").first.wait_for(timeout=10000)
+        inside = next(f for f in owner.frames if "/screens/controls/" in f.url)
+        try:
+            await inside.wait_for_function(drawn, timeout=10000); ok = True
+        except Exception: ok = False
+        check("and so is a screen in its sandbox, which has no origin of its own", ok)
+        check("every typeface asked for is the hub's own file", all(u.startswith(base + "/_hub/fonts/") for u in asked), str(asked))
+
         # --- Appearance: a theme is other values for the hub's colours, chosen once for the hub and every screen ---
         ground = "(b) => getComputedStyle(b).backgroundColor"
         await owner.goto(base + "/admin/hub"); await owner.wait_for_selector("#themes .theme")

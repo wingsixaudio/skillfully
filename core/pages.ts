@@ -64,7 +64,29 @@ export const shellPage = (screen: { id: string; name: string; entry: string }) =
  * nowhere else, not even a script written into the page. A page may talk to the hub and to nothing else.
  */
 export const pagePolicy = (origin: string, more = "connect-src 'self'") =>
-  `default-src 'none'; script-src ${origin}/_hub/; style-src 'unsafe-inline' ${origin}/_hub/; ${more}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+  `default-src 'none'; script-src ${origin}/_hub/; style-src 'unsafe-inline' ${origin}/_hub/; font-src ${origin}/_hub/fonts/; ${more}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+
+/**
+ * The hub's typeface: a file in core/web/fonts. Its name carries its version, so a browser may keep it for
+ * good, and a newer one has a new name. Any page may load it, including a screen in its sandbox, which has
+ * no origin of its own and so has to be told the file is for anyone. It is a public typeface and says
+ * nothing about this hub.
+ */
+export async function fontFile(name: string): Promise<Response | undefined> {
+  if (!/^[a-z0-9][a-z0-9.-]*\.woff2$/.test(name)) return undefined;
+  try {
+    return new Response(await Deno.readFile(WEB + "fonts/" + name), {
+      headers: {
+        "content-type": TYPES[".woff2"],
+        "cache-control": "public, max-age=31536000, immutable",
+        "access-control-allow-origin": "*",
+        "x-content-type-options": "nosniff",
+      },
+    });
+  } catch {
+    return undefined;
+  }
+}
 
 /** One of the scripts or styles the hub's own pages load. Code, not secrets. */
 export async function pageFile(name: string): Promise<Response | undefined> {

@@ -175,6 +175,10 @@ around it, and follows whichever [theme](#a-theme) is chosen with nothing more t
 mix them: `color-mix(in srgb, var(--panel), var(--accent) 18%)`. A test fails for a screen in this repository
 that writes a colour of its own.
 
+The same file brings the hub's typeface. Use it as `font-family: var(--font)` and the screen is drawn in it on
+every device, with nothing fetched from outside. A screen that wants another typeface ships the file in its
+own folder; it cannot load one from anywhere else.
+
 When you show a value after setting it, show the `value` from the `ack`. That is what the device holds, which
 may differ from what was asked.
 

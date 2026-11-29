@@ -39,5 +39,34 @@
   --scrim: #000000b3; /* the dimming behind a dialog */
   --shadow: #000000aa; /* under anything that floats */
 
+  /* The typeface. It is kept with the hub (below), and the names after it are for a device that could not
+     load it. */
   --font: "Montserrat", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Montserrat, kept with the hub so every device shows the same typeface and nothing is fetched from outside.
+   It is under the SIL Open Font License (fonts/OFL.txt). One file holds every weight. There are two files:
+   the letters most languages written in Latin script use, and the rest of Latin, which a browser fetches
+   only for a page that shows such a letter. Anything else is drawn in the device's own typeface. The file
+   names carry the version, because a browser is told it may keep them for good. */
+@font-face {
+  font-family: "Montserrat";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/_hub/fonts/montserrat-5.3.0-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F,
+    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Montserrat";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/_hub/fonts/montserrat-5.3.0-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }

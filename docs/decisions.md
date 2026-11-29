@@ -763,6 +763,17 @@ one in use puts the hub back in its own colours. A theme also has to be the way 
 browser draws its scroll bars and controls by that word, so a theme that says dark over a light page is
 refused.
 
+**The typeface ships with the hub.** Every page asked for Montserrat and nothing loaded it, so a device that
+happened to have it showed one thing and every other device showed another. The hub now carries the font: two
+files in `core/web/fonts/`, declared in `tokens.css`, which every page and screen already loads. Nothing is
+fetched from outside, so a hub with no internet looks the same as one with it, and no font service learns that
+a hub exists. One file holds every weight; the second holds the less common Latin letters and is fetched only
+by a page that shows one. A screen is allowed to load from that one folder and nowhere else of the hub's. A
+screen's sandbox has no origin of its own, so the font files are served for anyone; they are a public typeface
+and say nothing about the hub. A file's name carries its version, and a browser is told it may keep it for
+good, so a phone fetches it once. Other scripts fall back to the device's own typeface. The font is under the
+SIL Open Font License, whose text sits beside it.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or
