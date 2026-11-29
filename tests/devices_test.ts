@@ -274,7 +274,8 @@ Deno.test("only a superuser's own page can add a device, and a bad package adds 
 
     const junk = await h.send(new TextEncoder().encode("this is not a package"));
     assert(
-      !junk.body.ok && junk.body.message.startsWith("This is not a Companion module package"),
+      !junk.body.ok &&
+        junk.body.message.startsWith("This is not a Skillfully plugin package or a Companion module package"),
       JSON.stringify(junk),
     );
     const seen = await h.send(bytes);
