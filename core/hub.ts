@@ -27,7 +27,7 @@ import { RuleStore } from "./automations/store.ts";
 import { cookieOf, go, json, outcome, readJson, refuse, setCookie, TYPES } from "./http.ts";
 import { Kept } from "./kept.ts";
 import { Log } from "./log.ts";
-import { adminPage, authPage, notePage, pageFile, pagePolicy, shellPage } from "./pages.ts";
+import { adminPage, authPage, fontFile, notePage, pageFile, pagePolicy, shellPage } from "./pages.ts";
 import { realPath } from "./paths.ts";
 import { inspectPlugin } from "./plugins.ts";
 import { PluginGateway } from "./process.ts";
@@ -365,7 +365,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
                 headers: {
                   "content-type": TYPES[ext],
                   "content-security-policy":
-                    `default-src 'none'; script-src 'unsafe-inline' ${own}; style-src 'unsafe-inline' ${own} ${origin}/_hub/tokens.css; img-src data: ${own}; font-src ${own}; connect-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts`,
+                    `default-src 'none'; script-src 'unsafe-inline' ${own}; style-src 'unsafe-inline' ${own} ${origin}/_hub/tokens.css; img-src data: ${own}; font-src ${own} ${origin}/_hub/fonts/; connect-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts`,
                   "x-content-type-options": "nosniff",
                 },
               });
@@ -385,6 +385,11 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
             "x-content-type-options": "nosniff",
           },
         });
+      }
+
+      // --- The hub's typeface, for its own pages and for any screen ---
+      if (req.method === "GET" && path.startsWith("/_hub/fonts/")) {
+        return (await fontFile(path.slice("/_hub/fonts/".length))) ?? refuse(404, "not found");
       }
 
       // --- The scripts and styles of the hub's own pages ---

@@ -153,7 +153,7 @@ Deno.test("a theme in the hub's folder that does not pass stops the hub from sta
     assert(held.choose("sample", "someone").ok);
     const sheet = await held.sheet();
     assert(
-      sheet.includes("--accent: #4ade80;") && !sheet.includes("display") && !sheet.includes("Calm"),
+      sheet.includes("--accent: #4ade80;") && !sheet.includes("display: none") && !sheet.includes("Calm"),
       sheet.slice(-200),
     );
     // A hub with no folder of themes still has its own.

@@ -11,7 +11,7 @@ const read = (path: string) => Deno.readTextFile(`${ROOT}/${path}`);
 /** Every stylesheet, page and script the hub and the plugins here put in front of a person. */
 async function shown(): Promise<string[]> {
   const found: string[] = [];
-  for await (const f of Deno.readDir(`${ROOT}/core/web`)) found.push(`core/web/${f.name}`);
+  for await (const f of Deno.readDir(`${ROOT}/core/web`)) if (f.isFile) found.push(`core/web/${f.name}`);
   for await (const p of Deno.readDir(`${ROOT}/plugins`)) {
     if (!p.isDirectory) continue;
     for await (const f of Deno.readDir(`${ROOT}/plugins/${p.name}`)) {
@@ -128,6 +128,79 @@ Deno.test("the hub serves the colours, and lets a screen load them and nothing e
     );
     // Scripts stay its own alone: the hub's folder as a whole is not opened to a screen.
     assert(!/script-src[^;]*_hub/.test(policy), policy);
+  } finally {
+    await hub.stop();
+  }
+});
+
+Deno.test("the typeface is kept with the hub, and nothing is fetched from outside for it", async () => {
+  const sheet = await Deno.readTextFile(`${ROOT}/${TOKENS}`);
+  const named = [...sheet.matchAll(/url\("([^"]+)"\)/g)].map((m) => m[1]);
+  const kept: string[] = [];
+  for await (const f of Deno.readDir(`${ROOT}/core/web/fonts`)) {
+    if (f.name.endsWith(".woff2")) kept.push(f.name);
+  }
+  // Every file the sheet names is here, every file here is named, and each is on the hub.
+  assert(named.length > 0 && named.every((u) => u.startsWith("/_hub/fonts/")), named.join(" "));
+  assertEquals(named.map((u) => u.slice("/_hub/fonts/".length)).sort(), kept.sort());
+  // A browser is told it may keep a font for good, so a name carries the version it is.
+  for (const name of kept) assert(/-\d+\.\d+\.\d+-/.test(name), name);
+  // The licence the typeface is shared under travels with it.
+  assert(
+    (await Deno.readTextFile(`${ROOT}/core/web/fonts/OFL.txt`)).includes("SIL OPEN FONT LICENSE Version 1.1"),
+  );
+  // And no page, stylesheet or script of the hub or of a screen here asks anywhere else for one.
+  for (const file of await shown()) {
+    const text = await Deno.readTextFile(`${ROOT}/${file}`);
+    assert(!/fonts\.(googleapis|gstatic)|@import\s+url\(\s*["']?https?:/.test(text), file);
+    if (file !== TOKENS) assert(!text.includes("@font-face"), `${file} brings a typeface of its own`);
+  }
+});
+
+Deno.test("the hub serves the typeface to its pages and to a screen, and nothing else from that folder", async () => {
+  const hub = await hubWith([{ dir: SIM, mode: "act" }]);
+  const origin = `http://127.0.0.1:${hub.port}`;
+  const rule = (policy: string, name: string) =>
+    policy.split(";").map((r) => r.trim()).find((r) => r.startsWith(name)) ?? "";
+  try {
+    for await (const f of Deno.readDir(`${ROOT}/core/web/fonts`)) {
+      if (!f.name.endsWith(".woff2")) continue;
+      // No sign-in is needed: the page for signing in is drawn in it.
+      const font = await hub.get(`/_hub/fonts/${f.name}`, null);
+      assertEquals(font.status, 200, f.name);
+      assertEquals(font.headers.get("content-type"), "font/woff2");
+      assertEquals(font.headers.get("cache-control"), "public, max-age=31536000, immutable");
+      // A screen in its sandbox has no origin of its own, so the file has to be for anyone.
+      assertEquals(font.headers.get("access-control-allow-origin"), "*");
+      assertEquals(new TextDecoder().decode((await font.bytes()).slice(0, 4)), "wOF2");
+    }
+    for (
+      const name of [
+        "OFL.txt",
+        "missing-1.0.0-latin.woff2",
+        "..%2Fadmin.js",
+        "..%2Ftokens.css",
+        "a/b.woff2",
+        "",
+      ]
+    ) {
+      const other = await hub.get(`/_hub/fonts/${name}`, null);
+      await other.body?.cancel();
+      assertEquals(other.status, 404, name);
+    }
+
+    const own = await hub.get("/admin");
+    assertEquals(
+      rule(own.headers.get("content-security-policy") ?? "", "font-src"),
+      `font-src ${origin}/_hub/fonts/`,
+    );
+    await own.body?.cancel();
+    const screen = await hub.get("/screens/one-fader/index.html", null);
+    const policy = screen.headers.get("content-security-policy") ?? "";
+    await screen.body?.cancel();
+    assertEquals(rule(policy, "font-src"), `font-src ${origin}/screens/one-fader/ ${origin}/_hub/fonts/`);
+    // It still may not reach the hub in any other way.
+    assertEquals(rule(policy, "connect-src"), "connect-src 'none'");
   } finally {
     await hub.stop();
   }
