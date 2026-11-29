@@ -2,8 +2,8 @@ html,
 body {
   margin: 0;
   height: 100%;
-  background: #000;
-  color: #f4f4f5;
+  background: var(--chassis);
+  color: var(--text);
   font-family: "Montserrat",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
 body {
@@ -35,7 +35,7 @@ iframe {
    the way in, and again when the pointer or a finger reaches the edge. Esc leaves too. */
 #full {
   font: inherit;
-  color: #a1a1aa;
+  color: var(--dim);
   background: none;
   border: 0;
   border-radius: 8px;
@@ -63,11 +63,11 @@ iframe {
   stroke-linejoin: round;
 }
 #full:hover {
-  color: #f4f4f5;
+  color: var(--text);
 }
 #full:focus-visible,
 #unfull:focus-visible {
-  outline: 2px solid #f7941d;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 .full #bar {
@@ -92,14 +92,14 @@ iframe {
   font: inherit;
   font-size: 14px;
   font-weight: 600;
-  color: #f4f4f5;
-  background: #121214;
-  border: 1px solid #26262b;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--rail);
   border-radius: 999px;
   padding: 8px 16px 8px 12px;
   min-height: 40px;
   cursor: pointer;
-  box-shadow: 0 6px 24px #000c;
+  box-shadow: 0 6px 24px var(--shadow);
   transform: translate(-50%, -64px);
   transition: transform .2s ease;
 }
