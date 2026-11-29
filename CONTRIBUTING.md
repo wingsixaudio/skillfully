@@ -36,6 +36,9 @@ Add one file, `capabilities/<name>.json`. Start from `capabilities/switch.json`,
 - A `list` is rows reported whole, such as the items of a plan. Name the `fields` every row has, how long each
   text may be, and the most `rows`. Leave out anything a screen has no need of: a field that is not named
   cannot reach the hub. Offer beside it, as plain values, whatever a rule would want from it.
+- A list whose rows are about people says which field is the person and which their name:
+  `"people": { "id": "person", "name": "name" }`. The hub then offers them to be added as accounts or linked
+  to ones it has. Give the id the device itself uses, and nothing to reach the person by.
 - A text value that holds a date and time says so with `"format": "date-time"`. Say what a value is and stop
   there. A screen then shows it in the time zone of whoever is looking, a countdown can count to it and a rule
   can run before it, with nothing in the definition about any of them.

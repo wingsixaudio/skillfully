@@ -80,6 +80,13 @@
             "required": [
               "fields"
             ]
+          },
+          "people": {
+            "properties": {
+              "kind": {
+                "const": "list"
+              }
+            }
           }
         },
         "properties": {
@@ -213,6 +220,25 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 500
+          },
+          "people": {
+            "description": "For a list whose rows are each about a person. id names the field that holds what the device knows that person by: the same from one day to the next, and never shown as a name. name names the field that holds what they are called. Both are text fields of this list. This says what the rows are. What is done with that is the hub's to decide: it can offer to add each person as an account, or link them to one.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,23}$"
+              },
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,23}$"
+              }
+            }
           },
           "writable": {
             "type": "boolean"

@@ -2092,7 +2092,11 @@
         title(name, p, t);
         if (!t.plugin) return off(e, t);
         const all = (t.info && t.info.fields) || [];
-        const fields = p.show ? p.show.map((n) => all.find((f) => f.name === n)).filter(Boolean) : all;
+        // What a device knows a person by is for the hub to match on, not for reading. It is shown only if asked for.
+        const id = t.info && t.info.people && t.info.people.id;
+        const fields = p.show
+          ? p.show.map((n) => all.find((f) => f.name === n)).filter(Boolean)
+          : all.filter((f) => f.name !== id);
         let held = [], marked;
         const cell = (
           f,

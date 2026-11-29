@@ -728,6 +728,15 @@ the definition does not name is now left out of its row rather than held against
 optional so rows without it still fit. Nothing unnamed gets through either way. The conformance suite stays
 strict: against the definition it is tested with, a driver's rows name only what the list names.
 
+**A device says who it knows; the hub decides they are accounts.** A plan has people on it, and so does a
+directory or a group chat. A list can say its rows are about people and which field is the person. Nothing in
+the hub is about any one of those devices: it looks for lists that say so, and offers each person to a
+superuser to add as an account or link to one. The account is the hub's own and everything kept for a person
+is kept against it. A link is a row beside it, one for each device that knows them, and taking it away, or the
+device, leaves the account as it was. So someone no device has heard of is an account like any other, and the
+same person known to two devices is one account with two links. A plugin never makes an account, never learns
+which account a person is, and is not told a link exists.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

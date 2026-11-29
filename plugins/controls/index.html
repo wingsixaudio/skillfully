@@ -326,7 +326,8 @@
             writable: def.writable,
             unit: def.unit,
             format: def.format,
-            columns: def.fields,
+            // What a device knows a person by is for the hub to match on, not for reading.
+            columns: (def.fields || []).filter((f) => !(def.people && f.name === def.people.id)),
             min: bound(plugin, key, def.min),
             max: bound(plugin, key, def.max),
           });

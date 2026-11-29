@@ -17,6 +17,7 @@ import { adminApi } from "./admin.ts";
 import { Config } from "./config.ts";
 import { Documents } from "./documents.ts";
 import { Approvals } from "./approvals.ts";
+import { Links } from "./links.ts";
 import { Capabilities, CAPABILITIES_DIR } from "./capabilities.ts";
 import { Devices, type DriverChoices } from "./devices.ts";
 import type { PluginHost } from "./host.ts";
@@ -86,6 +87,8 @@ export interface Hub {
   updates: Updates;
   /** Everything about screens and the people at them. */
   screening: Screens;
+  /** Which accounts are which of the people a device knows. */
+  links: Links;
   /** Which connections each screen may use. */
   approvals: Approvals;
   capabilities: Capabilities;
@@ -188,6 +191,8 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
     log,
   });
   const hosts = devices.hosts;
+  // Only drivers say who they know. The hub's own device holds no people.
+  const links = new Links(db, log, { accounts, capabilities, sources: () => [...hosts.values()] });
   // The hub's own device: tags, and how each driver is doing. A connection like any other, under its own id.
   const hubDevice = new HubDevice({ db, log, capabilities, dataDir });
   devices.attach(hubDevice);
@@ -248,6 +253,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
   });
   const admin = adminApi({
     accounts,
+    links,
     agent,
     approvals,
     config,
@@ -500,6 +506,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
     documents,
     updates,
     screening: screens,
+    links,
     approvals,
     capabilities,
     config,

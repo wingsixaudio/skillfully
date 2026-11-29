@@ -11,6 +11,7 @@ import type { AboutAgent, Agent } from "./agent.ts";
 import type { Engine } from "./engine.ts";
 import type { Updates } from "./update.ts";
 import type { Approvals } from "./approvals.ts";
+import type { Links } from "./links.ts";
 import { aboutWords, advised, attemptWords, classify, grantWords } from "./asks.ts";
 import type { Config } from "./config.ts";
 import type { Devices } from "./devices.ts";
@@ -59,6 +60,7 @@ const PROVEN: Record<string, string> = {
 
 export interface AdminDeps {
   accounts: Accounts;
+  links: Links;
   agent: Agent;
   engine: Engine;
   updates: Updates;
@@ -86,6 +88,7 @@ export function adminApi(deps: AdminDeps) {
     devices,
     engine,
     hubDevice,
+    links,
     rules,
     screens,
     store,
@@ -230,7 +233,14 @@ export function adminApi(deps: AdminDeps) {
       agent: describeAgent(agent.about()),
       // Every agent the hub has, the default first, and which one each person was given.
       agents: agent.all().map(describeAgent),
-      people: accounts.people().map((p) => ({ ...p, devices: accounts.sessions(p.id).length })),
+      people: accounts.people().map((p) => ({
+        ...p,
+        devices: accounts.sessions(p.id).length,
+        // Which of the people a device knows this account is, when it is linked to one.
+        links: links.shown(p.id),
+      })),
+      // People the devices know who have no account yet: each can be added, or linked to one.
+      found: links.offered(),
       roles: accounts.roles(),
       policy: accounts.policy(),
       canAdd: devices.canAdd,
@@ -574,6 +584,13 @@ export function adminApi(deps: AdminDeps) {
         return outcome(await engine.ask(me, b.question).then((r) => (r.ok ? { ...r, raw: undefined } : r)));
       case "person":
         return outcome(accounts.addPerson(me.id, b.name));
+      // An account for someone a device knows, linked to them, as one step.
+      case "person/offered":
+        return outcome(links.add(me.id, b.device, b.external));
+      case "person/link":
+        return outcome(links.link(me.id, id, b.device, b.external));
+      case "person/unlink":
+        return outcome(links.unlink(me.id, id, b.device));
       case "person/invite":
         return outcome(await accounts.invite(me.id, id));
       case "person/reset": {

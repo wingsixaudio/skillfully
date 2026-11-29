@@ -256,6 +256,10 @@
       "kind": "list",
       "writable": false,
       "rows": 300,
+      "people": {
+        "id": "person",
+        "name": "name"
+      },
       "fields": [
         {
           "name": "name",
@@ -283,6 +287,14 @@
           "description": "confirmed, unconfirmed or declined.",
           "kind": "text",
           "maxLength": 12
+        },
+        {
+          "name": "person",
+          "title": "Person",
+          "description": "What the plan's keeper knows this person by. The same from one occasion to the next, and not a name. Left out or empty when it is not known.",
+          "kind": "text",
+          "maxLength": 64,
+          "optional": true
         }
       ]
     }

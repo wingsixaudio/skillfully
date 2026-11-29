@@ -81,6 +81,14 @@ the field out. A reader treats a missing field as empty.
 A driver sends the whole list again when it changes; a list the same as last time is not passed on. A list is
 read and never set, and nothing of it is written to the log but how long it is.
 
+A list whose rows are each about a person says so: `"people": { "id": "person", "name": "name" }` names the
+field that holds what the device knows that person by, and the field that holds what they are called. The id
+is whatever stays the same from one day to the next; it is never shown as a name. That is all a plugin says.
+What it means is the hub's: it offers each person a device knows to a superuser, who can add them as an
+account or link them to one. The account is the hub's own and stays so; a link sits beside it. Any device can
+do this, whatever else it is: a plan with people scheduled, a directory, a group chat.
+`capabilities/people.json` is for one that knows people and nothing else.
+
 Because a list is a value, it has a key like any other. Who may read it, which screens are sent it and how
 they ask for it are what they are for every value, with nothing added. A rule does not read a list: what a
 rule needs is offered beside it as plain values, the way a plan offers the item that is on now.

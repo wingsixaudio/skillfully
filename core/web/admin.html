@@ -38,6 +38,11 @@
           <form id="add" class="row"
             style="margin-top:14px"><input id="newName" placeholder="Name" aria-label="New person's name" style="flex:1;min-width:180px" required><button class="small" style="margin:0;width:auto">Add</button></form>
           <p class="msg" id="peopleMsg" role="status"></p>
+          <div id="found" class="found" hidden>
+            <h3>From your devices</h3>
+            <p class="dim">People your devices know who have no account yet.</p>
+            <div id="foundList"></div>
+          </div>
         </section>
         <section class="card"
           id="secRoles"><h2>Roles</h2><p class="dim">A role is a set of permissions. Superuser is built in and has every permission.</p><div id="roles"></div>
