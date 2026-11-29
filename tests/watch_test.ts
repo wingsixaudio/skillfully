@@ -170,9 +170,12 @@ Deno.test("a screen that asks is sent nothing until it does, and then only what 
 Deno.test("a screen that never asks is sent everything as before, and may still narrow it", async () => {
   const hub = await hubWith([{ dir: SIM, mode: "act" }, { dir: CONTROLS }]);
   const phone = await Phone.connect(hub, hub.owner, "controls");
-  // A name, a mute, a fader and six settings of its own for each input, and a level, a pan and a switch for
-  // each of its 16 sends.
-  await until("everything arrives unasked", () => Object.keys(phone.state).length === 48 * (3 + 6 + 16 * 3));
+  // A name, a mute, a fader and six settings of its own for each input, a level, a pan and a switch for each
+  // of its 16 sends, and a preamp's gain and phantom power for the 32 inputs that have one.
+  await until(
+    "everything arrives unasked",
+    () => Object.keys(phone.state).length === 48 * (3 + 6 + 16 * 3) + 32 * 2,
+  );
   phone.watch({ "sim-console": [LEVEL] });
   await until("it has been narrowed", () => Object.keys(phone.state).length === 1);
   const before = phone.messages.length;

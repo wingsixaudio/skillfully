@@ -763,6 +763,15 @@ Values under names a driver chooses are reported, not promised, and the conforma
 wherever the definition has a place for one. The simulated board has mutes, faders, send switches and six
 settings of its own, enough to show a board writing a value its own way.
 
+**A value can be there for some inputs and not others, and can say that setting it needs care.** Preamp gain
+and phantom power mean the same on every board, so they have shared names: `input/3/preamp/gain` and
+`input/3/preamp/phantom`. Two things about them were new. Not every input has a preamp: one fed from a
+computer has none. A definition can now mark a value `sometimes`, and a driver then reports it where it exists
+and leaves it out where it does not, with nothing made up for the rest. And setting either can do harm: 48
+volts into the wrong microphone, or a gain change heard on every bus at once. A definition can now say why a
+value needs care, in a sentence (`caution`). It is a fact about the value, said once. The agent is told it
+with the value. Whatever comes to set many values at once has it to show those apart.
+
 **A device says who it knows; the hub decides they are accounts.** A plan has people on it, and so does a
 directory or a group chat. A list can say its rows are about people and which field is the person. Nothing in
 the hub is about any one of those devices: it looks for lists that say so, and offers each person to a

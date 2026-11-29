@@ -2,7 +2,7 @@
   "capability": "console",
   "version": 1,
   "title": "Soundboard",
-  "description": "A mixing console: inputs sent to buses at a level, and optionally panned. Inputs and buses count from 1. A board can also offer each input's mute and fader, a switch on each send, and its own settings under its own names.",
+  "description": "A mixing console: inputs sent to buses at a level, and optionally panned. Inputs and buses count from 1. A board can also offer each input's mute, fader and preamp, a switch on each send, and its own settings under its own names.",
   "options": {
     "type": "object",
     "additionalProperties": false,
@@ -79,6 +79,28 @@
         "description": "True when the board reports settings of its own for each input, under its own names.",
         "type": "boolean",
         "default": false
+      },
+      "preamp": {
+        "description": "Range of a preamp's gain in dB, when the board reports preamps. Not every input need have one.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "min",
+          "max"
+        ],
+        "properties": {
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "phantom": {
+            "description": "True when a preamp's phantom power can be read and switched.",
+            "type": "boolean",
+            "default": false
+          }
+        }
       }
     }
   },
@@ -116,6 +138,36 @@
       "min": "fader.min",
       "max": "fader.max",
       "tolerance": 0.5
+    },
+    {
+      "key": "input/{input}/preamp/gain",
+      "title": "Preamp gain",
+      "description": "The gain of the preamp that feeds this input, where it has one.",
+      "kind": "number",
+      "unit": "dB",
+      "writable": true,
+      "when": "preamp",
+      "sometimes": true,
+      "caution": "It changes this input's level everywhere at once, and a preamp can feed more than one input. Too much is feedback or a loud bang.",
+      "bounds": {
+        "input": "inputs"
+      },
+      "min": "preamp.min",
+      "max": "preamp.max",
+      "tolerance": 3
+    },
+    {
+      "key": "input/{input}/preamp/phantom",
+      "title": "Phantom power",
+      "description": "Whether the preamp that feeds this input is sending 48 volts up its cable.",
+      "kind": "boolean",
+      "writable": true,
+      "when": "preamp.phantom",
+      "sometimes": true,
+      "caution": "48 volts can damage some microphones and other equipment, and switching it makes a loud noise unless the input is muted.",
+      "bounds": {
+        "input": "inputs"
+      }
     },
     {
       "key": "input/{input}/bus/{bus}/level",

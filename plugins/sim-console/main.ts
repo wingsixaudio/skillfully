@@ -7,7 +7,9 @@ import type { CommandError, Value, Values } from "../../contract/types.ts";
 // Value names come from capabilities/console.json.
 const levelKey = (input: number, bus: number) => `console/input/${input}/bus/${bus}/level`;
 const FIELD =
-  /^console\/input\/\d+\/(?:(name|mute|fader)|bus\/\d+\/(level|pan|on)|own\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+))$/;
+  /^console\/input\/\d+\/(?:(name|mute|fader|preamp\/gain|preamp\/phantom)|bus\/\d+\/(level|pan|on)|own\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+))$/;
+/** The first inputs come in through preamps. The rest are fed by something that has none. */
+const PREAMPS = 32;
 
 const cap = manifest.capabilities.console;
 const board = new Map<string, Value>();
@@ -43,6 +45,10 @@ for (let i = 1; i <= cap.inputs; i++) {
   board.set(`${input}/name`, `Input ${i}`);
   board.set(`${input}/mute`, false);
   board.set(`${input}/fader`, cap.fader.min);
+  if (i <= PREAMPS) {
+    board.set(`${input}/preamp/gain`, cap.preamp.min);
+    board.set(`${input}/preamp/phantom`, false);
+  }
   for (const [name, own] of Object.entries(OWN)) board.set(`${input}/own/${name}`, own.starts);
   for (let b = 1; b <= cap.buses; b++) {
     board.set(`${input}/bus/${b}/level`, cap.level.min);
@@ -54,7 +60,7 @@ for (let i = 1; i <= cap.inputs; i++) {
 /** What the board would hold after being asked for this value, or why it would not take it. */
 function settle(field: string, wanted: Value): Value | CommandError {
   if (field === "name") return { code: "read_only", message: "input names cannot be set" };
-  if (field === "mute" || field === "on") {
+  if (field === "mute" || field === "on" || field === "preamp/phantom") {
     return typeof wanted === "boolean"
       ? wanted
       : { code: "invalid", message: `${field} must be true or false` };
@@ -69,6 +75,8 @@ function settle(field: string, wanted: Value): Value | CommandError {
     return { code: "invalid", message: `${field} must be a number` };
   }
   if (field === "pan") return Math.round(clamp(wanted, -100, 100));
+  // A preamp's gain moves in steps of 2.5 dB.
+  if (field === "preamp/gain") return Math.round(clamp(wanted, cap.preamp.min, cap.preamp.max) / 2.5) * 2.5;
   const range = field === "fader" ? cap.fader : cap.level;
   return Math.round(clamp(wanted, range.min, range.max) * 10) / 10;
 }

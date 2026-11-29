@@ -108,13 +108,13 @@ Deno.test("the agent answers by looking, and everything it did is on the record 
   );
 
   // What it was told when it looked. The board holds 48 names, mutes and faders, 768 levels, pans and send
-  // switches, and six settings of its own for each input.
+  // switches, six settings of its own for each input, and a preamp's gain and phantom power for 32 of them.
   const listed = results(second)[0].read.devices;
   assertEquals(listed.map((d: { id: string }) => d.id), ["sim-console", "sim-switch"]);
   assertEquals([listed[0].working, listed[0].hub, listed[0].values, listed[0].is], [
     "yes",
     "may change it",
-    2736,
+    2800,
     [
       "Soundboard",
     ],
@@ -136,6 +136,12 @@ Deno.test("the agent answers by looking, and everything it did is on the record 
   // A board's own settings are told as one kind of value, with how many it has of them.
   const own = holds("console/input/{input}/own/{group}/{setting}");
   assertEquals([own.kind, own.can_be_set, own.count], ["text", true, 288]);
+  // What needs care to set says so, in the words the kind of device gave. It is there for the 32 inputs
+  // that have a preamp, and nothing is made up for the rest.
+  const phantom = holds("console/input/{input}/preamp/phantom");
+  assertEquals([phantom.kind, phantom.can_be_set, phantom.count], ["boolean", true, 32]);
+  assert(phantom.take_care.startsWith("48 volts can damage some microphones"));
+  assertEquals(holds("console/input/{input}/mute").take_care, undefined);
   assert(listed[0].about.startsWith("A mixing console"));
   assertEquals(listed[0].holds[0].can_be_set, undefined, "a name is read, not set");
   // It is told which slots there are and which the person asking has, since a canvas is written with them.
@@ -218,7 +224,7 @@ Deno.test("the agent is never told more than the person asking may see, or more 
   assert(forOwner.ok);
   [devices, mine, other, pans, plugs] = results(model.sent[3]);
   assertEquals(devices.read.devices.map((d: { id: string; values: number }) => [d.id, d.values]), [
-    ["sim-console", 2736],
+    ["sim-console", 2800],
     ["sim-switch", devices.read.devices[1].values],
   ]);
   assertEquals(Object.keys(mine.read.values).length, 17);

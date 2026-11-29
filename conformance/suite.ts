@@ -195,12 +195,17 @@ export async function runConformance(dir: string, opts: ConformanceOptions = {})
       `${outside.length} outside, for example ${outside.slice(0, 3).join(", ")}`,
     );
     const known = new Set(promised.map((p) => p.key));
-    // A value under a name the driver chooses is not promised, and is welcome wherever the definition has a
-    // place for one and it is of the kind that place holds.
+    // A value under a name the driver chooses is not promised, and neither is one a device has only for some
+    // of what it counts. Each is welcome wherever the definition has a place for it, when it is of the kind
+    // that place holds and inside its range.
     const extra = Object.keys(state!).filter((k) => {
       if (known.has(k)) return false;
       const found = capabilities.resolve(manifest.capabilities, k);
-      return !(found?.def.names?.length && kindOf(state![k]) === found.def.kind);
+      if (!found || !(found.def.names?.length || found.def.sometimes)) return true;
+      const v = state![k];
+      if (kindOf(v) !== found.def.kind) return true;
+      return typeof v === "number" &&
+        ((found.min !== undefined && v < found.min) || (found.max !== undefined && v > found.max));
     });
     check(
       "it reports nothing its manifest does not promise or have a place for",

@@ -282,6 +282,16 @@
           "when": {
             "description": "The option that must be true for this value to exist.",
             "type": "string"
+          },
+          "sometimes": {
+            "description": "True for a value a device has for some of what it counts and not others: not every input of a board has a preamp. A driver reports it where it exists and leaves it out where it does not. It is not promised.",
+            "type": "boolean"
+          },
+          "caution": {
+            "description": "Why setting this value needs care, in a sentence a person can weigh: it can damage equipment, or be heard by a whole room at once. It is a fact about the value, said once here. Whatever sets values on a person's behalf, and anything that sets many at once, shows these apart and says why.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
           }
         },
         "allOf": [

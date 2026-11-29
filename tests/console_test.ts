@@ -7,7 +7,15 @@ import { runConformance } from "../conformance/suite.ts";
 import { board, hubWith, SIM } from "./helpers.ts";
 
 const plain = { inputs: 4, buses: 2, level: { min: -90, max: 10 } };
-const full = { ...plain, pan: true, mute: true, fader: { min: -144, max: 10 }, sendOn: true, own: true };
+const full = {
+  ...plain,
+  pan: true,
+  mute: true,
+  fader: { min: -144, max: 10 },
+  sendOn: true,
+  own: true,
+  preamp: { min: -3, max: 45.5, phantom: true },
+};
 const who = { via: "test" };
 
 Deno.test("a board that offers only names and send levels promises exactly what it did before", async () => {
@@ -15,7 +23,16 @@ Deno.test("a board that offers only names and send levels promises exactly what 
   const console = caps.get("console")!;
   assertEquals(console.optionsProblem(plain), null);
   assertEquals(console.promised(plain).length, 4 + 4 * 2);
-  for (const path of ["input/1/mute", "input/1/fader", "input/1/bus/1/on", "input/1/own/eq/on"]) {
+  for (
+    const path of [
+      "input/1/mute",
+      "input/1/fader",
+      "input/1/bus/1/on",
+      "input/1/own/eq/on",
+      "input/1/preamp/gain",
+      "input/1/preamp/phantom",
+    ]
+  ) {
     assertEquals(console.resolve(plain, path), null, path);
   }
 });
@@ -44,6 +61,52 @@ Deno.test("mute, fader and the send switch are promised, and the board's own set
     "a name is letters, digits, dots and dashes",
   );
   assertEquals(console.optionsProblem({ ...plain, fader: { min: 5, max: 10 } }) === null, false);
+});
+
+Deno.test("a preamp is there for some inputs and not others, and says that setting it needs care", async () => {
+  const caps = await Capabilities.load(CAPABILITIES_DIR);
+  const console = caps.get("console")!;
+  // Not promised: a board reports a preamp where an input has one. Still a value with a place and a range.
+  assert(!console.promised(full).some((p) => p.path.includes("/preamp/")));
+  const gain = console.resolve(full, "input/2/preamp/gain")!;
+  assertEquals([gain.def.kind, gain.min, gain.max, gain.def.writable, gain.def.sometimes], [
+    "number",
+    -3,
+    45.5,
+    true,
+    true,
+  ]);
+  const phantom = console.resolve(full, "input/2/preamp/phantom")!;
+  assert(gain.def.caution && phantom.def.caution?.includes("48 volts"));
+  assertEquals(console.resolve(full, "input/2/mute")!.def.caution, undefined);
+  // A board that reports gain need not report phantom power.
+  const noPhantom = { ...full, preamp: { min: 0, max: 60 } };
+  assert(console.resolve(noPhantom, "input/2/preamp/gain"));
+  assertEquals(console.resolve(noPhantom, "input/2/preamp/phantom"), null);
+
+  const hub = await hubWith([{ dir: SIM, mode: "act" }]);
+  const desk = board(hub);
+  // The simulated board has preamps on its first 32 inputs. It says nothing about one where there is none.
+  assertEquals([
+    desk.state.get("console/input/32/preamp/gain"),
+    desk.state.get("console/input/32/preamp/phantom"),
+  ], [
+    0,
+    false,
+  ]);
+  assert(
+    !desk.state.has("console/input/33/preamp/gain") && !desk.state.has("console/input/33/preamp/phantom"),
+  );
+  const set = async (key: string, value: number | boolean) => {
+    const r = await desk.set(`console/input/${key}`, value, who);
+    return r.ok ? (r.superseded ? "superseded" : r.value) : r.error.code;
+  };
+  assertEquals(await set("3/preamp/gain", 13), 12.5, "its preamps move in steps of 2.5 dB");
+  assertEquals(await set("3/preamp/phantom", true), true);
+  assertEquals(await set("3/preamp/gain", 61), 60, "and stop at the top of their range");
+  assertEquals(await set("33/preamp/gain", 10), "unknown_key");
+  assertEquals(await set("33/preamp/phantom", true), "unknown_key");
+  await hub.stop();
 });
 
 Deno.test("the simulated board holds them, and reports what it really set", async () => {
