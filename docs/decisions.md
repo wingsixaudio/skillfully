@@ -728,6 +728,16 @@ the definition does not name is now left out of its row rather than held against
 optional so rows without it still fit. Nothing unnamed gets through either way. The conformance suite stays
 strict: against the definition it is tested with, a driver's rows name only what the list names.
 
+**A plan can say what happens in each item, for a driver that says it does.** The first plan was titles, kinds
+and lengths, and the people running a service read more than that: what happens in the item, and for a song
+its tempo and meter. A plan now has those, for the item that is on, the one after it, and each row of the
+order. They sit behind an option a driver declares, `details`, because a driver is held to every value it
+promises: one written before this promises what it always did and still passes, and its rows may leave the new
+fields out. A description in a row may be up to 500 characters, which raised the most a list's text field may
+be from 200; the size any list may be is unchanged and still what protects the hub. A plugin that declares an
+option the hub's definition does not have is now told it needs a newer hub, in those words: that is the usual
+reason, and before it read as a schema error.
+
 **A device says who it knows; the hub decides they are accounts.** A plan has people on it, and so does a
 directory or a group chat. A list can say its rows are about people and which field is the person. Nothing in
 the hub is about any one of those devices: it looks for lists that say so, and offers each person to a

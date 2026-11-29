@@ -123,3 +123,76 @@ Deno.test("a rule follows the order: it fires on the kind of item that comes on"
   assertEquals(ofType(hub, "skillfully.automation.failed"), []);
   await hub.stop();
 });
+
+Deno.test("a plan can say more about each item: what happens in it, and a song's tempo and meter", async () => {
+  const hub = await hubWith([{ dir: PLAN, mode: "act" }]);
+  try {
+    await plan(hub).whenReady();
+    // Before the first item, nothing is said about an item that is on, and the next one's note is ready.
+    assertEquals(
+      [
+        now(hub, "item/description"),
+        now(hub, "item/tempo"),
+        now(hub, "item/meter"),
+        now(hub, "next/description"),
+      ],
+      ["", 0, "", "Walk-in music at a low level. House lights at full."],
+    );
+    for (let i = 1; i <= 4; i++) {
+      await press(hub, "advance");
+      await until(`item ${i} is on`, () => now(hub, "item/number") === i);
+    }
+    // A song is on: its note, its tempo and its meter. The next song has no note, and says nothing.
+    assertEquals(
+      [now(hub, "item/title"), now(hub, "item/description"), now(hub, "item/tempo"), now(hub, "item/meter")],
+      ["First song", "Starts as the welcome ends, with no gap.", 118, "4/4"],
+    );
+    assertEquals(now(hub, "next/description"), "");
+    // The whole order carries the same, so a screen can show what is coming.
+    const order = plan(hub).state.get("plan/items") as { title: string; tempo: number; meter: string }[];
+    assertEquals(order.filter((r) => r.tempo > 0).map((r) => [r.title, r.tempo, r.meter]), [
+      ["First song", 118, "4/4"],
+      ["Second song", 72, "6/8"],
+      ["Closing song", 96, "4/4"],
+    ]);
+  } finally {
+    await hub.stop();
+  }
+});
+
+Deno.test("only a driver that says it gives details is held to them, and a newer option is said as that", async () => {
+  const { Capabilities, CAPABILITIES_DIR } = await import("../core/capabilities.ts");
+  const all = await Capabilities.load(CAPABILITIES_DIR);
+  const details = [
+    "plan/now/item/description",
+    "plan/now/item/tempo",
+    "plan/now/item/meter",
+    "plan/now/next/description",
+  ];
+  const promised = (options: Record<string, unknown>) => all.promised({ plan: options }).map((p) => p.key);
+  // A driver written before details existed promises what it always did, and still passes.
+  assertEquals(promised({ advances: true }).filter((k) => details.includes(k)), []);
+  assertEquals(promised({ advances: true, details: true }).filter((k) => details.includes(k)), details);
+  assertEquals(all.declaredProblem({ plan: { advances: true } }), null);
+  assertEquals(all.declaredProblem({ plan: { details: true } }), null);
+  // The fields a row may carry are the same for both: a row may leave the new ones out.
+  const items = all.resolve({ plan: {} }, "plan/items")!;
+  const row = { number: 1, title: "Welcome", kind: "item", length: 120, part: "during", key: "" };
+  assertEquals(all.listOf(items, [row])?.leftOut, 0);
+  assertEquals(
+    all.listOf(items, [{ ...row, description: "Host on the handheld.", tempo: 0, meter: "" }])?.leftOut,
+    0,
+  );
+  // A description is a few sentences, not a page.
+  assertEquals(all.listOf(items, [{ ...row, description: "x".repeat(501) }])?.leftOut, 1);
+
+  // A plugin written for a later definition says so, since updating the hub is what helps.
+  const newer = all.declaredProblem({ plan: { advances: true, lyrics: true } });
+  assert(
+    /needs a newer version of Skillfully/.test(newer ?? "") && /"lyrics"/.test(newer ?? "") &&
+      /"plan"/.test(newer ?? ""),
+    String(newer),
+  );
+  // An option the definition has, given wrongly, is still said to be wrong.
+  assert(/does not fit the definition/.test(all.declaredProblem({ plan: { details: "yes" } }) ?? ""));
+});

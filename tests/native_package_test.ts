@@ -35,14 +35,16 @@ Deno.test("a plugin written for this hub is read from its package, and what is w
   assertEquals(pkg.about, {
     id: "pretend-plan",
     name: "Pretend plan",
-    version: "0.1.0",
+    version: "0.2.0",
     license: "",
     description: pkg.about.description,
     makes: "Pretend plan",
   });
   assert(pkg.about.description.startsWith("A pretend plan"));
   assertEquals(pkg.idStart, "pretend-plan");
-  assertEquals((pkg.manifest as { capabilities: unknown }).capabilities, { plan: { advances: true } });
+  assertEquals((pkg.manifest as { capabilities: unknown }).capabilities, {
+    plan: { advances: true, details: true },
+  });
   // The manifest is the hub's to write. Everything else in the folder is kept.
   assertEquals(pkg.files.map((f) => f.path).sort(), ["main.ts", "sdk.ts", "types.ts"]);
 
