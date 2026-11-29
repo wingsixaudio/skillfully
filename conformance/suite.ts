@@ -167,6 +167,22 @@ export async function runConformance(dir: string, opts: ConformanceOptions = {})
         unfit.length === 0,
         `rows the hub would leave out in ${unfit.slice(0, 3).join(", ")}`,
       );
+      // The hub leaves out a field the list does not name. Tested against this definition, that is a mistake
+      // in the driver: a misspelt field, or something the list was never meant to carry.
+      const unnamed = lists.flatMap((p) => {
+        const names = new Set((p.def.fields ?? []).map((f) => f.name));
+        const extra = new Set(
+          (state![p.key] as Record<string, unknown>[]).flatMap((row) =>
+            row && typeof row === "object" ? Object.keys(row).filter((k) => !names.has(k)) : []
+          ),
+        );
+        return [...extra].map((k) => `${p.key}: ${k}`);
+      });
+      check(
+        "its rows carry no field their list does not name",
+        unnamed.length === 0,
+        `the hub would leave out ${unnamed.slice(0, 3).join(", ")}`,
+      );
     }
     const outside = promised.filter((p) => {
       const v = state![p.key];

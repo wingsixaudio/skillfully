@@ -458,8 +458,11 @@
           // A list is shown as it is: a line for each row, its fields in the order the definition names them.
           const lines = el("div", { className: "lines" });
           const fields = item.columns || [];
+          // A field a row may leave out, and left out, is nothing to show.
           const cell = (f, v) =>
-            f.format === "date-time" && v
+            v == null
+              ? ""
+              : f.format === "date-time" && v
               ? timeWords(v)
               : typeof v === "boolean"
               ? (v ? "Yes" : "No")

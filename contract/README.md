@@ -70,11 +70,16 @@ plan in order. Its definition names the `fields` every row holds, how long each 
 }
 ```
 
-A row has each field named and nothing else, so a list cannot carry what its definition does not name. The hub
-keeps the rows that fit as they were sent, leaves out any that do not and any past the most allowed, and says
-so in the log against the plugin. A driver sends the whole list again when it changes; a list the same as last
-time is not passed on. A list is read and never set, and nothing of it is written to the log but how long it
-is.
+A row has each field named, of the right kind and no longer than allowed. The hub leaves out a row that does
+not, and any past the most allowed, and says so in the log against the plugin. A field a row carries that the
+definition does not name is left out of the row, so a list cannot carry what its definition does not name.
+
+A list can gain a field later. Mark the new field `"optional": true` and a driver written before it goes on
+working: its rows simply do not have it. A driver written after it works with an older hub too, which leaves
+the field out. A reader treats a missing field as empty.
+
+A driver sends the whole list again when it changes; a list the same as last time is not passed on. A list is
+read and never set, and nothing of it is written to the log but how long it is.
 
 Because a list is a value, it has a key like any other. Who may read it, which screens are sent it and how
 they ask for it are what they are for every value, with nothing added. A rule does not read a list: what a

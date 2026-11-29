@@ -17,7 +17,8 @@ ws.onmessage = (e) => {
   if (m.type === "shutdown") Deno.exit(0);
   if (m.type !== "welcome") return;
   send({ type: "health", status: "ok" });
-  // Two rows that fit, and five that do not, each for its own reason. And something that is no list at all.
+  // Three rows that are kept, one of them without the field its list does not name, and four that do not
+  // fit, each for its own reason. And something that is no list at all.
   // A row holding anything but plain values would break the message itself, which is another test.
   send({
     type: "state",
@@ -37,10 +38,11 @@ ws.onmessage = (e) => {
     },
   });
   const steps = [
-    // The same two rows again: nothing has changed, so nothing is to be said.
-    () => send({ type: "state", full: false, values: { "plan/items": [item(1), item(2)] } }),
-    // One more row.
+    // The same three rows again: nothing has changed, so nothing is to be said.
     () => send({ type: "state", full: false, values: { "plan/items": [item(1), item(2), item(3)] } }),
+    // One more row.
+    () =>
+      send({ type: "state", full: false, values: { "plan/items": [item(1), item(2), item(3), item(4)] } }),
     // One row more than the list may hold.
     () =>
       send({
