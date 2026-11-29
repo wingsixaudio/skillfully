@@ -1500,6 +1500,33 @@ async def main():
         await owner.click("#besideClose")
         await owner.set_viewport_size({"width": 390, "height": 844})
 
+        # A countdown tied to a value counts to the time that value holds, and shows a dash while it holds none.
+        await admin("/admin/api/screen/connections", {"id": "canvas", "drivers": ["sim-console", "sim-switch", lamp_id, "sim-plan"], "confirm": OWNER_PIN})
+        with open(os.path.join(canvas_dir, "times.json"), "w") as f:
+            json.dump({"kind": "canvas", "name": "Times", "pages": [{"name": "One", "pieces": [
+                {"type": "countdown", "at": [1, 1, 4, 2], "title": "Next", "until": {"key": "plan/time/next/starts", "device": "sim-plan"}},
+                {"type": "countdown", "at": [1, 3, 4, 2], "title": "Ends", "until": {"key": "plan/time/now/ends", "device": "sim-plan"}}]}]}, f)
+        await owner.goto(base + "/s/canvas")
+        tv = owner.frame_locator("#screen")
+        await tv.locator('#switchList [data-id="times"]').wait_for(state="attached", timeout=10000)
+        await choose(tv, "times"); await tv.locator("#board .countdown .num").first.wait_for()
+        counting = re.compile(r"^\+?\d+:\d\d(:\d\d)?$")
+        shown = ""
+        for _ in range(60):
+            shown = await tv.locator("#board .countdown .num").first.inner_text()
+            if counting.match(shown): break
+            await owner.wait_for_timeout(100)
+        again = shown
+        for _ in range(30):
+            again = await tv.locator("#board .countdown .num").first.inner_text()
+            if again != shown: break
+            await owner.wait_for_timeout(100)
+        check("a countdown tied to a value counts down to the time the device holds", bool(counting.match(shown)) and not shown.startswith("+") and again != shown and bool(counting.match(again)), f"{shown} {again}")
+        # The simulated plan is between times unless this happens to run during one, so the second has nothing to count to.
+        ends = await tv.locator("#board .countdown .num").nth(1).inner_text()
+        check("while the device holds no time it shows a dash, and counts when it holds one", ends == "—" or bool(counting.match(ends)), ends)
+        if shots: await owner.screenshot(path=f"{shots}/22-countdown-to-a-value.png")
+
         sam_screens = [s["id"] for s in (await (await sam_ctx.request.get(base + "/auth/me")).json()).get("screens", [])]
         check("someone who was not given the ability has no Ask screen", "ask" not in sam_screens and len(sam_screens) > 0, str(sam_screens))
 
