@@ -321,7 +321,7 @@ Deno.test("a screen whose words about its documents are too long is refused by n
   const { DOCUMENT_FILE_MAX, inspectPlugin } = await import("../core/plugins.ts");
   const { Capabilities, CAPABILITIES_DIR } = await import("../core/capabilities.ts");
   const capabilities = await Capabilities.load(CAPABILITIES_DIR);
-  const from = new URL("../plugins/canvas", import.meta.url).pathname;
+  const from = `${ROOT}/plugins/canvas`;
   // Canvas as it is passes, with room to grow.
   const about = await Deno.readTextFile(`${from}/README.md`);
   assert(new TextEncoder().encode(about).length <= DOCUMENT_FILE_MAX.about);
