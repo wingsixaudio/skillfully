@@ -13,6 +13,19 @@ export type Namer = (at: At) => string;
 export const shown = (v: Value): string =>
   typeof v === "boolean" ? (v ? "on" : "off") : typeof v === "string" ? `"${v}"` : String(v);
 const seconds = (n: number): string => (n === 1 ? "1 second" : `${n} seconds`);
+/** A length of time in the largest unit that says it exactly: 360 is 6 minutes, 90 is 90 seconds. */
+function span(n: number): string {
+  for (
+    const [size, one, many] of [[86400, "day", "days"], [3600, "hour", "hours"], [
+      60,
+      "minute",
+      "minutes",
+    ]] as const
+  ) {
+    if (n >= size && n % size === 0) return `${n / size} ${n / size === 1 ? one : many}`;
+  }
+  return seconds(n);
+}
 const HOW: Record<string, string> = {
   is: "is",
   is_not: "is not",
@@ -57,6 +70,10 @@ export function triggerWords(t: CTrigger, name: Namer): string {
       return `${name(t.at)} changes`;
     case "at":
       return `the clock reaches ${clock(t.minute)}${onDays(t.days)}`;
+    case "time":
+      return t.offset === 0
+        ? `it is the time of ${name(t.at)}`
+        : `it is ${span(Math.abs(t.offset))} ${t.offset < 0 ? "before" : "after"} ${name(t.at)}`;
     default:
       return conditionWords(t.cond, name) + (t.for !== undefined ? ` for ${seconds(t.for)}` : "");
   }

@@ -31,6 +31,8 @@ export type CTrigger =
   | { how: "rises" | "falls"; at: At; mark: number; within?: number }
   | { how: "becomes"; at: At; value: Value }
   | { how: "changes"; at: At }
+  /** A moment so many seconds from the date and time a value holds. Before it when `offset` is below 0. */
+  | { how: "time"; at: At; offset: number }
   | { how: "holds"; cond: CCond; for?: number }
   /** A minute of the day, in minutes after midnight, on these days of the week (0 is Sunday). */
   | { how: "at"; minute: number; days?: number[] };
@@ -360,6 +362,11 @@ export function compile(
     if ("becomes" in t) {
       fits(`${where}.becomes`, at, kind, t.becomes);
       return { how: "becomes", at, value: t.becomes };
+    }
+    if ("before" in t || "after" in t) {
+      // Only the value itself shows whether it is a date and time. What can be said here is that it is text.
+      if (kind !== "text") say(where, `${at.key} is not text, so it cannot hold a date and time`);
+      return { how: "time", at, offset: "before" in t ? -t.before : (t as { after: number }).after };
     }
     return { how: "changes", at };
   });

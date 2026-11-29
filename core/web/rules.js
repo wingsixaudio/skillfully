@@ -93,6 +93,7 @@ function notInForm(rule) {
   for (const t of rule.when || []) {
     if (t && "holds" in t && !isPlain(t.holds)) return "a trigger with several conditions";
     if (t && "within" in t) return "a trigger with a time limit";
+    if (t && ("before" in t || "after" in t)) return "a trigger before or after a time";
   }
   const inSteps = (list) => {
     for (const s of list || []) {

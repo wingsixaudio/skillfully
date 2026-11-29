@@ -150,6 +150,12 @@ when   up to 8 triggers. Any one fires the rule. Leave "when" out for a rule tha
                                             moment it becomes true
   { "at": "08:45", "days": ["sun"] }        the hub's clock reaches that minute. Days are sun, mon, tue,
                                             wed, thu, fri, sat. Without "days", every day
+  { "key": K, "before": 360 }               360 seconds before the date and time that value holds. K is a
+                                            text value holding a date and time. "after" in place of
+                                            "before" for so long after it. It follows the value: when the
+                                            time moves, so does the moment, and it fires once for each
+                                            time. If the hub notices late but before the time itself, it
+                                            runs after a short wait in which a person can cancel
   A trigger fires only when it goes from false to true. Starting the hub, turning the rule on, or a device
   coming back fires nothing. A schedule that passes while the hub is off is not run late.
 

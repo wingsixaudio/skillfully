@@ -637,6 +637,18 @@
             "within": {
               "type": "number",
               "exclusiveMinimum": 0
+            },
+            "before": {
+              "description": "Seconds before or after the date and time the value holds.",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2592000
+            },
+            "after": {
+              "description": "Seconds before or after the date and time the value holds.",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2592000
             }
           },
           "oneOf": [
@@ -670,6 +682,22 @@
               ],
               "properties": {
                 "changes": true
+              }
+            },
+            {
+              "required": [
+                "before"
+              ],
+              "properties": {
+                "before": true
+              }
+            },
+            {
+              "required": [
+                "after"
+              ],
+              "properties": {
+                "after": true
               }
             }
           ]

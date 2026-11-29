@@ -721,6 +721,18 @@ function drawAutomations(a) {
     if (v.stopped) {
       item.append(el("p", { className: "msg bad", textContent: "Stopped by the hub: " + v.stopped }));
     }
+    if (v.late) {
+      // It missed its moment and runs shortly. Someone looking at this page can call it off.
+      const left = Math.max(0, Math.round((new Date(v.late) - Date.now()) / 1000));
+      const note = el("p", { className: "msg bad", textContent: "Running late in " + left + " s. " });
+      const stop = button(
+        "Cancel",
+        async () => done(await call("/admin/api/automation/late/cancel", { id: v.id })),
+      );
+      stop.dataset.late = v.id;
+      note.append(stop);
+      item.append(note);
+    }
     if (v.missing.length) {
       item.append(el("p", { className: "msg bad", textContent: "Waiting for: " + v.missing.join(", ") }));
     }
