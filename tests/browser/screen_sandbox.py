@@ -1775,6 +1775,8 @@ async def main():
         await owner.get_by_role("button", name="Remove Sea").click()
         await owner.locator("#themeMsg", has_text="Removed.").wait_for()
         await owner.wait_for_function("(was) => getComputedStyle(document.body).backgroundColor === was", arg=dark)
+        # The colors change as soon as the hub answers. The list is drawn again a moment after.
+        await owner.wait_for_function("() => document.querySelectorAll('#themes .theme').length === 2 && document.querySelector('#themes input:checked')?.value === 'dark'")
         check("removing the one in use puts the hub back in its own colors", await owner.locator("#themes .theme").count() == 2 and await owner.locator("#themes input:checked").get_attribute("value") == "dark")
 
         # --- A control is tall enough for a finger on a touch screen, and keeps its compact size for a mouse ---

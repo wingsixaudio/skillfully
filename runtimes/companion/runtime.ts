@@ -15,7 +15,6 @@ export const companion: Runtime = {
   // A Companion module expects to read its own package.
   readsOwnFolder: true,
   bundled: true,
-  settingsComeLater: true,
   launch: ({ manifest, dir }) => ({
     program: BRIDGE,
     args: [

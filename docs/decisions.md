@@ -325,9 +325,16 @@ package a superuser picks, and throws it away unless it matches the list's check
 advance becomes the device's starting permission. Everything else is still asked. Being in the store does not
 take a device out of Listen, and does not skip the superuser's PIN.
 
-**A grant can wait on a setting.** `{host}:9999` means the address a superuser types in. A Companion module
-can only say what settings it takes once it is running, so it starts with such a grant giving nothing, and
-gets it when the setting is filled in.
+**A grant can wait on a setting.** `{host}:9999` means the address a superuser types in. A driver can only say
+what settings it takes once it is running, so it starts with such a grant giving nothing, and gets it when the
+setting is filled in. That holds for every driver. It used to hold for Companion modules only, and a driver
+written for the hub was not started until its address was known, which left it with no way to show the form
+the address is typed into. A setting filled in with something that is not an address is still a reason not to
+start.
+
+**A driver is told when its mode changes.** The hub sends no command in Listen, whatever the driver does. The
+helper now passes the change on, so a driver for a real device can hold itself to the same rule where it
+matters most: nothing that changes the device leaves it while it is in Listen.
 
 **Everything in the store's list is treated as data.** An entry whose package would be fetched from anywhere
 but beside the list, whose grants are not ones the contract knows, or whose source is not a pinned commit is

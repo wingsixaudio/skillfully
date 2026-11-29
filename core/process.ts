@@ -52,20 +52,21 @@ export interface Held {
   granted: string[];
 }
 
-/** Turn what a driver was granted into real host:port pairs, filling {placeholders} from its settings. */
+/**
+ * Turn what a driver was granted into real host:port pairs, filling {placeholders} from its settings.
+ * A grant that waits on a setting gives nothing until the setting is filled in. The driver still starts:
+ * that is how it gets to say what settings it takes, and to tell people which one is missing.
+ */
 export function resolveNetwork(
   granted: string[],
   settings: Record<string, unknown>,
-  opts: { id?: string; settingsComeLater?: boolean } = {},
+  opts: { id?: string } = {},
 ): string[] {
   const who = opts.id ?? "this plugin";
+  const empty = (v: unknown) => v === undefined || v === null || v === "";
   const fill = (part: string, what: "host" | "port"): string => {
     const m = /^\{(.+)\}$/.exec(part);
-    const value = m ? settings[m[1]] : part;
-    if (value === undefined || value === null || value === "") {
-      throw new Error(`${who}: setting ${m?.[1]} is needed for its network permission but is not set`);
-    }
-    const text = String(value);
+    const text = String(m ? settings[m[1]] : part);
     if (what === "host" && !HOST.test(text)) throw new Error(`${who}: ${text} is not a valid host`);
     if (what === "port" && !(/^[0-9]{1,5}$/.test(text) && Number(text) >= 1 && Number(text) <= 65535)) {
       throw new Error(`${who}: ${text} is not a valid port`);
@@ -75,14 +76,9 @@ export function resolveNetwork(
   return granted.flatMap((entry) => {
     if (entry === "lan") return LAN;
     if (entry === "listen") return LISTEN;
+    const waits = [...entry.matchAll(/\{([A-Za-z][A-Za-z0-9]*)\}/g)].some((m) => empty(settings[m[1]]));
+    if (waits) return [];
     const i = entry.lastIndexOf(":");
-    if (opts.settingsComeLater) {
-      const waits = [...entry.matchAll(/\{([A-Za-z][A-Za-z0-9]*)\}/g)].some((m) => {
-        const v = settings[m[1]];
-        return v === undefined || v === null || v === "";
-      });
-      if (waits) return [];
-    }
     return [`${fill(entry.slice(0, i), "host")}:${fill(entry.slice(i + 1), "port")}`];
   });
 }
@@ -98,10 +94,7 @@ export function denoArgs(
   const runtime = runtimeOf(manifest);
   const net = [
     `127.0.0.1:${gatewayPort}`,
-    ...resolveNetwork(held.granted, held.settings, {
-      id: manifest.id,
-      settingsComeLater: runtime.settingsComeLater,
-    }),
+    ...resolveNetwork(held.granted, held.settings, { id: manifest.id }),
   ];
   const run = runtime.launch?.({ manifest, dir });
   return [

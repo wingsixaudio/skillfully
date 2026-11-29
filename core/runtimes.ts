@@ -23,12 +23,6 @@ export interface Runtime {
   readsOwnFolder?: boolean;
   /** The entry is one built file loaded by the hub's program, so it has no imports of its own to read first. */
   bundled?: boolean;
-  /**
-   * A plugin of this kind only says what settings it takes once it is running. So it has to be able to
-   * start before they are filled in: a grant that waits on a setting gives it nothing until then,
-   * where for an ordinary plugin it is a reason not to start.
-   */
-  settingsComeLater?: boolean;
   /** Packages of this kind that a hub can take in as they are. */
   packages?: {
     /** What such a package is called, as in "this is not ...". */

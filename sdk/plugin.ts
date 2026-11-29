@@ -29,6 +29,11 @@ export interface PluginHandlers {
   fullState(): Values;
   /** Set values on the device and answer with what it read back. */
   command(set: Values): CommandOutcome | Promise<CommandOutcome>;
+  /**
+   * Called when a superuser changes the mode. For information: in Listen mode the hub sends no command
+   * anyway. A driver can use it to hold itself to the same rule at the device.
+   */
+  mode?(mode: Mode): void;
   /** Called on shutdown. Close the device connection here. */
   stop?(): void | Promise<void>;
 }
@@ -105,6 +110,7 @@ export function runPlugin(identity: { id: string; version: string }, handlers: P
         break;
       }
       case "mode":
+        handlers.mode?.(m.mode);
         break;
       case "shutdown":
         clearInterval(beat);

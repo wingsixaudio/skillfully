@@ -55,7 +55,9 @@ Deno.test("the broken-manifest fixture is refused with a reason", async () => {
 Deno.test("network permissions are filled from settings and cannot be widened through them", () => {
   const m = ["{host}:2223", "time.example.org:123"];
   assertEquals(resolveNetwork(m, { host: "192.168.1.50" }), ["192.168.1.50:2223", "time.example.org:123"]);
-  assertThrows(() => resolveNetwork(m, {}), Error, "is not set");
+  // A grant that waits on a setting gives nothing yet. The driver still starts, and says what it needs.
+  assertEquals(resolveNetwork(m, {}), ["time.example.org:123"]);
+  assertEquals(resolveNetwork(m, { host: "" }), ["time.example.org:123"]);
   // A setting must not be able to smuggle in a second host.
   assertThrows(() => resolveNetwork(m, { host: "192.168.1.50,evil.example.com" }), Error, "not a valid host");
   assertThrows(() => resolveNetwork(m, { host: "0.0.0.0/0" }), Error, "not a valid host");

@@ -4,7 +4,7 @@ import { assert, assertEquals } from "./assert.ts";
 import type { DriverManifest } from "../contract/mod.ts";
 import { PluginHost } from "../core/host.ts";
 import { loadManifest, PluginGateway } from "../core/process.ts";
-import { board, FIXTURES, hubWith, ofType, ROOT, SIM, until } from "./helpers.ts";
+import { board, FIXTURES, hubWith, ofType, OWNER_PIN, ROOT, SIM, until } from "./helpers.ts";
 
 Deno.test("a plugin that declares nothing can reach nothing but the hub", async () => {
   // Something for the rogue to find: a real database file and another local service.
@@ -150,6 +150,52 @@ Deno.test("a plugin reaches the device address it declared, and only that one", 
   await hub.stop();
   device.close();
   somethingElse.close();
+});
+
+Deno.test("a driver starts before its address is typed in, holding nothing, and connects once it is", async () => {
+  const device = Deno.listen({ hostname: "127.0.0.1", port: 0 });
+  (async () => {
+    for await (const c of device) c.close();
+  })();
+  const port = (device.addr as Deno.NetAddr).port;
+  const hub = await hubWith([{ dir: `${FIXTURES}/reacher`, mode: "listen", settings: {} }]);
+  const host = () => hub.hosts.get("reacher")!;
+  const started = () => ofType(hub, "skillfully.plugin.started").filter((e) => e.subject === "reacher");
+
+  // It runs, so it can say what settings it takes and which are missing. The grant that waits on them is
+  // not on its command line at all.
+  await until("it says what settings it takes", () => !!host().settingsForm);
+  await until("it says what is missing", () => host().health.status === "down");
+  assertEquals(host().health.reason, "Settings incomplete. Type the device's address.");
+  assertEquals(started().at(-1)!.data.network, []);
+  assertEquals(ofType(hub, "skillfully.plugin.failed"), []);
+
+  // Typed in by a superuser, the address is what it holds, and nothing more.
+  const saved = await hub.post("/admin/api/driver/settings", {
+    id: "reacher",
+    settings: { host: "127.0.0.1", port, undeclaredPort: port + 1 },
+  }, hub.owner);
+  assert(saved.body.ok, JSON.stringify(saved.body));
+  const reach = () => ofType(hub, "skillfully.plugin.event").find((e) => e.data.name === "reach");
+  await until("it reaches the device", () => !!reach());
+  assertEquals((reach()!.data.detail as { declared: string }).declared, "reached");
+  assertEquals(started().at(-1)!.data.network, [`127.0.0.1:${port}`]);
+
+  // It hears a change of mode, so it can hold itself to Listen at the device as well.
+  assert(
+    (await hub.post("/admin/api/driver/mode", { id: "reacher", mode: "act", confirm: OWNER_PIN }, hub.owner))
+      .body.ok,
+  );
+  const heard = () => ofType(hub, "skillfully.plugin.event").find((e) => e.data.name === "mode");
+  await until("it hears the mode", () => !!heard());
+  assertEquals(heard()!.data.detail, { mode: "act" });
+
+  // A setting that is filled in with something that is not an address is still a reason not to start.
+  await hub.post("/admin/api/driver/settings", { id: "reacher", settings: { host: "0.0.0.0/0" } }, hub.owner);
+  await until("it is refused", () => ofType(hub, "skillfully.plugin.failed").length > 0);
+  assert(String(ofType(hub, "skillfully.plugin.failed").at(-1)!.data.message).includes("not a valid host"));
+  await hub.stop();
+  device.close();
 });
 
 Deno.test("the repository's own plugins declare no network access beyond the hub", async () => {
