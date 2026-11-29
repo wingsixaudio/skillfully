@@ -965,3 +965,19 @@ button.pick-row small {
 .found .row {
   margin-top: 8px;
 }
+/* On a touch screen every control is tall enough for a finger: 44 px. A mouse keeps the compact sizes above. */
+@media (pointer: coarse) {
+  button.small,
+  button.chip,
+  .rule-days button.chip,
+  .rule-row input,
+  .rule-row select,
+  .rule-list > select,
+  .rule-row button,
+  .rule-menu button {
+    min-height: 44px;
+  }
+  .rule-days button.chip {
+    min-width: 44px;
+  }
+}

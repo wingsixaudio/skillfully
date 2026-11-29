@@ -4,7 +4,7 @@ body {
   height: 100%;
   background: var(--chassis);
   color: var(--text);
-  font-family: "Montserrat",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font-family: var(--font);
 }
 body {
   display: flex;
@@ -110,5 +110,13 @@ iframe {
 @media (prefers-reduced-motion: reduce) {
   #unfull {
     transition: none;
+  }
+}
+/* On a touch screen every control is tall enough for a finger: 44 px. A mouse keeps the compact sizes above. */
+@media (pointer: coarse) {
+  #full,
+  #unfull {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
