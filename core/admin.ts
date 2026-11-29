@@ -25,6 +25,7 @@ import { networkNotes, type Package, readPackage } from "./packages.ts";
 import type { Origin } from "./registry.ts";
 import type { Screens } from "./screens.ts";
 import type { Store, StoreModule } from "./store.ts";
+import type { Themes } from "./themes.ts";
 
 const UPLOAD_MAX = 64 * 1024 * 1024;
 const UPLOAD_KEPT_MS = 10 * 60 * 1000;
@@ -76,6 +77,8 @@ export interface AdminDeps {
   store: Store;
   /** Whether any plugin, of any kind, already has this id. */
   taken: (id: string) => boolean;
+  /** The colours the hub can be shown in. */
+  themes: Themes;
 }
 
 export function adminApi(deps: AdminDeps) {
@@ -92,6 +95,7 @@ export function adminApi(deps: AdminDeps) {
     rules,
     screens,
     store,
+    themes,
     updates,
   } = deps;
   /** The package each superuser is looking at, checked but not yet added. One each, for a few minutes. */
@@ -243,6 +247,9 @@ export function adminApi(deps: AdminDeps) {
       found: links.offered(),
       roles: accounts.roles(),
       policy: accounts.policy(),
+      // The colours the hub can be shown in, each with every colour as it would be seen, and the one in use.
+      themes: themes.list(),
+      theme: themes.chosen.id,
       canAdd: devices.canAdd,
       drivers: [...devices.hosts.values()].map((h) => {
         const record = devices.record(h.id);
@@ -629,6 +636,9 @@ export function adminApi(deps: AdminDeps) {
       }
       case "policy":
         return (await sure()) ?? outcome(accounts.setPolicy(me.id, b.policy));
+      // Which colours the hub is shown in. It hands out nothing and is undone by choosing again.
+      case "theme":
+        return outcome(themes.choose(b.theme, me.id));
 
       // --- Rules. Writing one proposes it. Approving it is what lets it run, so that is confirmed. ---
       case "automation/save": {

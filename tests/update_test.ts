@@ -22,6 +22,7 @@ const WHAT = [
   "plugins",
   "runtimes",
   "sdk",
+  "themes",
   "launcher",
   "deno.json",
   "deno.lock",

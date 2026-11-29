@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:skillfully:contract:1:theme",
+  "title": "Skillfully theme, contract 1",
+  "description": "A theme is other values for the hub's colours: a name, which way round it is, and a colour for each name it changes. It holds no code and no styles, so the most a theme can do is recolour. The hub also checks that words can still be read on what they sit on; that check is in core/themes.ts and `deno task check-theme` runs it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "scheme",
+    "colors"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,30}$",
+      "description": "What the hub keeps the choice by. Lowercase letters, digits and hyphens."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "pattern": "^[^\\u0000-\\u001f<>]+$",
+      "description": "The name a person sees when choosing."
+    },
+    "scheme": {
+      "enum": [
+        "dark",
+        "light"
+      ],
+      "description": "Whether the surfaces are dark with light words, or light with dark words. The browser draws its own parts, such as scroll bars, to match."
+    },
+    "colors": {
+      "type": "object",
+      "description": "A colour for each name this theme changes. A name left out keeps the hub's own value.",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "chassis": {
+          "$ref": "#/$defs/color",
+          "description": "The page behind everything."
+        },
+        "panel": {
+          "$ref": "#/$defs/color",
+          "description": "A card or a sheet on the page."
+        },
+        "well": {
+          "$ref": "#/$defs/color",
+          "description": "An area set into a panel."
+        },
+        "rail": {
+          "$ref": "#/$defs/color",
+          "description": "A line between things."
+        },
+        "text": {
+          "$ref": "#/$defs/color",
+          "description": "Words."
+        },
+        "dim": {
+          "$ref": "#/$defs/color",
+          "description": "Quieter words: labels and hints."
+        },
+        "accent": {
+          "$ref": "#/$defs/color",
+          "description": "The one colour that means \"this one\": what to press, what is on, where you are."
+        },
+        "on-accent": {
+          "$ref": "#/$defs/color",
+          "description": "Words on the accent, or on ok, warn, bad or info when one of them is the background."
+        },
+        "ok": {
+          "$ref": "#/$defs/color",
+          "description": "Working, or done."
+        },
+        "warn": {
+          "$ref": "#/$defs/color",
+          "description": "Look at this."
+        },
+        "bad": {
+          "$ref": "#/$defs/color",
+          "description": "Not working, or refused."
+        },
+        "info": {
+          "$ref": "#/$defs/color",
+          "description": "Worth knowing, and nothing is wrong."
+        },
+        "scrim": {
+          "$ref": "#/$defs/color",
+          "description": "The dimming behind a dialog. May be see-through."
+        },
+        "shadow": {
+          "$ref": "#/$defs/color",
+          "description": "Under anything that floats. May be see-through."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "color": {
+      "type": "string",
+      "pattern": "^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+      "description": "A colour as # and 3, 4, 6 or 8 hex digits. No other way of writing a colour is taken."
+    }
+  }
+}

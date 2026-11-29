@@ -6,8 +6,15 @@
 
    A name says what a colour is for, not what it looks like, so that a theme can be another set of values
    for these same names and nothing more. Where a shade between two of them is needed, mix it from them
-   with color-mix() where it is used, so it follows whatever values are in force. */
+   with color-mix() where it is used, so it follows whatever values are in force.
+
+   These values are the Dark theme, which is the hub's own. When another theme is chosen in Settings the
+   hub serves this file with that theme's values after it (core/themes.ts), so nothing that links this
+   file has to know. Each colour is written as # and its digits, which is the one form a theme may use. */
 :root {
+  /* Which way round the browser's own parts are: its scroll bars and the insides of its controls. */
+  color-scheme: dark;
+
   /* Surfaces, from the back forward. */
   --chassis: #000; /* the page behind everything */
   --panel: #121214; /* a card or a sheet on the page */
@@ -29,8 +36,8 @@
   --info: #60a5fa;
 
   /* Depth. */
-  --scrim: rgba(0, 0, 0, 0.7); /* the dimming behind a dialog */
-  --shadow: #000a; /* under anything that floats */
+  --scrim: #000000b3; /* the dimming behind a dialog */
+  --shadow: #000000aa; /* under anything that floats */
 
   --font: "Montserrat", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }

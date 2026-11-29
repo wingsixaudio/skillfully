@@ -1,6 +1,6 @@
 # Contributing
 
-There are four things you can add. None needs a change to the hub.
+There are five things you can add. None needs a change to the hub.
 
 | I want to...                 | Write a...                  | You need to know                                     |
 | ---------------------------- | --------------------------- | ---------------------------------------------------- |
@@ -8,6 +8,7 @@ There are four things you can add. None needs a change to the hub.
 | Connect a specific device    | [Driver](#a-driver)         | The device's protocol, and TypeScript or JavaScript  |
 | Give people something to tap | [Screen](#a-screen)         | HTML, and whatever else you like to build pages with |
 | Teach an agent a job         | [Skill](#a-skill)           | How to write the job down clearly                    |
+| Change how the hub looks     | [Theme](#a-theme)           | Which colours you want                               |
 
 Every plugin is a folder in `plugins/` with a `plugin.json`. Check it with
 `deno task check-plugin plugins/<your-plugin>`, which tells you exactly what the hub would say. Then run
@@ -170,9 +171,9 @@ button {
 ```
 
 `core/web/tokens.css` lists the names and says what each is for. A screen that uses them looks like the hub
-around it, and follows the hub when its colours change. For a shade between two, mix them:
-`color-mix(in srgb, var(--panel), var(--accent) 18%)`. A test fails for a screen in this repository that
-writes a colour of its own.
+around it, and follows whichever [theme](#a-theme) is chosen with nothing more to do. For a shade between two,
+mix them: `color-mix(in srgb, var(--panel), var(--accent) 18%)`. A test fails for a screen in this repository
+that writes a colour of its own.
 
 When you show a value after setting it, show the `value` from the `ack`. That is what the device holds, which
 may differ from what was asked.
@@ -187,6 +188,22 @@ A skill is a folder with a `SKILL.md` in the open [Agent Skills](https://agentsk
 3. Write the steps the way you would brief a careful new volunteer. Say what to read, what to conclude, and
    what never to do.
 4. If the skill changes anything, say where it must stop and ask a person.
+
+## A theme
+
+A theme is one JSON file in `themes/`: a colour for each name it changes. It holds no code and no styles.
+
+1. Copy `themes/light.json` and name the copy for its `id`.
+2. Give it a `title`, say whether it is `dark` or `light`, and set the colours. Each is `#` and hex digits.
+   `core/web/tokens.css` says what each name is for.
+3. Run `deno task check-theme themes/<your-theme>.json`. It says how readable each pair of colours is.
+
+The hub refuses a theme whose words would be hard to read: text on each surface, words on the accent and on
+each state colour, and the accent and each state on each surface. The check tells you which pair and by how
+much. A name you leave out keeps the hub's own value, but a theme in this repository sets every one, so a
+later change to the hub's own colours cannot spoil it.
+
+To see it, run `deno task hub` and choose it in Settings, under Appearance.
 
 ## How a change lands
 
