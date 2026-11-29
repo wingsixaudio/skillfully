@@ -1619,6 +1619,56 @@ async def main():
         sam_screens = [s["id"] for s in (await (await sam_ctx.request.get(base + "/auth/me")).json()).get("screens", [])]
         check("someone who was not given the ability has no Ask screen", "ask" not in sam_screens and len(sam_screens) > 0, str(sam_screens))
 
+        # --- Appearance: a theme is other values for the hub's colours, chosen once for the hub and every screen ---
+        ground = "(b) => getComputedStyle(b).backgroundColor"
+        await owner.goto(base + "/admin/hub"); await owner.wait_for_selector("#themes .theme")
+        offered = await owner.locator("#themes .theme-pick").all_inner_texts()
+        check("Settings offers the hub's own theme first and the ones that ship with it", [t.strip() for t in offered] == ["Dark", "Light"] and await owner.locator("#themes input:checked").get_attribute("value") == "dark", str(offered))
+        dark = await owner.locator("body").evaluate(ground)
+        samples = await owner.evaluate("() => [...document.querySelectorAll('#themes .sample')].map((s) => getComputedStyle(s).backgroundColor)")
+        check("each theme is shown as a sample in its own colours, whichever is in use", len(set(samples)) == 2 and samples[0] == dark, str(samples))
+        if shots: await owner.locator("#secLook").screenshot(path=f"{shots}/27-appearance.png")
+        await owner.locator("#themes .theme", has_text="Light").click()
+        await owner.locator("#themeMsg", has_text="Saved.").wait_for()
+        await owner.wait_for_function("(was) => getComputedStyle(document.body).backgroundColor !== was", arg=dark)
+        light = await owner.locator("body").evaluate(ground)
+        check("choosing one changes the page at once, with no reload", light == "rgb(236, 236, 239)" and light == samples[1], light)
+        check("and the browser is told which way round it is, for its own scroll bars and controls", await owner.evaluate("() => getComputedStyle(document.documentElement).colorScheme") == "light")
+        if shots:
+            await owner.screenshot(path=f"{shots}/27b-settings-light.png", full_page=True)
+            for name, where in [("home", "/admin"), ("devices", "/admin/devices"), ("people", "/admin/people"), ("automations", "/admin/automations"), ("screens", "/admin/screens")]:
+                await owner.goto(base + where); await owner.wait_for_timeout(700)
+                await owner.screenshot(path=f"{shots}/28-light-{name}.png", full_page=True)
+        # A screen is in a sandbox and links one file of the hub's. That file now carries the chosen colours.
+        await owner.goto(base + "/s/controls")
+        lf = owner.frame_locator("#screen")
+        await lf.locator(".lines div").first.wait_for(timeout=10000)
+        check("a screen follows the theme with nothing of its own to change", await lf.locator("body").evaluate(ground) == light, await lf.locator("body").evaluate(ground))
+        if shots: await owner.screenshot(path=f"{shots}/29-light-controls.png", full_page=True)
+        await owner.goto(base + "/s/canvas")
+        await owner.frame_locator("#screen").locator("#board").wait_for(timeout=10000)
+        check("so does a screen that draws a board", await owner.frame_locator("#screen").locator("body").evaluate(ground) != dark)
+        if shots:
+            await owner.wait_for_timeout(700); await owner.screenshot(path=f"{shots}/29b-light-canvas.png")
+        # Everyone's pages are the hub's: Sam's change on the next load, and so does the page for signing in.
+        theirs = await sam_ctx.new_page()
+        await theirs.goto(base + "/"); await theirs.wait_for_load_state("networkidle")
+        check("someone else's page is in the chosen theme the next time it loads", await theirs.locator("body").evaluate(ground) == light)
+        if shots: await theirs.screenshot(path=f"{shots}/29c-light-sam.png")
+        await theirs.close()
+        out_ctx = await b.new_context(**phone); out = await out_ctx.new_page()
+        await out.goto(base + "/signin"); await out.wait_for_selector("#go")
+        check("and the sign-in page, before anyone has said who they are", await out.locator("body").evaluate(ground) == light)
+        if shots: await out.screenshot(path=f"{shots}/29d-light-signin.png")
+        await out_ctx.close()
+        r = await admin("/admin/api/theme", {"theme": "no-such-theme"})
+        check("a theme the hub does not have cannot be chosen", r.get("ok") is False and "not found" in r.get("message", "").lower(), str(r))
+        await owner.goto(base + "/admin/hub"); await owner.wait_for_selector("#themes .theme")
+        check("the choice is remembered", await owner.locator("#themes input:checked").get_attribute("value") == "light")
+        await owner.locator("#themes .theme", has_text="Dark").click()
+        await owner.wait_for_function("(was) => getComputedStyle(document.body).backgroundColor === was", arg=dark)
+        check("choosing Dark again puts the hub's own colours back", await owner.evaluate("() => getComputedStyle(document.documentElement).colorScheme") == "dark")
+
         # --- A control is tall enough for a finger on a touch screen, and keeps its compact size for a mouse ---
         tall = "(sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetParent).map((e) => Math.round(e.getBoundingClientRect().height))"
         await owner.set_viewport_size({"width": 390, "height": 844})

@@ -1,0 +1,22 @@
+{
+  "$schema": "../contract/v1/theme.schema.json",
+  "id": "light",
+  "title": "Light",
+  "scheme": "light",
+  "colors": {
+    "chassis": "#ececef",
+    "panel": "#ffffff",
+    "well": "#f4f4f5",
+    "rail": "#d4d4d8",
+    "text": "#18181b",
+    "dim": "#52525b",
+    "accent": "#b45309",
+    "on-accent": "#ffffff",
+    "ok": "#15803d",
+    "warn": "#a16207",
+    "bad": "#b91c1c",
+    "info": "#1d4ed8",
+    "scrim": "#00000080",
+    "shadow": "#00000033"
+  }
+}
