@@ -52,6 +52,12 @@ A **key** names one value: the capability, then the value's name within it.
 Keys are in the hub's words, never a vendor's. Numbers in a key count from 1. A value is a number, text, or
 true/false.
 
+A text value can say that it holds a time: `"format": "date-time"`. It is then a date and time with its
+offset, such as `2026-03-01T10:00:00-06:00`, or empty when there is none, and the hub does not take anything
+else for it. The definition says only what the value is. What to do with a time is up to whatever reads it: a
+screen shows it in the time zone of whoever is looking, a countdown counts to it, a rule runs before or after
+it.
+
 ## Driver manifest
 
 ```json

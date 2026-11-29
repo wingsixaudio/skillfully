@@ -692,6 +692,15 @@ it follows whatever values are in force. A screen may load that one file from th
 hub's; before this a screen could load only its own files, so each kept its own copy and would not have
 followed a change. A test fails if any stylesheet, page or script here holds a colour of its own.
 
+**A value can say it holds a time, and says nothing more.** A plan's times arrived as text and were shown as
+text: `2026-11-29T15:00:00Z` on a screen in a room where that is nine in the morning. A definition can now
+mark a text value `"format": "date-time"`. The hub then takes a date and time with its offset, or nothing, for
+that value, so whatever reads it can count on it. What a time is for is left to the reader: Canvas and
+Controls show it in the words and the time zone of whoever is looking, a countdown counts to it, a rule runs
+before or after it. Nothing here is about plans, and a screen has no list of which values are times. What is
+shown never depends on which day today is ("Sun 9:00 AM", never "tomorrow"), so it stays true while it sits on
+a screen.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

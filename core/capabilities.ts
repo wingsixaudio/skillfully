@@ -26,6 +26,10 @@ function option(options: Options, path: string): unknown {
 
 const KIND_OF: Record<string, ValueDef["kind"]> = { number: "number", string: "text", boolean: "boolean" };
 
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
+/** Is this one moment, the same everywhere: a date and a time with the offset they are in? */
+export const isInstant = (text: string): boolean => INSTANT.test(text) && !Number.isNaN(Date.parse(text));
+
 /** A name a driver may choose for one of its own values. It becomes one part of a key. */
 export const NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/;
 /** The longest options text a trigger may carry. */
@@ -187,6 +191,14 @@ export class Capabilities {
     }
     if (KIND_OF[typeof value] !== found.def.kind || (typeof value === "number" && !Number.isFinite(value))) {
       return { code: "invalid", message: `${found.def.title} must be a ${found.def.kind}` };
+    }
+    // Text that is said to hold a time holds one, or nothing. Whatever reads it can then count on that.
+    if (found.def.format === "date-time" && value !== "" && !isInstant(value as string)) {
+      return {
+        code: "invalid",
+        message:
+          `${found.def.title} must be a date and time with its offset, such as 2026-03-01T10:00:00-06:00, or empty`,
+      };
     }
     return null;
   }

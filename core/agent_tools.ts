@@ -284,6 +284,7 @@ export async function look(l: Looking, name: string, input: Record<string, unkno
           ...(kind.def.description ? { about: kind.def.description.slice(0, 240) } : {}),
           kind: kind.def.kind === "trigger" ? "button" : kind.def.kind,
           ...(kind.def.unit ? { unit: kind.def.unit } : {}),
+          ...(kind.def.format ? { holds: "a date and time with its offset, or empty" } : {}),
           ...(kind.min !== undefined ? { min: kind.min } : {}),
           ...(kind.max !== undefined ? { max: kind.max } : {}),
           ...(kind.def.kind === "trigger"

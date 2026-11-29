@@ -95,6 +95,8 @@ export interface ValueDef {
   /** A trigger is something to do. It holds no value, so nothing is read back. */
   kind: "number" | "text" | "boolean" | "trigger";
   unit?: string;
+  /** What a text value holds when it is more than words: a date and time with its offset, or empty. */
+  format?: "date-time";
   writable: boolean;
   /** Parts in braces that are names the driver chooses, not numbers. */
   names?: string[];

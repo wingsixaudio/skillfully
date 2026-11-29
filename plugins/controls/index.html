@@ -202,6 +202,24 @@
     (() => {
       const $ = (id) => document.getElementById(id);
       const toHub = (m) => parent.postMessage(m, "*");
+      // A date and time in the words and the time zone of whoever is looking: "Sun 9:00 AM" within six days
+      // either way, the date when it is further off. A screen has no library to share, so this is here too.
+      const DAY = 24 * 60 * 60 * 1000;
+      const year = (ms) => new Date(ms).getFullYear();
+      function timeWords(text, now = Date.now()) {
+        const at = Date.parse(text);
+        if (Number.isNaN(at)) return String(text);
+        const parts = Math.abs(at - now) < 6 * DAY
+          ? { weekday: "short" }
+          : { month: "short", day: "numeric", ...(year(at) === year(now) ? {} : { year: "numeric" }) };
+        return new Intl.DateTimeFormat(undefined, { ...parts, hour: "numeric", minute: "2-digit" }).format(at);
+      }
+      function timeInFull(text) {
+        const at = Date.parse(text);
+        return Number.isNaN(at)
+          ? ""
+          : new Intl.DateTimeFormat(undefined, { dateStyle: "full", timeStyle: "long" }).format(at);
+      }
       const el = (tag, props = {}, ...kids) => {
         const e = Object.assign(document.createElement(tag), props);
         e.append(...kids);
@@ -289,6 +307,7 @@
             kind: def.kind,
             writable: def.writable,
             unit: def.unit,
+            format: def.format,
             min: bound(plugin, key, def.min),
             max: bound(plugin, key, def.max),
           });
@@ -418,11 +437,14 @@
           row.append(ctl, said);
         } else {
           const text = el("span", { className: "value" });
-          show = (
-            v,
-          ) => (text.textContent =
-            (typeof v === "boolean" ? (v ? "On" : "Off") : v === "" || v == null ? "—" : String(v)) +
-            (item.unit ? " " + item.unit : ""));
+          const time = item.format === "date-time";
+          show = (v) => {
+            const none = v === "" || v == null;
+            text.textContent =
+              (typeof v === "boolean" ? (v ? "On" : "Off") : none ? "—" : time ? timeWords(v) : String(v)) +
+              (item.unit ? " " + item.unit : "");
+            text.title = time && !none ? timeInFull(v) : "";
+          };
           ctl.append(text);
           row.append(ctl, said);
         }

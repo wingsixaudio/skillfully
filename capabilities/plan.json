@@ -27,6 +27,7 @@
       "title": "Next occasion starts",
       "description": "When it starts, as a date and time with its offset, such as 2026-03-01T10:00:00-06:00. Empty when there is none.",
       "kind": "text",
+      "format": "date-time",
       "writable": false
     },
     {
@@ -34,6 +35,7 @@
       "title": "Plan updated",
       "description": "When the plan was last read from where it is kept, as a date and time. Empty when it never has been.",
       "kind": "text",
+      "format": "date-time",
       "writable": false
     },
     {
@@ -41,6 +43,7 @@
       "title": "Next time starts",
       "description": "When the next time on the plan starts, as a date and time. A plan can have several times: a rehearsal, a run-through, one service or more. This is the first that has not started. Empty when there is none.",
       "kind": "text",
+      "format": "date-time",
       "writable": false
     },
     {
@@ -48,6 +51,7 @@
       "title": "Next time ends",
       "description": "When that time ends. Empty when the plan does not say.",
       "kind": "text",
+      "format": "date-time",
       "writable": false
     },
     {
@@ -82,6 +86,7 @@
       "title": "Time under way ends",
       "description": "When the time that is under way ends. Empty between times, and when the plan does not say.",
       "kind": "text",
+      "format": "date-time",
       "writable": false
     },
     {
@@ -148,6 +153,7 @@
       "title": "Item started",
       "description": "When the item that is on began, as a date and time. Empty when nothing is on.",
       "kind": "text",
+      "format": "date-time",
       "writable": false
     },
     {
