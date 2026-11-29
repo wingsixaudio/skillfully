@@ -2,25 +2,84 @@
   "capability": "console",
   "version": 1,
   "title": "Soundboard",
-  "description": "A mixing console: inputs sent to buses at a level, and optionally panned. Inputs and buses count from 1.",
+  "description": "A mixing console: inputs sent to buses at a level, and optionally panned. Inputs and buses count from 1. A board can also offer each input's mute and fader, a switch on each send, and its own settings under its own names.",
   "options": {
     "type": "object",
     "additionalProperties": false,
-    "required": ["inputs", "buses", "level"],
+    "required": [
+      "inputs",
+      "buses",
+      "level"
+    ],
     "properties": {
-      "inputs": { "type": "integer", "minimum": 1, "maximum": 512 },
-      "buses": { "type": "integer", "minimum": 1, "maximum": 128 },
+      "inputs": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 512
+      },
+      "buses": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 128
+      },
       "level": {
         "description": "Range of a send level in dB. The minimum means off.",
         "type": "object",
         "additionalProperties": false,
-        "required": ["min", "max"],
+        "required": [
+          "min",
+          "max"
+        ],
         "properties": {
-          "min": { "type": "number", "maximum": 0 },
-          "max": { "type": "number", "minimum": 0 }
+          "min": {
+            "type": "number",
+            "maximum": 0
+          },
+          "max": {
+            "type": "number",
+            "minimum": 0
+          }
         }
       },
-      "pan": { "description": "True when sends can be panned.", "type": "boolean", "default": false }
+      "pan": {
+        "description": "True when sends can be panned.",
+        "type": "boolean",
+        "default": false
+      },
+      "mute": {
+        "description": "True when each input has a mute.",
+        "type": "boolean",
+        "default": false
+      },
+      "fader": {
+        "description": "Range of an input's fader in dB, when inputs have one. The minimum means off.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "min",
+          "max"
+        ],
+        "properties": {
+          "min": {
+            "type": "number",
+            "maximum": 0
+          },
+          "max": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      },
+      "sendOn": {
+        "description": "True when each send has a switch of its own, apart from its level.",
+        "type": "boolean",
+        "default": false
+      },
+      "own": {
+        "description": "True when the board reports settings of its own for each input, under its own names.",
+        "type": "boolean",
+        "default": false
+      }
     }
   },
   "values": [
@@ -29,7 +88,34 @@
       "title": "Input name",
       "kind": "text",
       "writable": false,
-      "bounds": { "input": "inputs" }
+      "bounds": {
+        "input": "inputs"
+      }
+    },
+    {
+      "key": "input/{input}/mute",
+      "title": "Mute",
+      "kind": "boolean",
+      "writable": true,
+      "when": "mute",
+      "bounds": {
+        "input": "inputs"
+      }
+    },
+    {
+      "key": "input/{input}/fader",
+      "title": "Fader",
+      "description": "The input's own level in dB. The minimum means off.",
+      "kind": "number",
+      "unit": "dB",
+      "writable": true,
+      "when": "fader",
+      "bounds": {
+        "input": "inputs"
+      },
+      "min": "fader.min",
+      "max": "fader.max",
+      "tolerance": 0.5
     },
     {
       "key": "input/{input}/bus/{bus}/level",
@@ -38,7 +124,10 @@
       "kind": "number",
       "unit": "dB",
       "writable": true,
-      "bounds": { "input": "inputs", "bus": "buses" },
+      "bounds": {
+        "input": "inputs",
+        "bus": "buses"
+      },
       "min": "level.min",
       "max": "level.max",
       "tolerance": 0.5
@@ -50,10 +139,40 @@
       "kind": "number",
       "writable": true,
       "when": "pan",
-      "bounds": { "input": "inputs", "bus": "buses" },
+      "bounds": {
+        "input": "inputs",
+        "bus": "buses"
+      },
       "min": -100,
       "max": 100,
       "tolerance": 1
+    },
+    {
+      "key": "input/{input}/bus/{bus}/on",
+      "title": "Send on",
+      "description": "Whether the send is switched on. A send that is off sends nothing, whatever its level says.",
+      "kind": "boolean",
+      "writable": true,
+      "when": "sendOn",
+      "bounds": {
+        "input": "inputs",
+        "bus": "buses"
+      }
+    },
+    {
+      "key": "input/{input}/own/{group}/{setting}",
+      "title": "Board's own setting",
+      "description": "A setting this make of board has that the hub has no shared name for, such as an EQ band or a compressor's model. Named and grouped as the board names and groups it, with its value as text, written the board's way. The hub passes it on and does not say what it means.",
+      "kind": "text",
+      "writable": true,
+      "when": "own",
+      "names": [
+        "group",
+        "setting"
+      ],
+      "bounds": {
+        "input": "inputs"
+      }
     }
   ]
 }
