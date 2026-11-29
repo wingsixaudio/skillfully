@@ -2,8 +2,9 @@
 
 import type { Runtime } from "../core/runtimes.ts";
 import { companion } from "./companion/runtime.ts";
+import { packages } from "./deno/package.ts";
 
 /** The ordinary kind: the entry is a program that speaks the contract itself. */
-const deno: Runtime = { name: "deno" };
+const deno: Runtime = { name: "deno", packages };
 
 export const RUNTIMES: Runtime[] = [deno, companion];

@@ -18,6 +18,15 @@ The first use is ear mixes for a band or production team. Nothing in the hub is 
 Every plugin is a folder with a `plugin.json`. The hub reads that file before it runs or serves anything from
 the folder.
 
+### A plugin as a package
+
+A plugin written for the hub's own contract can also arrive as a package: its folder, packed, with its
+`plugin.json` at the top (`runtimes/deno/package.ts`). Reading one runs none of it. It is written into the
+hub's data folder, checked like any plugin folder, and started in the same sandbox holding nothing until a
+superuser allows it. This is how a plugin kept in the store reaches a hub, and a person can add one from a
+file. Each runtime says what its own packages look like, so the hub's code for taking a package in is one path
+for all of them.
+
 ### Drivers the hub did not have to wait for
 
 A driver's manifest names what runs it. `deno` means the entry is a program that speaks the contract.

@@ -390,7 +390,10 @@ Deno.test("the installer refuses packages that are not what they claim, before a
     assert(message.includes(includes), `expected "${includes}", got "${message}"`);
   };
   try {
-    await refused({ "pkg/readme.txt": "hello" }, "this is not a Companion module package");
+    await refused(
+      { "pkg/readme.txt": "hello" },
+      "this is not a Skillfully plugin package or a Companion module package",
+    );
     await refused(
       { "pkg/companion/manifest.json": theirManifest(), "pkg/main.js": "", "pkg/../../escape.js": "" },
       "unsafe name",
@@ -417,7 +420,10 @@ Deno.test("the installer refuses packages that are not what they claim, before a
     let message = "";
     await unpacked(notZipped, dataDir).catch((e) => (message = (e as Error).message));
     await Deno.remove(notZipped);
-    assert(message.includes("not a Companion module package"), message);
+    assert(
+      message.includes("this is not a Skillfully plugin package or a Companion module package"),
+      message,
+    );
 
     let any = true;
     await Deno.stat(`${dataDir}/plugins`).catch(() => (any = false));
