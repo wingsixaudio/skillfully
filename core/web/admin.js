@@ -164,11 +164,27 @@ const input = (parent, id, label, props = {}) => {
 const confirmField = (parent) =>
   unlocked() ? null : input(parent, "confirm", "Your PIN or password", { type: "password", required: true });
 
-async function load() {
+// What the hub last said, as this page last drew it. The timer asks every few seconds, and a button that is
+// built again while a finger is on it never hears the tap. So on the timer the page is drawn again only
+// when something changed. Anything a person does here draws it again whatever the hub says.
+let drawnFrom = "";
+async function load(onTimer) {
   const r = await call("/admin/api/all");
   // A hub that is away for a moment is waited for where the person is, not left for the front page.
   if (r.away) return;
   if (!r.ok) return location.replace("/");
+  // How long the unlock has left counts down by itself, so only whether there is one counts as a change.
+  const said = JSON.stringify({ ...r, unlocked: !!r.unlocked });
+  const same = onTimer === true && said === drawnFrom;
+  drawnFrom = said;
+  if (same) {
+    unlockedUntil = r.unlocked ? Date.now() + r.unlocked * 1000 : 0;
+    drawLock();
+    // What a device reports is not part of that answer and moves all the time, so it is asked for by itself.
+    if (here().device && $("tryList")) drawTry(here().device);
+    if (here().place === "hub" && Date.now() - configDrawn > 15000) drawConfig(onTimer === true);
+    return;
+  }
   ({ people, roles, offered, drivers } = r);
   found = r.found || [];
   tags = r.tags || [];
@@ -191,7 +207,7 @@ async function load() {
   drawPolicy(r.policy);
   drawThemes(r.themes || [], r.theme);
   // Reading every file is more work than the rest of this, so it is done less often.
-  if (here().place === "hub" && Date.now() - configDrawn > 15000) drawConfig();
+  if (here().place === "hub" && Date.now() - configDrawn > 15000) drawConfig(onTimer === true);
 }
 
 function drawPeople() {
@@ -1815,9 +1831,14 @@ function drawAgent(a) {
   );
 }
 
-async function drawConfig() {
+let configFrom = "";
+async function drawConfig(onTimer) {
   configDrawn = Date.now();
   const r = await call("/admin/api/config");
+  // As for the rest of the page: on the timer it is drawn again only when something changed.
+  const said = JSON.stringify(r);
+  if (onTimer === true && said === configFrom) return;
+  configFrom = said;
   $("secConfig").hidden = !r.ok || !r.on;
   if (!r.ok || !r.on) return;
   $("configWhere").textContent = "Each device's configuration is also stored as a file in " +
@@ -2018,6 +2039,7 @@ function drawDrivers() {
 // A few live rows of what a device reports, and its plain "do this" actions. Asked for again whenever the
 // page is, so a reading that moves is seen to move.
 let tryAsked = 0;
+let tryFrom = "";
 async function drawTry(id) {
   const mine = ++tryAsked;
   const typed = $("tryFind") ? $("tryFind").value.trim() : "";
@@ -2025,6 +2047,10 @@ async function drawTry(id) {
   // Something newer was asked for meanwhile, or the page has moved on to another device.
   if (mine !== tryAsked || !$("tryList") || here().device !== id || !r.ok) return;
   const list = $("tryList");
+  // Built again only when a reading moved or the list is new, so its buttons stay put under a finger.
+  const said = id + "\n" + typed + "\n" + JSON.stringify(r);
+  if (said === tryFrom && list.childElementCount) return;
+  tryFrom = said;
   list.innerHTML = "";
   const shown = r.ready.length + r.readings.length + r.actions.length;
   $("tryFind").hidden = !(typed || r.total > shown);
@@ -2857,7 +2883,7 @@ function openAdd(storeId) {
 }
 // Devices connect and drop on their own time, so this page keeps itself current while nothing is being edited.
 setInterval(() => {
-  if (!$("dlg").open && document.visibilityState === "visible") load();
+  if (!$("dlg").open && document.visibilityState === "visible") load(true);
 }, 4000);
 
 // --- Appearance: which colors the hub and every screen are shown in ---
