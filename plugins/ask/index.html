@@ -236,6 +236,13 @@
         }
       }
     }
+
+    /* On a touch screen every control is tall enough for a finger: 44 px. A mouse keeps the compact sizes above. */
+    @media (pointer: coarse) {
+      button.quiet {
+        min-height: 44px;
+      }
+    }
     </style>
   </head>
   <body>

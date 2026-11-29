@@ -1619,6 +1619,27 @@ async def main():
         sam_screens = [s["id"] for s in (await (await sam_ctx.request.get(base + "/auth/me")).json()).get("screens", [])]
         check("someone who was not given the ability has no Ask screen", "ask" not in sam_screens and len(sam_screens) > 0, str(sam_screens))
 
+        # --- A control is tall enough for a finger on a touch screen, and keeps its compact size for a mouse ---
+        tall = "(sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetParent).map((e) => Math.round(e.getBoundingClientRect().height))"
+        await owner.set_viewport_size({"width": 390, "height": 844})
+        await owner.goto(base + "/admin/people"); await owner.wait_for_selector("#people .item button.small")
+        heights = await owner.evaluate(tall, "#people button.small, #barTabs a, #barExtras a, #barWho, #barHere")
+        check("on a touch screen the small buttons and the bar's links are at least 44 px tall", len(heights) > 5 and min(heights) >= 44, str(sorted(set(heights))))
+        if shots: await owner.screenshot(path=f"{shots}/30-touch-people.png", full_page=True)
+        await owner.goto(base + "/s/canvas")
+        tv = owner.frame_locator("#screen")
+        await tv.locator("#board").wait_for(timeout=10000)
+        heights = await tv.locator("body").evaluate("(b, sel) => [...b.querySelectorAll(sel)].filter((e) => e.offsetParent).map((e) => Math.round(e.getBoundingClientRect().height))", "header button, #layouts button, #pages button")
+        check("and so are a screen's own", len(heights) > 0 and min(heights) >= 44, str(sorted(set(heights))))
+        if shots: await owner.screenshot(path=f"{shots}/30b-touch-canvas.png")
+        desk_ctx = await b.new_context(viewport={"width": 1280, "height": 900}); desk = await desk_ctx.new_page()
+        await desk.goto(base + "/signin"); await desk.wait_for_selector("#go")
+        await desk.fill("#name", "Evan"); await desk.fill("#secret", OWNER_PIN); await desk.click("#go")
+        await desk.wait_for_url(lambda u: "/signin" not in u); await desk.goto(base + "/admin/people"); await desk.wait_for_selector("#people .item button.small")
+        heights = await desk.evaluate(tall, "#people button.small")
+        check("with a mouse they stay compact", len(heights) > 0 and max(heights) < 44, str(sorted(set(heights))))
+        await desk_ctx.close()
+
         check("no page errors", not unexpected, "; ".join(unexpected))
         await b.close()
 
