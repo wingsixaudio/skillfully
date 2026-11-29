@@ -15,6 +15,11 @@ interface Item {
   /** Seconds. */
   length: number;
   part?: "before" | "after";
+  /** What happens in it, for the people running it. */
+  note?: string;
+  /** Beats a minute, and the meter, for a song. */
+  tempo?: number;
+  meter?: string;
 }
 interface Time {
   kind: "rehearsal" | "service" | "other";
@@ -25,15 +30,44 @@ interface Time {
 
 const TITLE = "Sunday morning";
 const ITEMS: Item[] = [
-  { title: "Doors open", kind: "item", length: 600, part: "before" },
-  { title: "Welcome", kind: "item", length: 120 },
+  {
+    title: "Doors open",
+    kind: "item",
+    length: 600,
+    part: "before",
+    note: "Walk-in music at a low level. House lights at full.",
+  },
+  {
+    title: "Welcome",
+    kind: "item",
+    length: 120,
+    note: "Host on the handheld. Bring the walk-in music down first.",
+  },
   { title: "Songs", kind: "header", length: 0 },
-  { title: "First song", kind: "song", key: "G", length: 270 },
-  { title: "Second song", kind: "song", key: "D", length: 300 },
-  { title: "Announcements video", kind: "media", length: 150 },
-  { title: "Talk", kind: "item", length: 1800 },
-  { title: "Closing song", kind: "song", key: "E", length: 240 },
-  { title: "Dismissal", kind: "item", length: 60, part: "after" },
+  {
+    title: "First song",
+    kind: "song",
+    key: "G",
+    length: 270,
+    tempo: 118,
+    meter: "4/4",
+    note: "Starts as the welcome ends, with no gap.",
+  },
+  { title: "Second song", kind: "song", key: "D", length: 300, tempo: 72, meter: "6/8" },
+  {
+    title: "Announcements video",
+    kind: "media",
+    length: 150,
+    note: "Video sound from the computer. Band leaves the stage.",
+  },
+  {
+    title: "Talk",
+    kind: "item",
+    length: 1800,
+    note: "Speaker on the headset. Keys play softly under the last two minutes.",
+  },
+  { title: "Closing song", kind: "song", key: "E", length: 240, tempo: 96, meter: "4/4" },
+  { title: "Dismissal", kind: "item", length: 60, part: "after", note: "Walk-out music. House lights up." },
 ];
 
 /** The whole order as a list. It is made once: the same list is the same thing each time it is told. */
@@ -44,6 +78,9 @@ const ORDER: Row[] = ITEMS.map((item, i) => ({
   length: item.length,
   part: item.part ?? "during",
   key: item.key ?? "",
+  description: item.note ?? "",
+  tempo: item.tempo ?? 0,
+  meter: item.meter ?? "",
 }));
 /** Who is on. Made-up names: one person doing two things, and one who has not answered. */
 const PEOPLE: Row[] = [
@@ -102,8 +139,12 @@ function state(): Values {
     "plan/now/item/length": on?.length ?? 0,
     "plan/now/item/started": on ? started : "",
     "plan/now/item/part": on ? (on.part ?? "during") : "",
+    "plan/now/item/description": on?.note ?? "",
+    "plan/now/item/tempo": on?.tempo ?? 0,
+    "plan/now/item/meter": on?.meter ?? "",
     "plan/now/next/title": after?.title ?? "",
     "plan/now/next/kind": after?.kind ?? "",
+    "plan/now/next/description": after?.note ?? "",
     "plan/items": ORDER,
     "plan/people": PEOPLE,
   };

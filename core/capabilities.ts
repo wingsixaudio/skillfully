@@ -89,6 +89,15 @@ export class Capability {
     return this.def.capability;
   }
 
+  /** Whether the definition has an option of this name. One that takes any option knows them all. */
+  knows(option: string): boolean {
+    const schema = this.def.options as {
+      properties?: Record<string, unknown>;
+      additionalProperties?: unknown;
+    };
+    return schema.additionalProperties !== false || option in (schema.properties ?? {});
+  }
+
   /** Why these options do not fit the definition, or null when they do. */
   optionsProblem(options: Options): string | null {
     return this.#checkOptions(options) ? null : explain(this.#checkOptions.errors);
@@ -212,6 +221,14 @@ export class Capabilities {
     for (const [name, options] of Object.entries(declared)) {
       const cap = this.#byName.get(name);
       if (!cap) return `it declares the capability "${name}", which this hub has no definition for`;
+      // An option this hub's definition does not have is most often one a newer hub does: the plugin was
+      // written for a later version of the definition. Said as that, since "update the hub" is what helps.
+      const unknown = Object.keys(options ?? {}).filter((o) => !cap.knows(o));
+      if (unknown.length) {
+        return `it needs a newer version of Skillfully: its "${name}" capability uses "${
+          unknown[0]
+        }", which this hub's definition of "${name}" does not have`;
+      }
       const problem = cap.optionsProblem(options);
       if (problem) return `its "${name}" capability does not fit the definition: ${problem}`;
     }

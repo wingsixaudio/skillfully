@@ -106,7 +106,12 @@ Deno.test("the hub holds every row of a list to its definition, and leaves out o
   );
   // Nothing sets a list.
   assertEquals(all.writeProblem({ plan: {} }, "plan/items", "x")?.code, "read_only");
-  assert(LIST_MAX_CHARS >= 200 * 6 * 130, "the plan's own lists fit inside the size any list may be");
+  // The plan's own lists fit inside the size any list may be, with every text field as long as it may be
+  // and room for each field's name and its punctuation.
+  for (const value of all.get("plan")!.def.values.filter((v) => v.kind === "list")) {
+    const row = value.fields!.reduce((sum, f) => sum + f.name.length + 6 + (f.maxLength ?? 12), 2);
+    assert(LIST_MAX_CHARS >= value.rows! * row, `${value.key}: ${value.rows! * row}`);
+  }
 });
 
 Deno.test("a time in a row is held to being a time, like a time anywhere", async () => {
@@ -271,6 +276,9 @@ Deno.test("the agent is told a device has a list, finds it by name and reads its
       "length",
       "part",
       "key",
+      "description",
+      "tempo",
+      "meter",
     ]]);
 
     // Searching finds it by what it is called and says how long it is, not what is in it.
@@ -293,6 +301,9 @@ Deno.test("the agent is told a device has a list, finds it by name and reads its
       length: 270,
       part: "during",
       key: "G",
+      description: "Starts as the welcome ends, with no gap.",
+      tempo: 118,
+      meter: "4/4",
     });
 
     // Someone who may see the order and not who is on is given the one and not the other.
@@ -334,6 +345,9 @@ Deno.test("a list reaches a screen the way a value does, and only a person who m
       "length",
       "part",
       "key",
+      "description",
+      "tempo",
+      "meter",
     ]);
 
     // A place moving does not send the order again: only what changed is told.

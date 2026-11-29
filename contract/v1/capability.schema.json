@@ -184,10 +184,10 @@
                   ]
                 },
                 "maxLength": {
-                  "description": "The longest a text may be. Required for text.",
+                  "description": "The longest a text may be. Required for text. Up to 500, which is room for a few sentences: a list is sent whole each time it changes, so its rows are kept small.",
                   "type": "integer",
                   "minimum": 1,
-                  "maximum": 200
+                  "maximum": 500
                 },
                 "optional": {
                   "description": "A row may leave this field out. Use it for a field added to a list that drivers already report, so that they go on working.",

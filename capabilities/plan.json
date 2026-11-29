@@ -11,6 +11,11 @@
         "description": "True when the place in the order is kept by the driver and can be moved from here. False when it only follows a place kept somewhere else.",
         "type": "boolean",
         "default": false
+      },
+      "details": {
+        "description": "True when the driver also says what the plan says about each item: a description of what happens in it and, for a song, its tempo and meter. False when it reports titles, kinds and lengths only.",
+        "type": "boolean",
+        "default": false
       }
     }
   },
@@ -164,6 +169,32 @@
       "writable": false
     },
     {
+      "key": "now/item/description",
+      "title": "Item description",
+      "description": "What the plan says happens in the item that is on: a note for the people running it. Empty when it says nothing, and when nothing is on.",
+      "kind": "text",
+      "writable": false,
+      "when": "details"
+    },
+    {
+      "key": "now/item/tempo",
+      "title": "Item tempo",
+      "description": "The tempo of the item that is on, in beats a minute. 0 when the plan does not say.",
+      "kind": "number",
+      "writable": false,
+      "unit": "bpm",
+      "min": 0,
+      "when": "details"
+    },
+    {
+      "key": "now/item/meter",
+      "title": "Item meter",
+      "description": "The meter of the item that is on, such as 4/4. Empty when the plan does not say.",
+      "kind": "text",
+      "writable": false,
+      "when": "details"
+    },
+    {
       "key": "now/next/title",
       "title": "Next item",
       "description": "The title of the item after the one that is on. Before the first item, the first item. Empty after the last.",
@@ -175,6 +206,14 @@
       "title": "Next item kind",
       "kind": "text",
       "writable": false
+    },
+    {
+      "key": "now/next/description",
+      "title": "Next item description",
+      "description": "What the plan says happens in the item after the one that is on. Empty when it says nothing.",
+      "kind": "text",
+      "writable": false,
+      "when": "details"
     },
     {
       "key": "now/advance",
@@ -246,6 +285,30 @@
           "description": "Its musical key, when it has one.",
           "kind": "text",
           "maxLength": 12
+        },
+        {
+          "name": "description",
+          "title": "Description",
+          "kind": "text",
+          "maxLength": 500,
+          "optional": true,
+          "description": "What the plan says happens in the item. Left out by a driver that does not report details."
+        },
+        {
+          "name": "tempo",
+          "title": "Tempo",
+          "kind": "number",
+          "unit": "bpm",
+          "optional": true,
+          "description": "Beats a minute. 0 when the plan does not say."
+        },
+        {
+          "name": "meter",
+          "title": "Meter",
+          "kind": "text",
+          "maxLength": 8,
+          "optional": true,
+          "description": "Such as 4/4. Empty when the plan does not say."
         }
       ]
     },
