@@ -36,6 +36,9 @@ interface Connection {
 }
 
 const capabilityOf = (key: string) => key.slice(0, key.indexOf("/"));
+/** The most values one act may set. More than this is done in parts, which also lets a screen show how far it is. */
+const SET_MANY_MOST = 1000;
+
 const tell = (ws: WebSocket, m: unknown) => {
   if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m));
 };
@@ -476,6 +479,112 @@ export class Screens {
     }
   }
 
+  /**
+   * Many values asked for as one act, or asked about first. Each value is held to the same checks as one
+   * asked for by itself: the screen was given this device, the person may set that value, and the device
+   * has it. What passes goes to the device together, under one trace in the log, and the answer says what
+   * each value was before, which is what putting them back needs.
+   *
+   * Asked about first (`try`), nothing is sent. The answer is what each value holds now and what it would
+   * become, which of them could not be set and why, and which the kind of device says need care.
+   */
+  async #setMany(
+    c: Connection,
+    m: { plugin: string; values: unknown; try: boolean; ref: unknown },
+    via: string,
+  ): Promise<void> {
+    const { devices, approvals, log, capabilities } = this.deps;
+    const answer = (more: Record<string, unknown>) =>
+      tell(c.socket, {
+        type: "ack-many",
+        ref: m.ref ?? null,
+        plugin: m.plugin,
+        ...(m.try ? { tried: true } : {}),
+        ...more,
+      });
+    const asked = m.values && typeof m.values === "object" && !Array.isArray(m.values)
+      ? Object.entries(m.values as Record<string, unknown>)
+      : [];
+    if (!asked.length || asked.length > SET_MANY_MOST) {
+      return answer({
+        ok: false,
+        error: { code: "invalid", message: `Between 1 and ${SET_MANY_MOST} values can be set at once.` },
+      });
+    }
+    const host = devices.source(m.plugin);
+    const given = !!host && approvals.allowed(c.screen.id, host.id);
+    const may = (key: string) => given && c.access.canWrite(key) && capabilityOf(key) in host!.capabilities;
+    const denied = (key: string) => ({
+      ok: false as const,
+      error: {
+        code: "not_allowed",
+        message: `Permission denied: cannot set ${key} on ${m.plugin} from ${c.screen.name}.`,
+      },
+    });
+    // What a value holds is only told to someone who may read it, even when they may set it.
+    const seen = (key: string) => (c.access.canRead(key) ? host!.state.get(key) ?? null : undefined);
+    const values: Record<string, unknown> = {};
+
+    if (m.try) {
+      for (const [key, value] of asked) {
+        if (!may(key)) {
+          values[key] = denied(key);
+          continue;
+        }
+        const problem = capabilities.writeProblem(host!.capabilities, key, value as Value);
+        const caution = capabilities.resolve(host!.capabilities, key)?.def.caution;
+        const now = seen(key);
+        values[key] = problem ? { ok: false, error: problem } : {
+          ok: true,
+          would: value,
+          ...(now !== undefined ? { now, changes: now !== value } : {}),
+          ...(caution ? { caution } : {}),
+        };
+      }
+      // Whether anything could be sent at all is said once, apart from what each value would become.
+      const held = host?.mode === "listen"
+        ? { code: "listen_mode", message: `${m.plugin} is in Listen mode, so nothing would be sent to it.` }
+        : host && host.status !== "running"
+        ? { code: "plugin_down", message: `${m.plugin} is not running.` }
+        : undefined;
+      return answer({ ok: true, ...(held ? { held } : {}), values });
+    }
+
+    const traceid = newId();
+    const sent: Promise<void>[] = [];
+    // One trip to the disk for everything refused, and one message to the device for everything asked:
+    // values asked for in the same moment go to it together.
+    log.batch(() => {
+      for (const [key, value] of asked) {
+        if (!may(key)) {
+          const no = denied(key);
+          log.append({
+            type: "skillfully.command.rejected",
+            source: "core",
+            subject: `${m.plugin}:${key}`,
+            actor: c.person.id,
+            via,
+            traceid,
+            data: { key, requested: value ?? null, code: no.error.code, message: no.error.message },
+          });
+          values[key] = no;
+          continue;
+        }
+        const before = seen(key);
+        sent.push(
+          host!.set(key, value as Value, { actor: c.person.id, via, traceid }).then((outcome) => {
+            values[key] = outcome.ok && !outcome.superseded && before !== undefined
+              ? { ...outcome, before }
+              : outcome;
+          }),
+        );
+      }
+    });
+    await Promise.all(sent);
+    // In the order they were asked for.
+    answer({ ok: true, traceid, values: Object.fromEntries(asked.map(([key]) => [key, values[key]])) });
+  }
+
   async #onMessage(c: Connection, raw: string): Promise<void> {
     const { devices, approvals, log } = this.deps;
     let m: {
@@ -491,6 +600,8 @@ export class Screens {
       keys?: unknown;
       do?: unknown;
       input?: unknown;
+      values?: unknown;
+      try?: unknown;
     };
     try {
       m = JSON.parse(raw);
@@ -513,6 +624,13 @@ export class Screens {
     // A screen's documents: given to whoever may read them, changed only by whoever may write that one.
     if (m.type === "docs" || m.type === "doc-put" || m.type === "doc-remove") {
       return await this.#documents(c, m, via);
+    }
+    if (m.type === "set-many" && typeof m.plugin === "string") {
+      return await this.#setMany(
+        c,
+        { plugin: m.plugin, values: m.values, try: m.try === true, ref: m.ref },
+        via,
+      );
     }
     if (m.type === "set" && typeof m.key === "string" && typeof m.plugin === "string") {
       const traceid = newId();

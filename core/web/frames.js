@@ -10,7 +10,7 @@
   let leaving = false;
 
   // A screen may ask for a few things, by name. Whether it gets them is the hub's decision.
-  const ASKS = ["set", "log", "watch", "docs", "doc-put", "doc-remove", "agent"];
+  const ASKS = ["set", "set-many", "log", "watch", "docs", "doc-put", "doc-remove", "agent"];
 
   /** Whether this page is in full screen, as a screen is told it. */
   function isFull() {
