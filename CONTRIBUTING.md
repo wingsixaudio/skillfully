@@ -59,7 +59,9 @@ A driver talks to one device. It runs as its own process and can reach only its 
    later, the driver does not get it until a superuser allows it on the admin page, the same as on anyone
    else's hub.
 3. In `main.ts`, fill in three things: connect to the device in `start`, return everything it knows in
-   `fullState`, and set values in `command`.
+   `fullState`, and set values in `command`. A driver whose address is a setting is started before the address
+   is typed in, reaching nothing. Say what settings it takes with `link.settings` and report `down` with a
+   reason, such as "Settings incomplete", until they are there.
 4. Prove it: `deno task conformance plugins/<your-driver>`. **This writes to the device.** Never run it on
    equipment that is in use.
 

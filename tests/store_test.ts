@@ -148,7 +148,7 @@ Deno.test("a device added from the store holds what the store allows in advance,
     // It can start before its address is known, so it can say what settings it takes.
     await until("it describes its settings", () => !!host().settingsForm, 8000);
     assertEquals(
-      resolveNetwork(host().granted, {}, { settingsComeLater: true }),
+      resolveNetwork(host().granted, {}),
       [],
       "a grant that waits on a setting gives nothing yet",
     );

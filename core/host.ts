@@ -28,7 +28,6 @@ import {
   resolveNetwork,
   usageOf,
 } from "./process.ts";
-import { runtimeOf } from "./runtimes.ts";
 import {
   type Cause,
   causeOf,
@@ -803,8 +802,8 @@ export class PluginHost implements Source {
     for (const l of this.#healthListeners) l();
   }
 
-  get #how(): { id: string; settingsComeLater?: boolean } {
-    return { id: this.id, settingsComeLater: runtimeOf(this.manifest).settingsComeLater };
+  get #how(): { id: string } {
+    return { id: this.id };
   }
 
   /** What this plugin holds on the network right now, as the grants a superuser would recognize. */
@@ -815,7 +814,7 @@ export class PluginHost implements Source {
       else {
         try {
           out.push(...resolveNetwork([entry], this.settings, this.#how));
-        } catch { /* a setting it needs is not filled in yet, so this grants nothing */ }
+        } catch { /* a setting that is not an address or a port: this grants nothing */ }
       }
     }
     return out;

@@ -2,7 +2,7 @@
   "kind": "driver",
   "id": "reacher",
   "name": "Reacher (test fixture)",
-  "description": "Declares one device address and tries to reach it and one other address.",
+  "description": "Declares one device address and tries to reach it and one other address. Says what settings it takes.",
   "version": "0.0.1",
   "contract": "1",
   "runtime": "deno",
