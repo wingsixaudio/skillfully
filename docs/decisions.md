@@ -750,8 +750,18 @@ screen changed to make themes work, and a screen in a sandbox follows along with
 The choice is the hub's, not each person's: one place to set it, and a screen on a wall looks like the phone
 beside it. Three things were left out on purpose. The typeface is not part of a theme, because a typeface has
 to be loaded from somewhere and a colour does not. A page that is already open changes the next time it loads,
-not at once, except the Settings page the choice was made on. And a theme cannot yet be added from a file or
-the store: the format and the check are what that needs, and they are here.
+not at once, except the Settings page the choice was made on. And a theme cannot yet be added from the store:
+the format and the check are what that needs, and they are here.
+
+**A theme from a file is held to the rules of one that ships, and kept apart from them.** A superuser can add
+a theme from a file. It goes through the same check and nothing of it is kept unless it passes. One that ships
+with the hub is a file in `themes/` and a mistake in it stops the hub from starting, because that is a mistake
+in the hub. One that was added is in the database and is checked again at each start, because the hub's own
+colours or the marks may have changed under it: if it no longer passes it is left out, the log says why, and
+the hub starts. Adding one does not choose it, an id that ships with the hub cannot be taken, and removing the
+one in use puts the hub back in its own colours. A theme also has to be the way round it says it is: the
+browser draws its scroll bars and controls by that word, so a theme that says dark over a light page is
+refused.
 
 ## Open, and worth deciding before the next stage
 

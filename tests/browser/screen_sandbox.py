@@ -1668,6 +1668,29 @@ async def main():
         await owner.locator("#themes .theme", has_text="Dark").click()
         await owner.wait_for_function("(was) => getComputedStyle(document.body).backgroundColor === was", arg=dark)
         check("choosing Dark again puts the hub's own colours back", await owner.evaluate("() => getComputedStyle(document.documentElement).colorScheme") == "dark")
+        # A theme from a file: checked by the hub, shown beside the others, and removable. Adding does not choose it.
+        sea = {"id": "sea", "title": "Sea", "scheme": "dark", "colors": {"chassis": "#04141c", "panel": "#0b2530", "well": "#10303d", "rail": "#1d4656", "accent": "#38bdf8"}}
+        as_file = lambda name, text: {"name": name, "mimeType": "application/json", "buffer": text.encode()}
+        await owner.set_input_files("#themeFile", as_file("fog.json", json.dumps({**sea, "id": "fog", "colors": {"text": "#0b2530"}})))
+        await owner.locator("#themeMsg.bad").wait_for()
+        said = await owner.locator("#themeMsg").inner_text()
+        check("a theme whose words could not be read is refused, with which words on what", "Theme not added" in said and "text on chassis" in said and await owner.locator("#themes .theme").count() == 2, said)
+        await owner.set_input_files("#themeFile", as_file("sly.json", json.dumps({**sea, "colors": {"accent": "#fff; background: url(https://example.com/x.png)"}})))
+        await owner.locator("#themeMsg.bad", has_text="Theme not added").wait_for()
+        check("and one that tries to carry a style in a colour", await owner.locator("#themes .theme").count() == 2)
+        await owner.set_input_files("#themeFile", as_file("sea.json", json.dumps(sea)))
+        await owner.locator("#themeMsg", has_text="Added Sea.").wait_for()
+        await owner.locator("#themes .theme", has_text="Sea").wait_for()
+        check("a theme added from a file is offered beside the others, and is not chosen by being added", [t.strip() for t in await owner.locator("#themes .theme-pick").all_inner_texts()] == ["Dark", "Light", "Sea"] and await owner.locator("#themes input:checked").get_attribute("value") == "dark")
+        check("only one added here can be removed", await owner.locator("#themes .theme-choice button").all_inner_texts() == ["Remove"])
+        await owner.locator("#themes .theme", has_text="Sea").click()
+        await owner.wait_for_function("() => getComputedStyle(document.body).backgroundColor === 'rgb(4, 20, 28)'")
+        check("choosing it shows the hub in its colours", True)
+        if shots: await owner.screenshot(path=f"{shots}/27c-added-theme.png", full_page=True)
+        await owner.get_by_role("button", name="Remove Sea").click()
+        await owner.locator("#themeMsg", has_text="Removed.").wait_for()
+        await owner.wait_for_function("(was) => getComputedStyle(document.body).backgroundColor === was", arg=dark)
+        check("removing the one in use puts the hub back in its own colours", await owner.locator("#themes .theme").count() == 2 and await owner.locator("#themes input:checked").get_attribute("value") == "dark")
 
         # --- A control is tall enough for a finger on a touch screen, and keeps its compact size for a mouse ---
         tall = "(sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetParent).map((e) => Math.round(e.getBoundingClientRect().height))"

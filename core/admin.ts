@@ -639,6 +639,11 @@ export function adminApi(deps: AdminDeps) {
       // Which colours the hub is shown in. It hands out nothing and is undone by choosing again.
       case "theme":
         return outcome(themes.choose(b.theme, me.id));
+      // A theme from a file a superuser chose: its text, which is checked before anything of it is kept.
+      case "theme/add":
+        return outcome(themes.add(b.text, me.id));
+      case "theme/remove":
+        return outcome(themes.remove(b.theme, me.id));
 
       // --- Rules. Writing one proposes it. Approving it is what lets it run, so that is confirmed. ---
       case "automation/save": {

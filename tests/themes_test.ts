@@ -113,8 +113,15 @@ Deno.test("a theme whose words cannot be read is refused, and told which words o
   assert(/on-accent on accent/.test(problem(theme({ "on-accent": "#f7941d" }))));
   // The accent and the four states are read on every surface, by the mark for the parts of a control.
   assert(/bad on panel .* at least 3 to 1/.test(problem(theme({ bad: "#1a1a1d" }))));
-  // The check is of what a person would see: a light page under the hub's own light words fails.
-  assert(/text on chassis/.test(problem(theme({ chassis: "#ffffff" }))));
+  // The check is of what a person would see: one colour changed is measured with the rest as they are.
+  assert(/text on panel/.test(problem(theme({ panel: "#e4e4e7" }))));
+  // A theme is the way round it says it is, because the browser draws its own parts by that.
+  assert(
+    /says it is dark, and its page is lighter than its words/.test(problem(theme({ chassis: "#ffffff" }))),
+  );
+  assert(
+    /says it is light, and its page is darker/.test(problem(theme({ rail: "#333" }, { scheme: "light" }))),
+  );
   // A colour that lets another show through cannot be measured, so only the two that are meant to may.
   assert(/must be solid/.test(problem(theme({ text: "#ffffff80" }))));
   assertEquals(problem(theme({ scrim: "#00000080", shadow: "#0003" })), "");
@@ -226,5 +233,113 @@ Deno.test("the chosen theme reaches every page and screen through the one file, 
   } finally {
     await (again ?? hub).stop();
     await Deno.remove(dbPath).catch(() => {});
+  }
+});
+
+const SEA = {
+  id: "sea",
+  title: "Sea",
+  scheme: "dark",
+  colors: { chassis: "#04141c", panel: "#0b2530", well: "#10303d", rail: "#1d4656", accent: "#38bdf8" },
+};
+
+Deno.test("a superuser can add a theme from a file, and it is held to the same rules", async () => {
+  const dbPath = await Deno.makeTempFile({ suffix: ".db" });
+  const hub = await hubWith([{ dir: SIM, mode: "act" }], dbPath);
+  let again: Hub | undefined;
+  const add = async (text: unknown) => (await hub.post("/admin/api/theme/add", { text })).body;
+  const titles = () => hub.themes.list().map((t) => `${t.title}${t.added ? " (added)" : ""}`);
+  try {
+    assertEquals(await add(JSON.stringify(SEA)), { ok: true, theme: "sea", title: "Sea" });
+    assertEquals(titles(), ["Dark", "Light", "Sea (added)"]);
+    // Adding is not choosing.
+    assertEquals(hub.themes.chosen.id, "dark");
+    assertEquals(ofType(hub, "skillfully.theme.added").map((e) => e.data), [{ theme: "sea" }]);
+
+    // What does not pass is refused with why, and nothing of it is kept.
+    for (
+      const [text, why] of [
+        ["", /Choose a theme file/],
+        ["{ not json", /invalid JSON/],
+        [JSON.stringify({ ...SEA, id: "fog", colors: { text: "#0b2530" } }), /hard to read: text on chassis/],
+        [
+          JSON.stringify({ ...SEA, id: "fog", colors: { accent: "url(https://example.com/x)" } }),
+          /not added/,
+        ],
+        [JSON.stringify({ ...SEA, id: "fog", styles: "body { display: none }" }), /not added/],
+        [JSON.stringify({ ...SEA, id: "light" }), /comes with the hub/],
+        [JSON.stringify({ ...SEA, id: "dark" }), /hub's own/],
+        [JSON.stringify({ ...SEA, id: "fog", title: "x".repeat(9000) }), /too large/],
+        [7, /Choose a theme file/],
+      ] as [unknown, RegExp][]
+    ) {
+      const refused = await add(text);
+      assert(refused.ok === false && why.test(String(refused.message)), JSON.stringify(refused));
+    }
+    assertEquals(titles(), ["Dark", "Light", "Sea (added)"]);
+
+    // The same id again is a newer copy of the same theme, in its place.
+    const newer = { ...SEA, title: "Deep sea", colors: { ...SEA.colors, accent: "#7dd3fc" } };
+    assert((await add(JSON.stringify(newer))).ok);
+    assertEquals(titles(), ["Dark", "Light", "Deep sea (added)"]);
+    assertEquals(ofType(hub, "skillfully.theme.replaced").length, 1);
+
+    assert((await hub.post("/admin/api/theme", { theme: "sea" })).body.ok);
+    const sheet = await (await hub.get("/_hub/tokens.css", null)).text();
+    assert(
+      sheet.includes("--accent: #7dd3fc;") && sheet.includes("--chassis: #04141c;") &&
+        !sheet.includes("Deep"),
+    );
+
+    // It is the hub's, so it is there, and still chosen, after a restart.
+    await hub.stop();
+    again = await startHub({ dbPath, plugins: [{ dir: SIM, mode: "act" }] });
+    assertEquals(again.themes.chosen.id, "sea");
+    assertEquals(again.themes.list().filter((t) => t.added).map((t) => t.title), ["Deep sea"]);
+
+    // One that ships with the hub cannot be removed. One added here can, and the hub goes back to its own.
+    assertEquals(again.themes.remove("light", "someone").ok, false);
+    assertEquals(again.themes.remove("no-such-theme", "someone").ok, false);
+    assertEquals(again.themes.remove("sea", "someone"), { ok: true, theme: "dark" });
+    assertEquals(again.themes.list().map((t) => t.id), ["dark", "light"]);
+    assertEquals(await again.themes.sheet(), await Deno.readTextFile(`${ROOT}/core/web/tokens.css`));
+    assertEquals(ofType(again, "skillfully.theme.removed").map((e) => e.data), [{
+      theme: "sea",
+      wasChosen: true,
+    }]);
+    // Added again later, it is not in use the moment it arrives.
+    assert(again.themes.add(JSON.stringify(SEA), "someone").ok);
+    assertEquals(again.themes.chosen.id, "dark");
+  } finally {
+    await (again ?? hub).stop();
+    await Deno.remove(dbPath).catch(() => {});
+  }
+});
+
+Deno.test("a theme added before that no longer passes is left out, said in the log, and stops nothing", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(":memory:");
+  const kept = new Kept(db);
+  const said: { type: string; data?: Record<string, unknown> }[] = [];
+  const log = { append: (e: { type: string }) => said.push(e) } as never;
+  try {
+    kept.set("theme.added.sea", JSON.stringify(SEA));
+    kept.set("theme.added.fog", JSON.stringify({ ...SEA, id: "fog", colors: { text: "#0b2530" } }));
+    kept.set("theme.added.torn", "{ not json");
+    kept.set("theme.added.other", JSON.stringify(SEA)); // kept under a name that is not its id
+    kept.set("theme", "fog");
+    const themes = await Themes.load(`${ROOT}/themes`, kept, log);
+    assertEquals(themes.list().map((t) => t.id), ["dark", "light", "sea"]);
+    // The one that was chosen is gone, so the hub is in its own colours.
+    assertEquals(themes.chosen.id, "dark");
+    assertEquals(said.map((e) => `${e.type} ${e.data?.theme}`).sort(), [
+      "skillfully.theme.refused fog",
+      "skillfully.theme.refused other",
+      "skillfully.theme.refused torn",
+    ]);
+    // Still kept: a later version of the hub may take it again.
+    assert(kept.get("theme.added.fog"));
+  } finally {
+    db.close();
   }
 });
