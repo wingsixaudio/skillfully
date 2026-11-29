@@ -260,6 +260,8 @@ export function adminApi(deps: AdminDeps) {
           // What it asks for, as its manifest says. What it holds is under grants.
           permissions: h.manifest.permissions ?? {},
           added: !!record.origin,
+          // A superuser turned it off: it is stopped on purpose, which is not the same as having stopped.
+          off: record.off === true,
           module: record.origin?.package ?? null,
           // Where it came from, when that is the store: its license, its source, how far it is proven.
           store: record.origin?.store
@@ -767,6 +769,16 @@ export function adminApi(deps: AdminDeps) {
         devices.setMode(id, b.mode, who);
         screens.tellPlugins();
         return json({ ok: true });
+      }
+      case "driver/power": {
+        // Turn a device off, or on again. Either changes what screens and rules can reach, so it is
+        // confirmed like enabling control is.
+        if (!devices.hosts.has(id) || typeof b.on !== "boolean") return refuse(400, "Device not found.");
+        const no = await sure();
+        if (no) return no;
+        await devices.setPower(id, b.on, who);
+        screens.tellPlugins();
+        return json({ ok: true, on: b.on });
       }
       case "driver/do": {
         // Tell a device to do one thing, from its own page. It is a superuser doing what a person with a

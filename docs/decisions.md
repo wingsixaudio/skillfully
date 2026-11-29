@@ -783,6 +783,18 @@ every theme, because that is what a camera reads. A hub opened at an address tha
 shows no code and says why: the hub does not know its address on the network, and finding out would mean
 letting it read the machine's network interfaces, which it has no other need for.
 
+**A device can be turned off, which is not the same as having stopped.** The simulated devices come with the
+hub so that a first run has something to move, and there was no way to be rid of them: a hub with real devices
+kept a pretend console, a pretend switch and a pretend plan, and the plan's pretend people sat on the People
+page for good. Removing a device that came with the hub would leave nothing to bring back, so the answer is to
+turn it off. Its program is stopped and stays stopped, whatever would otherwise start it: the hub starting, a
+setting changing, a newer version. Everything decided for it is kept, it stays in every list saying "Turned
+off", and what it offered (its values, the people it knows) goes with it and comes back with it. Home does not
+count it as a device that should be connected and does not list it as needing anyone, which is the difference
+from a device that stopped by itself. It works for any device, not only the simulated ones. Turning one off or
+on is confirmed like enabling control, since either changes what screens and rules can reach. It is in the
+device's config file as `on`: a file can turn a device off, and turning one on from a file is asked about.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

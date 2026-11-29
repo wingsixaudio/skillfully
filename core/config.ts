@@ -27,6 +27,8 @@ export interface DeviceFile {
   id: string;
   name?: string;
   control?: boolean;
+  /** False when a superuser turned the device off: it is kept, and its program is not run. */
+  on?: boolean;
   settings?: Record<string, Setting>;
   reach?: { allowed?: string[]; refused?: string[] };
   from?: { source: "hub" | "file" | "store"; store?: string; version?: string; commit?: string };
@@ -46,7 +48,7 @@ export interface Change {
   key: string;
   device: string;
   name: string;
-  what: "control" | "setting" | "allow" | "revoke" | "refuse" | "ask-again";
+  what: "control" | "on" | "setting" | "allow" | "revoke" | "refuse" | "ask-again";
   words: string;
   /** Said beside it when saying yes deserves a second thought. */
   caution?: string;
@@ -91,6 +93,7 @@ export function render(id: string, record: DeviceRecord, known: Known): DeviceFi
     id,
     name: known.name.slice(0, 80) || id,
     control: record.mode === "act",
+    on: !record.off,
     reach: { allowed: [...record.granted].sort(), refused: [...record.denied].sort() },
     from: record.origin?.store
       ? {
@@ -151,6 +154,12 @@ export function plan(
     file.control
       ? add("control", `Enable control of ${who} (currently read-only).`, true, { on: true })
       : add("control", `Disable control of ${who} (make it read-only).`, false, { on: false });
+  }
+  // Turning a device on starts something that may act, so it is asked about. Turning one off takes away.
+  if (file.on !== undefined && file.on !== now.on) {
+    file.on
+      ? add("on", `Turn on ${who} (currently turned off).`, true, { on: true })
+      : add("on", `Turn off ${who}.`, false, { on: false });
   }
   if (file.settings) {
     for (const [key, value] of Object.entries(file.settings).sort(([a], [b]) => a.localeCompare(b))) {
@@ -326,6 +335,7 @@ export interface ConfigDeps {
   /** How a change is really made: the same doors the admin page uses, so the same things happen and are logged. */
   make?: {
     control: (id: string, on: boolean, who: Who) => void;
+    power: (id: string, on: boolean, who: Who) => Promise<void>;
     settings: (id: string, settings: Record<string, unknown>, changed: string[], who: Who) => Promise<void>;
     reach: (
       id: string,
@@ -497,6 +507,9 @@ export class Config {
       // Last, so that a device people are about to control already holds what it was given.
       const control = list.find((c) => c.what === "control");
       if (control) make.control(id, control.on === true, who);
+      // And whether it runs at all, after everything it would run with is in place.
+      const power = list.find((c) => c.what === "on");
+      if (power) await make.power(id, power.on === true, who);
       applied.push(...list);
     }
     this.#counted = undefined;

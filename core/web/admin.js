@@ -1034,6 +1034,8 @@ const deviceAt = (id) => "/admin/devices/" + encodeURIComponent(id);
 function needs() {
   const list = [];
   for (const d of drivers) {
+    // A device that was turned off is waiting on nobody.
+    if (d.off) continue;
     if (d.status === "quarantined") {
       list.push({
         d,
@@ -1103,6 +1105,8 @@ const lower = (words) => words ? words[0].toLowerCase() + words.slice(1).replace
 function drawHome() {
   const waiting = needs();
   const well = drivers.filter((d) => statusOf(d)[1] === "ok").length;
+  // Devices that were turned off are not counted as ones that should be connected.
+  const on = drivers.filter((d) => !d.off).length;
   $("homeStatus").textContent = !drivers.length
     ? "No devices yet"
     : !waiting.length
@@ -1112,7 +1116,8 @@ function drawHome() {
     : waiting.length + " items need attention";
   $("homeDetail").textContent = !drivers.length
     ? "Add a device to get started."
-    : well + " of " + drivers.length + (drivers.length === 1 ? " device" : " devices") + " connected · " +
+    : well + " of " + on + (on === 1 ? " device" : " devices") + " connected · " +
+      (on < drivers.length ? (drivers.length - on) + " turned off · " : "") +
       people.length + (people.length === 1 ? " person" : " people");
   $("homeAdd").hidden = drivers.length > 0;
 
@@ -1972,6 +1977,8 @@ async function drawConfig(onTimer) {
 
 // --- Devices ---
 function statusOf(d) {
+  // Off on purpose. Nothing is wrong and nothing is being asked for.
+  if (d.off) return ["Turned off", ""];
   if (d.status === "quarantined") {
     return [(d.health.reason || "Stopped by the hub") + ". Restart to try again.", "bad"];
   }
@@ -2069,7 +2076,7 @@ async function drawTry(id) {
   const shown = r.ready.length + r.readings.length + r.actions.length;
   $("tryFind").hidden = !(typed || r.total > shown);
   $("tryNote").textContent = !r.running
-    ? "Not running."
+    ? ((drivers.find((d) => d.id === id) || {}).off ? "Turned off." : "Not running.")
     : !r.total
     ? "No values reported yet."
     : r.control
@@ -2461,6 +2468,42 @@ function drawDevice(d, box) {
       s.append(el("p", { className: "dim", textContent: "Configured when the hub started." }));
     }
     const row = el("div", { className: "row" });
+    // Off and on again. Off is for a device that is not wanted now: it stays in every list with what was
+    // decided for it, and its program is not run.
+    row.append(
+      d.off
+        ? button("Turn on", () =>
+          ask(
+            "Turn on " + d.name,
+            (x) => {
+              x.append(
+                el("p", {
+                  className: "dim",
+                  textContent: "The device starts again with the settings and access it had.",
+                }),
+              );
+              confirmField(x);
+            },
+            () => sureCall("/admin/api/driver/power", { id: d.id, on: true }),
+            "Turn on",
+          ), false)
+        : button("Turn off", () =>
+          ask(
+            "Turn off " + d.name,
+            (x) => {
+              x.append(
+                el("p", {
+                  className: "dim",
+                  textContent:
+                    "The device stops and stays stopped until it is turned on again. Screens and automations that use it show it as not connected. Its settings and access are kept.",
+                }),
+              );
+              confirmField(x);
+            },
+            () => sureCall("/admin/api/driver/power", { id: d.id, on: false }),
+            "Turn off",
+          )),
+    );
     if (d.update) {
       s.append(
         el("p", {
@@ -2639,7 +2682,9 @@ function settingsFields(d, x) {
     x.append(
       el("p", {
         className: "dim",
-        textContent: "Settings unavailable. The device may not be running.",
+        textContent: d.off
+          ? "Turn the device on to see and change its settings."
+          : "Settings unavailable. The device may not be running.",
       }),
     );
   } else if (!fields.some((f) => f.kind !== "note")) {

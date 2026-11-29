@@ -59,6 +59,22 @@ Deno.test("an edit that gives something needs a yes, and one that takes away or 
     "taking control away can only make the hub safer",
   );
 
+  // Whether a device runs at all is in its file too. Turning it off takes away; turning it on is asked about.
+  assertEquals(render("stage-lamp", record, known).on, true);
+  const offNow = edited({ on: false }).changes;
+  assertEquals(offNow.map((c) => [c.what, c.power, c.on]), [["on", false, false]]);
+  assert(offNow[0].words.includes("Turn off Stage lamp"));
+  const turnedOff = { ...record, off: true };
+  assertEquals(render("stage-lamp", turnedOff, known).on, false);
+  const onAgain = plan("stage-lamp", turnedOff, known, {
+    ...render("stage-lamp", turnedOff, known),
+    on: true,
+  });
+  assertEquals(onAgain.changes.map((c) => [c.what, c.power, c.on]), [["on", true, true]]);
+  assert(onAgain.changes[0].words.includes("Turn on Stage lamp"));
+  // A file that does not say leaves it as it is, on or off.
+  assertEquals(plan("stage-lamp", turnedOff, known, { kind: "device", id: "stage-lamp" }).changes, []);
+
   const reach = edited({ reach: { allowed: ["10.0.0.7:9000"], refused: [] } }).changes;
   assertEquals(reach.map((c) => [c.what, c.power]), [["allow", true], ["revoke", false], [
     "ask-again",
@@ -119,6 +135,21 @@ Deno.test("the hub keeps a file for each device, and looking at what an edit wou
   assert((await post("/admin/api/driver/mode", { id: "sim-console", mode: "act", confirm: OWNER_PIN })).ok);
   await hub.config.settled();
   assertEquals((await onDisk()).control, true);
+
+  // So does turning the device off, and a file can turn it off as well. Turning it on from a file is asked about.
+  assertEquals((await onDisk()).on, true);
+  assert((await post("/admin/api/driver/power", { id: "sim-console", on: false, confirm: OWNER_PIN })).ok);
+  await hub.config.settled();
+  assertEquals((await onDisk()).on, false);
+  await Deno.writeTextFile(path, JSON.stringify({ ...(await onDisk()), on: true }));
+  assertEquals(
+    (await config()).changes.map((c: { what: string; power: boolean }) => [c.what, c.power]),
+    [["on", true]],
+  );
+  assertEquals(hub.hosts.get("sim-console")!.status, "stopped", "seeing a file is not acting on it");
+  assert((await post("/admin/api/driver/power", { id: "sim-console", on: true, confirm: OWNER_PIN })).ok);
+  await hub.config.settled();
+  assertEquals([(await onDisk()).on, (await config()).changes], [true, []]);
 
   // Someone edits the file: a note, control off, and something new to reach.
   const edit = { ...(await onDisk()), note: "front of house", control: false };

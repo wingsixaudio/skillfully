@@ -28,6 +28,10 @@
       "description": "Whether people can control it. false: the hub only watches it and sends it nothing.",
       "type": "boolean"
     },
+    "on": {
+      "description": "False when the device is turned off: it is kept with everything decided for it, and its program is not run. Changing this to true proposes turning it on, and a superuser has to confirm.",
+      "type": "boolean"
+    },
     "settings": {
       "description": "Its own settings, by the names it gives them. Secrets are never here: they stay in the hub.",
       "type": "object",

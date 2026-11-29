@@ -101,7 +101,10 @@ const hub = await startHub({
   throw err;
 });
 
-await Promise.all([...hub.hosts.values()].map((h) => h.whenReady().catch(() => {})));
+// A device that is turned off is not waited for: it is not going to start.
+await Promise.all(
+  [...hub.hosts.values()].filter((h) => h.status !== "stopped").map((h) => h.whenReady().catch(() => {})),
+);
 console.log(
   `Skillfully hub is running. Open http://${lan ? "<this computer's address>" : "127.0.0.1"}:${hub.port}`,
 );
