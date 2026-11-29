@@ -121,6 +121,7 @@ Every piece has `type` and `at`. A piece tied to a device has a `key`, and may n
 | `light`     | Lit while a value is one thing: on air, recording, live, muted           | `key`, `device`, `title`, `is`, `color`                          |
 | `goto`      | A button that goes to another page of this canvas                        | `page`, `title`, `color`                                         |
 | `countdown` | Counts down to a time of day or to a time a device holds, then counts up | `until`, `title`                                                 |
+| `list`      | A list a device holds, a row to a line, with one row marked              | `key`, `device`, `title`, `show`, `mark`                         |
 | `clock`     | The time                                                                 | `title`, `seconds`                                               |
 | `group`     | Pieces placed together, which can repeat                                 | `title`, `pieces`, `repeat`                                      |
 
@@ -206,6 +207,13 @@ Every piece has `type` and `at`. A piece tied to a device has a `key`, and may n
 - A **readout** of a value that holds a date and time shows it as a time where the person is, such as "Sun
   9:00 AM", and the date when it is more than six days off. The whole date is there on hover. Which values
   hold a time comes from the device's definition; a canvas does not say.
+- A **list** shows a list a device holds, such as `plan/items`, one row to a line, scrolling inside its own
+  box. Give it room: four rows tall or more. `show` names which of a row's fields to show and in what order,
+  such as `["title", "key", "length"]`; left out, every field is shown. The first is the main one and the rest
+  sit quietly at the end of the line. `mark` is `{ "field": "number", "key": "plan/now/item/number" }`: the
+  row whose field is the same as that value is highlighted and kept in view, which is how the item that is on
+  now stands out. Which lists a device has, and the fields of each, are in its definition.
+- A number measured in seconds is shown as a length of time: `3:30`, not `210 s`.
 - A **countdown** counts down to `until`, a time of day on a 24-hour clock such as `"10:30"`. It turns orange
   in the last five minutes and red once the time has passed, when it counts up. Two hours after the time, it
   is counting to the same time the next day. It is the same on every phone, because it is the time of day.

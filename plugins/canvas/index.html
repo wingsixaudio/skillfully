@@ -405,6 +405,61 @@
       justify-content: center;
       text-align: center;
     }
+    /* A list: its name, then a row to a line, scrolling inside its own box. */
+    .list {
+      background: var(--well);
+      display: flex;
+      flex-direction: column;
+      padding: 8px 0 0;
+      min-height: 0;
+    }
+    .list > .name {
+      padding: 0 14px 6px;
+    }
+    .list .rows {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      border-top: 1px solid var(--rail);
+    }
+    .list .line {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      padding: 7px 14px 7px 11px;
+      border-left: 3px solid transparent;
+    }
+    .list .line + .line {
+      border-top: 1px solid var(--rail);
+    }
+    .list .line.on {
+      border-left-color: var(--accent);
+      background: color-mix(in srgb, var(--well), var(--accent) 12%);
+    }
+    .list .main {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .list .line.on .main {
+      font-weight: 600;
+    }
+    .list .more {
+      color: var(--dim);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .list .more:empty {
+      display: none;
+    }
+    .list .none {
+      padding: 10px 14px;
+      color: var(--dim);
+    }
     .readout .num {
       font-size: 18px;
       overflow: hidden;
@@ -1345,6 +1400,8 @@
           ? (v.length === 1 ? "1 row" : v.length + " rows")
           : info && info.format === "date-time"
           ? C.timeWords(v)
+          : info && info.unit === "s" && typeof v === "number"
+          ? C.lengthWords(v)
           : String(v) + (info && info.unit ? (info.unit === "%" ? "%" : " " + info.unit) : "");
       /** The whole of what a value says, where what is shown is the short of it. */
       const inFull = (v, info) =>
@@ -2025,9 +2082,74 @@
         words(e, p.title);
         return e;
       }
+      // A list a device holds, a row to a line. Which fields a row has comes from the device's definition, so
+      // this draws any list. A row can be marked: the one whose field is the same as a value held somewhere,
+      // which is how the item that is on now stands out with nothing here knowing what an item is.
+      function list(p) {
+        const t = tie(p.key, p.device, p.missing);
+        const name = el("span", { className: "name" }), rows = el("div", { className: "rows" });
+        const e = el("div", { className: "list" }, name, rows);
+        title(name, p, t);
+        if (!t.plugin) return off(e, t);
+        const all = (t.info && t.info.fields) || [];
+        const fields = p.show ? p.show.map((n) => all.find((f) => f.name === n)).filter(Boolean) : all;
+        let held = [], marked;
+        const cell = (
+          f,
+          v,
+        ) => (v === "" || v == null ? "" : typeof v === "boolean" ? (v ? "Yes" : "No") : shown(v, f));
+        const draw = () => {
+          let on = null;
+          rows.replaceChildren(
+            ...(held.length ? held : [null]).map((row) => {
+              if (!row) return el("div", { className: "none", textContent: "Nothing here." });
+              const line = el(
+                "div",
+                { className: "line" },
+                ...fields.map((f, i) =>
+                  el("span", {
+                    className: i ? "more" : "main",
+                    textContent: cell(f, row[f.name]),
+                    title: f.title,
+                  })
+                ),
+              );
+              // Text and numbers are told apart, so the number 3 does not mark a row called "3".
+              if (p.mark && marked !== undefined && marked !== "" && row[p.mark.field] === marked) {
+                line.classList.add("on");
+                on ??= line;
+              }
+              return line;
+            }),
+          );
+          // The marked row is kept where it can be seen, without moving the page around the list.
+          if (on) {
+            rows.scrollTop = Math.max(
+              0,
+              on.offsetTop - rows.offsetTop - (rows.clientHeight - on.offsetHeight) / 2,
+            );
+          }
+        };
+        t.watch((v) => {
+          held = Array.isArray(v) ? v : [];
+          draw();
+        });
+        if (p.mark) {
+          const m = tie(p.mark.key, p.mark.device);
+          if (m.plugin) {
+            m.watch((v) => {
+              marked = v;
+              draw();
+            });
+          }
+        }
+        return e;
+      }
+
       const MAKE = {
         label,
         readout,
+        list,
         button,
         toggle,
         slider,

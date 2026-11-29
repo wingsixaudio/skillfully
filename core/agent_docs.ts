@@ -14,6 +14,7 @@
 // Reach is the same as for a person: a document can be read or kept only by someone whose abilities on
 // that screen say so, and here that means the agent and the person asking, both.
 
+import { DOCUMENT_FILE_MAX } from "./plugins.ts";
 import Ajv2020 from "ajv/dist/2020.js";
 import { explain } from "../contract/mod.ts";
 import type { Proposed } from "./agent_acts.ts";
@@ -117,8 +118,7 @@ interface Format {
   // deno-lint-ignore no-explicit-any
   check: ((doc: unknown) => boolean) & { errors?: any[] } | null;
 }
-const ABOUT_MAX = 16_000;
-const SCHEMA_MAX = 64_000;
+const { about: ABOUT_MAX, schema: SCHEMA_MAX } = DOCUMENT_FILE_MAX;
 const formats = new WeakMap<Screen, Promise<Format>>();
 
 /** What a screen says about how its documents are written. Read from its own folder once, and kept. */
