@@ -1,10 +1,24 @@
 # Team
 
-A screen for keeping how a channel sounds, and putting it back.
+A screen for the people of a team, the parts they play, and how each of their channels sounds.
 
-A **profile** is the settings of one input of a board, read from the board and kept by the hub. It can be put
-back on the input it came from or on any other, so a guitar's sound read on channel 12 this week can go on
-channel 9 next week.
+- **Parts** are a tree: Guitars, and inside it Electric, Acoustic and Bass.
+- **People** are whoever is ever on the team.
+- A **profile** is a save slot under a person, tagged with a part: "White Schecter" is one person's, tagged
+  Electric. It holds the settings of an input, read from the board, and can be put back on that input or any
+  other. A person can have several for one part, and one of them is their usual.
+
+The tree is shown two ways, from the same facts. **By part** has each part, then every person with a profile
+tagged with it, then those profiles. **By person** has each person and all of their profiles together.
+
+**Who is on** is a checkbox on a person or a profile. Checking a person under a part queues their usual
+profile for that part. One person has at most one profile on for a part, so checking another of theirs takes
+its place. Each queued profile is headed for an input: the one it was read from, until someone chooses
+another.
+
+The **lineup** lists what is queued. **Preview all** asks the board what putting every one of them on would
+change, and sends nothing. **Apply** then sends it, one profile after another, and **Undo all** puts it back.
+Two profiles headed for the same input are pointed out.
 
 - **Reading** takes whatever the board reports for that input: its mute, fader, sends and preamp, and every
   setting of the board's own, in the groups the board puts them in. You choose which groups to keep. Reading
@@ -19,6 +33,19 @@ channel 9 next week.
 
 The screen does not know what any setting means. It shows them under the names the board gives them.
 
+## How the team is written
+
+The team is one document, named `team`.
+
+| Field    | What it holds                                                                                     |
+| -------- | ------------------------------------------------------------------------------------------------- |
+| `kind`   | Always `team`.                                                                                    |
+| `parts`  | The tree: each part has an `id`, a `name`, and `parts` inside it.                                 |
+| `people` | Each has an `id` and a `name`, and may have `usual`: part id to the name of the profile document. |
+| `queue`  | Who is on: each entry is a `profile` (its document's name) and the `input` it is headed for.      |
+
+Ids are made by the screen and never change. Renaming a part or a person changes nothing else.
+
 ## How a profile is written
 
 A profile is one document. Its name starts with `profile-`.
@@ -27,8 +54,8 @@ A profile is one document. Its name starts with `profile-`.
 | ---------- | --------------------------------------------------------------------------------------- |
 | `kind`     | Always `profile`.                                                                       |
 | `name`     | What people call it.                                                                    |
-| `part`     | What it is for, such as "Electric guitar". Optional.                                    |
-| `person`   | Whose it is. Optional.                                                                  |
+| `part`     | The id of the part it is tagged with. Optional: one with none is shown as not placed.   |
+| `person`   | The id of the person it belongs to. Optional in the same way.                           |
 | `device`   | The id of the board it was read from.                                                   |
 | `versions` | What was read, newest first, five at most. The first is the one in use.                 |
 | `undo`     | What the last recall changed and what each value was before. Removed once it is undone. |
