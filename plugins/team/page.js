@@ -22,6 +22,11 @@
     }).format(at);
   };
   const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  /** A list as a sentence says it: "a", "a and b", "a, b and c". */
+  const listed = (items) =>
+    items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+  const dim = (text) => el("div", { className: "dim", textContent: text });
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
   // With room, every group of a profile's settings is open to begin with.
   const desk = matchMedia("(min-width: 1100px)");
@@ -31,7 +36,10 @@
   let sel = { type: "none", id: "" };
   let arrange = "part";
   // Each watch is answered with one full state. `owed` is how many of those have not arrived yet.
-  let watching = 0, owed = 0, awaiting = null;
+  let watching = { inputs: [], ears: [] }, owed = 0, awaiting = null;
+  // A profile being made: the inputs and buses picked so far, and the groups checked or unchecked by hand.
+  let making = { inputs: [], ears: [] };
+  const choice = new Map();
   const docs = new Map(); // document id -> { doc, write }
   const state = new Map(); // value name -> value, for the board in use
   const waiting = new Map(); // ref -> what to do with the answer
@@ -46,10 +54,21 @@
   const boards = () => plugins.filter((p) => p.capabilities && p.capabilities[KIND]);
   const board = () => boards().find((p) => p.id === device);
   const inputs = () => (board() ? board().capabilities[KIND].inputs : 0);
+  const buses = () => (board() ? board().capabilities[KIND].buses || 0 : 0);
   const nameOf = (n) => state.get(`${KIND}/input/${n}/name`);
   const inputName = (n) => (nameOf(n) ? `${n}  ${nameOf(n)}` : String(n));
   /** An input as a sentence says it: "input 7 (Lead Vox)". */
   const inputSaid = (n) => (nameOf(n) ? `input ${n} (${nameOf(n)})` : `input ${n}`);
+  /** Where a profile is headed, as a sentence says it: "input 7 (Lead Vox), input 8 and bus 5". */
+  const placesSaid = (at) => listed([...at.inputs.map(inputSaid), ...at.ears.map((b) => `bus ${b}`)]);
+  /** Where a profile was read from, by number alone: "inputs 7 and 8 and bus 5". */
+  const numbersSaid = (at) =>
+    [
+      at.inputs.length ? `${at.inputs.length > 1 ? "inputs" : "input"} ${listed(at.inputs)}` : "",
+      at.ears.length ? `${at.ears.length > 1 ? "buses" : "bus"} ${listed(at.ears)}` : "",
+    ].filter(Boolean).join(" and ");
+  /** One input or bus of a profile, as a heading: "Input 7  Lead Vox", "Bus 5". */
+  const placeTitle = (where, n) => (where === "in" ? `Input ${inputName(n)}` : `Bus ${n}`);
   const team = () => docs.get(TEAM)?.doc || T.emptyTeam();
   /** The profiles read from the board in use. */
   const profiles = () => T.profilesOf(docs).filter((p) => p.doc.device === device);
@@ -91,21 +110,26 @@
     return kept;
   }
 
-  /** Say which values this screen is showing: every input's name, and everything about one input. */
-  function watch(input) {
-    watching = input;
+  /**
+   * Say which values this screen is showing: every input's name, everything about the inputs in `at`, and
+   * every input's send into the buses in it.
+   */
+  function watch(at) {
+    watching = { inputs: [...at.inputs], ears: [...at.ears] };
     if (!device) return;
-    const one = input
-      ? ["*", "bus/*/*", "preamp/*", "own/*/*"].map((rest) => `${KIND}/input/${input}/${rest}`)
-      : [];
+    const keys = [`${KIND}/input/*/name`];
+    for (const n of at.inputs) {
+      for (const rest of ["*", "bus/*/*", "preamp/*", "own/*/*"]) keys.push(`${KIND}/input/${n}/${rest}`);
+    }
+    for (const b of at.ears) keys.push(`${KIND}/input/*/bus/${b}/*`);
     owed++;
-    toHub({ type: "watch", keys: { [device]: [`${KIND}/input/*/name`, ...one] } });
+    toHub({ type: "watch", keys: { [device]: keys } });
   }
-  /** Wait until the board's values for an input have arrived, then carry on. */
-  function withInput(input, then) {
-    if (watching === input && owed === 0) return then();
+  /** Wait until the board's values for some inputs and buses have arrived, then carry on. */
+  function withPlaces(at, then) {
+    if (same(watching, at) && owed === 0) return then();
     awaiting = then;
-    watch(input);
+    watch(at);
   }
 
   function fill(select, chosen) {
@@ -117,12 +141,52 @@
       ),
     );
   }
+  function fillBuses(select, chosen) {
+    select.replaceChildren(
+      ...Array.from(
+        { length: buses() },
+        (_, i) =>
+          el("option", { value: String(i + 1), textContent: `Bus ${i + 1}`, selected: i + 1 === chosen }),
+      ),
+    );
+  }
   /** Inputs are listed by number and name. The names arrive after the page does. */
   function relabel() {
     for (const s of document.querySelectorAll("select.inputs")) {
       for (const o of s.options) o.textContent = inputName(Number(o.value));
     }
+    for (const b of document.querySelectorAll("#makeInputs button")) {
+      b.lastChild.textContent = nameOf(Number(b.dataset.n)) || "";
+    }
+    for (const h of document.querySelectorAll("[data-input-title]")) {
+      h.textContent = placeTitle("in", Number(h.dataset.inputTitle));
+    }
   }
+  /**
+   * One select for each input and bus a version holds, to say where each of them is on the board. `chosen`
+   * is where they are to begin with. With more than one, each says which it was when the profile was read.
+   */
+  function pickers(box, version, chosen, changed, enabled = true) {
+    const from = T.places(version);
+    const made = [];
+    from.inputs.forEach((n, i) => {
+      const s = el("select", { className: "inputs", disabled: !enabled, onchange: changed });
+      s.dataset.in = String(i + 1);
+      fill(s, chosen.inputs[i] ?? n);
+      made.push(el("label", { className: "field" }, from.inputs.length > 1 ? `Input, was ${n}` : "Input", s));
+    });
+    from.ears.forEach((n, k) => {
+      const s = el("select", { disabled: !enabled, onchange: changed });
+      s.dataset.ear = String(k + 1);
+      fillBuses(s, chosen.ears[k] ?? n);
+      made.push(el("label", { className: "field" }, from.ears.length > 1 ? `Ears, was bus ${n}` : "Ears", s));
+    });
+    box.replaceChildren(...made);
+  }
+  const picked = (box) => ({
+    inputs: [...box.querySelectorAll("select[data-in]")].map((s) => Number(s.value)),
+    ears: [...box.querySelectorAll("select[data-ear]")].map((s) => Number(s.value)),
+  });
   function fillPeople(select, chosen) {
     select.replaceChildren(
       el("option", { value: "", textContent: "Nobody yet", selected: !chosen }),
@@ -232,7 +296,7 @@
   $("board").onchange = () => {
     device = $("board").value;
     state.clear();
-    watch(0);
+    watch({ inputs: [], ears: [] });
     select("none");
   };
   $("addPart").onclick = () => {
@@ -321,53 +385,95 @@
   // --- A new profile ---
   function startProfile(person, part) {
     sel = { type: "make", id: "" };
+    making = { inputs: [], ears: [] };
+    choice.clear();
     draw();
     fillPeople($("makePerson"), person);
     fillParts($("makePart"), part);
     $("makeName").value = "";
     $("makeSaid").textContent = "";
-    fill($("makeInput"), 1);
+    drawMakePicks();
     drawMakeGroups();
     $("makeName").focus();
   }
   $("makeBack").onclick = () => select("none");
-  $("makeInput").onchange = drawMakeGroups;
+  /** The inputs and the buses of the board, each a button that is pressed when it is to be read. */
+  function drawMakePicks() {
+    const grid = (box, most, list, name) =>
+      box.replaceChildren(...Array.from({ length: most }, (_, i) => {
+        const n = i + 1;
+        const b = el(
+          "button",
+          {
+            className: "pick",
+            ariaPressed: String(list.includes(n)),
+            onclick: () => {
+              const at = list.indexOf(n);
+              at < 0 ? list.push(n) : list.splice(at, 1);
+              list.sort((a, b) => a - b);
+              b.ariaPressed = String(at < 0);
+              $("makeSaid").textContent = "";
+              drawMakeGroups();
+            },
+          },
+          el("b", { textContent: String(n) }),
+          el("span", { textContent: name(n) }),
+        );
+        b.dataset.n = String(n);
+        return b;
+      }));
+    grid($("makeInputs"), inputs(), making.inputs, (n) => nameOf(n) || "");
+    grid($("makeEars"), buses(), making.ears, () => "");
+    $("makeEarsBox").hidden = !buses();
+  }
+  /** What reading would take, said shortly: "input 3", "2 inputs and bus 5". */
+  const readSaid = (at) =>
+    [
+      at.inputs.length === 1 ? `input ${at.inputs[0]}` : at.inputs.length ? `${at.inputs.length} inputs` : "",
+      at.ears.length === 1 ? `bus ${at.ears[0]}` : at.ears.length ? `${at.ears.length} buses` : "",
+    ].filter(Boolean).join(" and ");
   function drawMakeGroups() {
-    const input = Number($("makeInput").value);
+    const at = { inputs: [...making.inputs], ears: [...making.ears] };
+    const any = at.inputs.length + at.ears.length > 0;
     $("makeRead").disabled = true;
-    $("makeRead").textContent = `Read input ${input}`;
-    $("makeGroups").replaceChildren(
-      el("div", { className: "dim", textContent: "Reading what this input has…" }),
-    );
-    withInput(input, () => {
-      if (sel.type !== "make" || Number($("makeInput").value) !== input) return;
-      const groups = T.settingsOf(state, KIND, input);
+    $("makeRead").textContent = any ? `Read ${readSaid(at)}` : "Read";
+    if (!any) return $("makeGroups").replaceChildren(dim("Choose at least one input or one bus above."));
+    if (!$("makeGroups").querySelector("label")) {
+      $("makeGroups").replaceChildren(dim("Reading what the board has there…"));
+    }
+    withPlaces(at, () => {
+      if (sel.type !== "make" || !same(at, making)) return;
+      const groups = T.offered(T.read(state, KIND, at));
       $("makeGroups").replaceChildren(
         ...groups.map((g) =>
           el(
             "label",
             { className: "check" },
-            // How a channel sounds is kept unless unchecked. How loud it is, and its preamp, only when asked for.
-            el("input", { type: "checkbox", value: g.id, checked: g.own }),
-            el("span", { textContent: `${g.title} (${g.settings.length})` }),
+            // How a channel sounds, and the mix in the ears, are kept unless unchecked. How loud a channel
+            // is, where else it is sent, and its preamp, only when asked for.
+            el("input", {
+              type: "checkbox",
+              value: g.kind,
+              checked: choice.has(g.kind) ? choice.get(g.kind) : g.own || g.kind === "ears",
+              onchange: (e) => choice.set(g.kind, e.target.checked),
+            }),
+            el("span", { textContent: `${g.title} (${g.count})` }),
           )
         ),
       );
       if (!groups.length) {
-        $("makeGroups").replaceChildren(
-          el("div", { className: "dim", textContent: "The board reports no settings for this input yet." }),
-        );
+        $("makeGroups").replaceChildren(dim("The board reports no settings there yet."));
       }
       $("makeRead").disabled = !groups.length;
     });
   }
   $("makeRead").onclick = async () => {
-    const input = Number($("makeInput").value);
+    const at = { inputs: [...making.inputs], ears: [...making.ears] };
     const name = $("makeName").value.trim();
-    const groups = [...$("makeGroups").querySelectorAll("input:checked")].map((b) => b.value);
+    const kinds = [...$("makeGroups").querySelectorAll("input:checked")].map((b) => b.value);
     const say = (text) => ($("makeSaid").textContent = text);
     if (!name) return say("Name required.");
-    if (!groups.length) return say("Check at least one group.");
+    if (!kinds.length) return say("Check at least one group.");
     const doc = {
       kind: "profile",
       name,
@@ -377,10 +483,17 @@
       versions: [{
         at: new Date().toISOString(),
         ...(me ? { by: me.id } : {}),
-        from: input,
-        values: T.capture(state, KIND, input, groups),
+        ...at,
+        values: T.capture(state, KIND, at, kinds),
       }],
     };
+    if (!T.fits(doc)) {
+      return say(
+        `Not saved: ${
+          count(Object.keys(doc.versions[0].values).length, "setting is", "settings are")
+        } more than one profile can keep. Read fewer inputs, or uncheck a group.`,
+      );
+    }
     const id = T.slug(name, [...docs.keys()]);
     const done = await saveDoc(id, doc);
     if (!done.ok) return say(`Save failed: ${done.message || "the hub refused it."}`);
@@ -388,9 +501,18 @@
   };
 
   // --- One profile ---
+  /** What the last recall of a profile changed is kept beside it, in a document of its own. */
+  const undoId = (id) => `undo-${id}`;
+  const undoFor = (id) => docs.get(undoId(id))?.doc;
+  /** Where a profile is headed: where the lineup says, if it is on, and otherwise where it was read from. */
+  function headed(id, doc) {
+    const row = T.lineup(team(), profiles()).rows.find((r) => r.profile === id);
+    return row ? { inputs: row.inputs, ears: row.ears } : T.places(doc.versions[0]);
+  }
   function drawProfile() {
     const held = docs.get(sel.id);
     const doc = held.doc, v = doc.versions[0], id = sel.id;
+    const from = T.places(v);
     const editable = can("keep") && held.write !== false;
     const out = new Set(v.left_out || []);
     const total = Object.keys(v.values).length;
@@ -405,73 +527,86 @@
     $("usualBox").hidden = !editable || !placed;
     $("usual").checked = placed && T.usual(team(), profiles(), doc.person, doc.part) === id;
     $("oneRead").textContent =
-      `Read ${when(v.at)} from input ${v.from}. ${count(total, "setting", "settings")}` +
+      `Read ${when(v.at)} from ${numbersSaid(from)}. ${count(total, "setting", "settings")}` +
       (out.size ? `, ${out.size} not put back.` : ".");
-    $("againCard").hidden = !editable;
+    $("againBox").hidden = !editable;
     $("removeRow").hidden = !editable;
     $("settingsHelp").hidden = !editable;
-    for (const s of [$("toInput"), $("againInput")]) {
-      if (s.dataset.for !== id) (fill(s, v.from), (s.dataset.for = id));
+    // The pickers are built once for a profile, what it holds and where the lineup has it headed, so a
+    // choice made in them is not lost when the page is drawn again.
+    const to = headed(id, doc);
+    const shape = JSON.stringify([id, from, to]);
+    if ($("places").dataset.for !== shape) {
+      pickers($("places"), v, to, () => {
+        $("previewOut").hidden = true;
+        $("againOut").hidden = true;
+      });
+      $("places").dataset.for = shape;
+      $("previewOut").hidden = true;
+      $("againOut").hidden = true;
     }
-    if ($("previewOut").dataset.for !== id) $("previewOut").hidden = true;
-    if ($("againOut").dataset.for !== id) $("againOut").hidden = true;
     if ($("remove").dataset.for !== id) {
       ($("remove").textContent = "Remove profile"), ($("remove").dataset.for = id);
     }
 
-    // The same groups the settings came in, from their names alone.
-    const full = Object.fromEntries(
-      Object.entries(v.values).map(([n, value]) => [`${KIND}/input/1/${n}`, value]),
-    );
-    $("groups").replaceChildren(
-      ...T.settingsOf(full, KIND, 1).map((g) => {
-        const left = g.settings.filter((s) => out.has(s.name)).length;
-        const all = el("input", {
+    // Each input and bus it holds, and inside each the groups its settings came in, from their names alone.
+    const groupBox = (g) => {
+      const left = g.settings.filter((s) => out.has(s.name)).length;
+      const all = el("input", {
+        type: "checkbox",
+        checked: left < g.settings.length,
+        indeterminate: left > 0 && left < g.settings.length,
+        disabled: !editable,
+        title: "Put this group back",
+        onclick: (e) => e.stopPropagation(),
+        onchange: () => leave(g.settings.map((s) => s.name), !all.checked),
+      });
+      all.setAttribute("aria-label", `Put ${g.title} back`);
+      const rows = g.settings.flatMap((s) => {
+        const box = el("input", {
           type: "checkbox",
-          checked: left < g.settings.length,
-          indeterminate: left > 0 && left < g.settings.length,
+          id: `set-${s.name}`,
+          checked: !out.has(s.name),
           disabled: !editable,
-          title: "Put this group back",
-          onclick: (e) => e.stopPropagation(),
-          onchange: () => leave(g.settings.map((s) => s.name), !all.checked),
+          onchange: () => leave([s.name], !box.checked),
         });
-        all.setAttribute("aria-label", `Put ${g.title} back`);
-        const rows = g.settings.flatMap((s) => {
-          const box = el("input", {
-            type: "checkbox",
-            id: `set-${s.name}`,
-            checked: !out.has(s.name),
-            disabled: !editable,
-            onchange: () => leave([s.name], !box.checked),
-          });
-          return [
-            box,
-            el("label", { htmlFor: box.id, textContent: s.label }),
-            el("span", { className: "value", textContent: T.shown(s.value) }),
-          ];
-        });
-        const d = el(
-          "details",
-          {
-            open: opened.has(g.id) ? opened.get(g.id) : desk.matches,
-            ontoggle: () => opened.set(g.id, d.open),
-          },
-          el(
-            "summary",
-            {},
-            all,
-            el("span", { className: "grow", textContent: g.title }),
-            el("span", {
-              className: "dim",
-              textContent: left
-                ? `${g.settings.length - left} of ${g.settings.length}`
-                : String(g.settings.length),
-            }),
-          ),
-          el("div", { className: "settings" }, ...rows),
-        );
-        d.dataset.group = g.id;
-        return d;
+        // A send from another input says which input by its name on the board now, when it has one.
+        const label = s.from && nameOf(s.from) ? `${s.from} ${nameOf(s.from)} ${s.tail}` : s.label;
+        return [
+          box,
+          el("label", { htmlFor: box.id, textContent: label }),
+          el("span", { className: "value", textContent: T.shown(s.value) }),
+        ];
+      });
+      const d = el(
+        "details",
+        {
+          // With room, a group is open to begin with, unless it is a long one.
+          open: opened.has(g.id) ? opened.get(g.id) : desk.matches && g.settings.length <= 60,
+          ontoggle: () => opened.set(g.id, d.open),
+        },
+        el(
+          "summary",
+          {},
+          all,
+          el("span", { className: "grow", textContent: g.title }),
+          el("span", {
+            className: "dim",
+            textContent: left
+              ? `${g.settings.length - left} of ${g.settings.length}`
+              : String(g.settings.length),
+          }),
+        ),
+        el("div", { className: "settings" }, ...rows),
+      );
+      d.dataset.group = g.id;
+      return d;
+    };
+    $("groups").replaceChildren(
+      ...T.sections(v.values, from).flatMap((place) => {
+        const title = el("h3", { className: "place", textContent: placeTitle(place.where, place.from) });
+        if (place.where === "in") title.dataset.inputTitle = String(place.from);
+        return [title, ...place.groups.map(groupBox)];
       }),
     );
 
@@ -483,7 +618,7 @@
         { className: "row" },
         el("span", {
           className: "grow",
-          textContent: `${when(old.at)}, input ${old.from}${old.label ? `, ${old.label}` : ""}`,
+          textContent: `${when(old.at)}, ${numbersSaid(T.places(old))}${old.label ? `, ${old.label}` : ""}`,
         }),
         editable
           ? el("button", {
@@ -527,12 +662,20 @@
     saveProfile({ ...doc, versions: [next, ...doc.versions.slice(1)] });
   }
 
-  const grouped = (rows, cell) => {
+  /** The input or bus a group of settings is on, when the profile's are the ones `at` names. */
+  const placeOf = (g, at) => placeTitle(g.where, (g.where === "in" ? at.inputs : at.ears)[g.at - 1]);
+  /** Rows under the input or bus they are on and the group they are in, each said once. `at` is where. */
+  const grouped = (rows, cell, at) => {
     const out = [];
-    let last = "";
+    let place = "", group = "";
     for (const r of rows) {
-      if (r.group.id !== last) out.push(el("div", { className: "group", textContent: r.group.title }));
-      last = r.group.id;
+      const g = r.group;
+      if (g && `${g.where}/${g.at}` !== place) {
+        place = `${g.where}/${g.at}`;
+        out.push(el("div", { className: "place", textContent: placeOf(g, at) }));
+      }
+      if (g && g.id !== group) out.push(el("div", { className: "group", textContent: g.title }));
+      group = g ? g.id : group;
       out.push(
         el("span", { textContent: r.label }),
         el("span", { className: "value", textContent: cell(r) }),
@@ -542,54 +685,69 @@
   };
 
   // --- Asking the hub: what would change, setting it, and putting it back ---
-  /** What putting a profile on an input would change. Nothing is sent. */
-  async function tryOn(doc, input) {
-    const wanted = T.changesFor(doc.versions[0], KIND, input);
-    if (!Object.keys(wanted).length) return { nothing: true };
-    const answer = await ask({ type: "set-many", plugin: device, values: wanted, try: true });
-    return answer.ok
-      ? { p: T.preview(answer, KIND, input) }
-      : { failed: answer.error?.message || "the hub refused it." };
+  const some = (values, keys) => Object.fromEntries(keys.map((k) => [k, values[k]]));
+  const refusal = (answer) => answer.error?.message || answer.message || "the hub refused it.";
+  /** What putting a profile on some inputs and buses would change. Nothing is sent. */
+  async function tryOn(doc, at) {
+    const wanted = T.changesFor(doc.versions[0], KIND, at);
+    const keys = Object.keys(wanted.values);
+    if (!keys.length) return { nothing: true };
+    const all = { values: {}, held: null };
+    for (let i = 0; i < keys.length; i += 1000) {
+      const answer = await ask({
+        type: "set-many",
+        plugin: device,
+        values: some(wanted.values, keys.slice(i, i + 1000)),
+        try: true,
+      });
+      if (!answer.ok) return { failed: refusal(answer) };
+      Object.assign(all.values, answer.values);
+      all.held ||= answer.held || null;
+    }
+    return { p: T.preview(all, wanted.names, at) };
   }
   /** Send values in acts of at most a thousand, and gather what came back. */
   async function send(values) {
     const keys = Object.keys(values), all = { ok: true, values: {} };
-    for (let at = 0; at < keys.length; at += 1000) {
-      const part = Object.fromEntries(keys.slice(at, at + 1000).map((k) => [k, values[k]]));
-      const answer = await ask({ type: "set-many", plugin: device, values: part });
+    for (let i = 0; i < keys.length; i += 1000) {
+      const answer = await ask({
+        type: "set-many",
+        plugin: device,
+        values: some(values, keys.slice(i, i + 1000)),
+      });
       if (!answer.ok) return answer;
       Object.assign(all.values, answer.values);
     }
     return all;
   }
-  /** Set what a preview showed, and keep what each value was before with the profile: the way back. */
-  async function applyTo(id, input, changes) {
+  /**
+   * Set what a preview showed, and keep what each value was before beside the profile: the way back.
+   * `lost` says so when that was more than one document can keep.
+   */
+  async function applyTo(id, changes, at) {
     const answer = await send(Object.fromEntries(changes.map((c) => [c.key, c.would])));
-    if (!answer.ok) return { failed: answer.error?.message || "the hub refused it." };
-    const done = T.outcome(answer, KIND, input);
+    if (!answer.ok) return { failed: refusal(answer) };
+    const done = T.outcome(answer, Object.fromEntries(changes.map((c) => [c.key, c.name])), at);
     if (Object.keys(done.before).length) {
-      const start = `${KIND}/input/${input}/`;
-      done.undo = {
-        input,
-        at: new Date().toISOString(),
-        before: Object.fromEntries(Object.entries(done.before).map(([k, v]) => [k.slice(start.length), v])),
-      };
-      await saveDoc(id, { ...docs.get(id).doc, undo: done.undo });
+      const undo = { kind: "undo", profile: id, at: new Date().toISOString(), before: done.before };
+      const kept = T.fits(undo) && (await saveDoc(undoId(id), undo)).ok;
+      if (kept) done.undo = undo;
+      else {
+        // An earlier way back would put the wrong things back now.
+        done.lost = true;
+        if (docs.delete(undoId(id))) ask({ type: "doc-remove", id: undoId(id) });
+      }
     }
     return { done };
   }
   async function undoOf(id) {
-    const undo = docs.get(id)?.doc.undo;
-    if (!undo) return { done: { set: 0, refused: [] }, input: 0 };
-    const start = `${KIND}/input/${undo.input}/`;
-    const answer = await send(
-      Object.fromEntries(Object.entries(undo.before).map(([n, v]) => [start + n, v])),
-    );
-    if (!answer.ok) return { failed: answer.error?.message || "the hub refused it." };
-    const doc = { ...docs.get(id).doc };
-    delete doc.undo;
-    await saveDoc(id, doc);
-    return { done: T.outcome(answer, KIND, undo.input), input: undo.input };
+    const undo = undoFor(id);
+    if (!undo) return { done: { set: 0, refused: [] } };
+    const answer = await send(undo.before);
+    if (!answer.ok) return { failed: refusal(answer) };
+    docs.delete(undoId(id));
+    await ask({ type: "doc-remove", id: undoId(id) });
+    return { done: T.outcome(answer) };
   }
   const heldNote = (held, id) =>
     el("div", {
@@ -602,13 +760,12 @@
   const stopNote = (text) => el("div", { className: "note stop", textContent: text });
 
   // --- Putting one profile on the board ---
-  $("toInput").onchange = () => ($("previewOut").hidden = true);
   $("preview").onclick = async () => {
-    const input = Number($("toInput").value), out = $("previewOut"), id = sel.id;
+    const at = picked($("places")), out = $("previewOut"), id = sel.id;
     const doc = docs.get(id).doc;
     out.dataset.for = id;
     $("preview").disabled = true;
-    const tried = await tryOn(doc, input);
+    const tried = await tryOn(doc, at);
     $("preview").disabled = false;
     out.hidden = false;
     if (tried.nothing) {
@@ -625,9 +782,11 @@
       id: "previewSummary",
       textContent: p.changes.length
         ? `${count(p.changes.length, "setting", "settings")} would change on ${
-          inputSaid(input)
+          placesSaid(at)
         }. ${p.same} already match.`
-        : `Nothing would change: ${inputSaid(input)} already matches this profile.`,
+        : `Nothing would change: ${placesSaid(at)} already ${
+          at.inputs.length + at.ears.length > 1 ? "match" : "matches"
+        } this profile.`,
     }));
     if (p.held) parts.push(heldNote(p.held, "previewHeld"));
     if (p.careful.length) {
@@ -637,7 +796,9 @@
         el("b", { textContent: "Needs care" }),
         ...p.careful.map((c) =>
           el("div", {
-            textContent: `${c.group.title} ${c.label}: ${T.shown(c.now)} → ${T.shown(c.would)}. ${c.why}`,
+            textContent: `${placeOf(c.group, at)}, ${c.group.title} ${c.label}: ${T.shown(c.now)} → ${
+              T.shown(c.would)
+            }. ${c.why}`,
           })
         ),
       ));
@@ -647,7 +808,7 @@
         "details",
         { id: "previewRefused" },
         el("summary", { textContent: `${count(p.refused.length, "setting", "settings")} cannot be set` }),
-        grouped(p.refused, (r) => r.why),
+        grouped(p.refused, (r) => r.why, at),
       ));
     }
     if (p.changes.length) {
@@ -655,7 +816,7 @@
         "details",
         { open: p.changes.length <= 40, id: "previewChanges" },
         el("summary", { textContent: "What would change" }),
-        grouped(p.changes, (r) => `${T.shown(r.now)} → ${T.shown(r.would)}`),
+        grouped(p.changes, (r) => `${T.shown(r.now)} → ${T.shown(r.would)}`, at),
       ));
       if (can("recall")) {
         parts.push(el(
@@ -666,12 +827,12 @@
             id: "apply",
             disabled: !!p.held,
             textContent: `Apply ${count(p.changes.length, "change", "changes")}`,
-            onclick: () => applyOne(id, input, p.changes),
+            onclick: () => applyOne(id, at, p.changes),
           }),
         ));
       }
     }
-    if (doc.undo && can("recall")) parts.push(undoRow(id, doc.undo));
+    if (undoFor(id) && can("recall")) parts.push(undoRow(id, undoFor(id)));
     out.replaceChildren(...parts);
   };
   const undoRow = (id, undo) =>
@@ -681,21 +842,28 @@
       el("button", { id: "undo", textContent: "Undo", onclick: () => undoOne(id) }),
       el("span", {
         className: "dim grow",
-        textContent: `Puts back ${
-          count(Object.keys(undo.before).length, "setting", "settings")
-        } on input ${undo.input}, as they were ${when(undo.at)}.`,
+        textContent: `Puts back ${count(Object.keys(undo.before).length, "setting", "settings")}, as ${
+          Object.keys(undo.before).length === 1 ? "it was" : "they were"
+        } ${when(undo.at)}.`,
       }),
     );
-  async function applyOne(id, input, changes) {
+  const lostNote = () =>
+    el("div", {
+      className: "note warn",
+      id: "undoLost",
+      textContent:
+        "No undo for this one: more changed than can be kept as a way back. Earlier versions of the profile are still here.",
+    });
+  async function applyOne(id, at, changes) {
     const out = $("previewOut");
     $("apply").disabled = true;
     $("apply").textContent = "Applying…";
-    const r = await applyTo(id, input, changes);
+    const r = await applyTo(id, changes, at);
     if (r.failed) return out.replaceChildren(stopNote(`Apply failed: ${r.failed}`));
     const done = r.done;
     const parts = [el("div", {
       id: "applied",
-      textContent: `Set ${count(done.set, "setting", "settings")} on ${inputSaid(input)}.` +
+      textContent: `Set ${count(done.set, "setting", "settings")} on ${placesSaid(at)}.` +
         (done.adjusted.length ? ` The board adjusted ${done.adjusted.length}.` : "") +
         (done.refused.length ? ` ${done.refused.length} refused.` : ""),
     })];
@@ -704,7 +872,7 @@
         "details",
         { id: "appliedAdjusted" },
         el("summary", { textContent: "What the board adjusted" }),
-        grouped(done.adjusted, (x) => `asked ${T.shown(x.asked)}, holds ${T.shown(x.holds)}`),
+        grouped(done.adjusted, (x) => `asked ${T.shown(x.asked)}, holds ${T.shown(x.holds)}`, at),
       ));
     }
     if (done.refused.length) {
@@ -713,11 +881,12 @@
           "details",
           { open: true, id: "appliedRefused" },
           el("summary", { textContent: "What was refused" }),
-          grouped(done.refused, (x) => x.why),
+          grouped(done.refused, (x) => x.why, at),
         ),
       );
     }
     if (done.undo) parts.push(undoRow(id, done.undo));
+    if (done.lost) parts.push(lostNote());
     out.replaceChildren(...parts);
   }
   async function undoOne(id) {
@@ -727,42 +896,46 @@
     if (r.failed) return out.replaceChildren(stopNote(`Undo failed: ${r.failed}`));
     out.replaceChildren(el("div", {
       id: "undone",
-      textContent: `Put back ${count(r.done.set, "setting", "settings")} on ${inputSaid(r.input)}.` +
+      textContent: `Put back ${count(r.done.set, "setting", "settings")}.` +
         (r.done.refused.length ? ` ${r.done.refused.length} refused.` : ""),
     }));
   }
 
   // --- Reading again ---
-  $("againInput").onchange = () => ($("againOut").hidden = true);
   $("again").onclick = () => {
-    const input = Number($("againInput").value), out = $("againOut"), id = sel.id;
+    const at = picked($("places")), out = $("againOut"), id = sel.id;
     out.dataset.for = id;
-    out.replaceChildren(el("div", { className: "dim", textContent: "Reading…" }));
+    out.replaceChildren(dim("Reading…"));
     out.hidden = false;
-    withInput(input, () => {
+    withPlaces(at, () => {
       const doc = docs.get(id)?.doc;
       if (sel.type !== "profile" || sel.id !== id || !doc) return;
       const v = doc.versions[0];
       // The same groups as before, with whatever the board has in them now.
-      const groups = [...new Set(Object.keys(v.values).map((n) => T.groupOf(n).id))];
-      const now = T.capture(state, KIND, input, groups);
-      const diff = T.differences(v.values, now);
+      const kinds = [...new Set(Object.keys(v.values).map((n) => T.groupOf(n).kind))];
+      const now = T.capture(state, KIND, at, kinds);
+      const diff = T.differences(v.values, now, at);
       if (!diff.length) {
         return out.replaceChildren(
-          el("div", { textContent: `Nothing differs: ${inputSaid(input)} holds what this profile holds.` }),
+          el("div", {
+            textContent: `Nothing differs: ${placesSaid(at)} ${
+              at.inputs.length + at.ears.length > 1 ? "hold" : "holds"
+            } what this profile holds.`,
+          }),
         );
       }
       const label = el("input", { maxLength: 80, placeholder: "Christmas set", id: "againLabel" });
+      const said = el("span", { className: "dim grow" });
       out.replaceChildren(
         el("div", {
           id: "againSummary",
-          textContent: `${count(diff.length, "setting differs", "settings differ")} on ${inputSaid(input)}.`,
+          textContent: `${count(diff.length, "setting differs", "settings differ")} on ${placesSaid(at)}.`,
         }),
         el(
           "details",
           { open: diff.length <= 40 },
           el("summary", { textContent: "Saved → on the board now" }),
-          grouped(diff, (r) => `${T.shown(r.was)} → ${T.shown(r.now)}`),
+          grouped(diff, (r) => `${T.shown(r.was)} → ${T.shown(r.now)}`, at),
         ),
         el("label", { className: "field" }, "Label, to tell this version from the others", label),
         el(
@@ -775,18 +948,23 @@
             onclick: async () => {
               // A setting that was not being put back stays that way, if the board still has it.
               const left = (v.left_out || []).filter((n) => n in now);
-              const next = {
+              const next = T.withVersion(doc, {
                 at: new Date().toISOString(),
                 ...(me ? { by: me.id } : {}),
-                from: input,
+                ...at,
                 ...(label.value.trim() ? { label: label.value.trim() } : {}),
                 values: now,
                 ...(left.length ? { left_out: left } : {}),
-              };
+              });
+              if (!T.fits(next)) {
+                return void (said.textContent =
+                  "Not saved: this is more than one profile can keep. Uncheck a group and read again.");
+              }
               out.hidden = true;
-              await saveProfile(T.withVersion(doc, next));
+              await saveProfile(next);
             },
           }),
+          said,
         ),
       );
     });
@@ -803,6 +981,8 @@
       return void ($("oneSaid").textContent = `Remove failed: ${done.message || "the hub refused it."}`);
     }
     docs.delete(id);
+    // Its way back goes with it.
+    if (docs.delete(undoId(id))) ask({ type: "doc-remove", id: undoId(id) });
     sel = { type: "none", id: "" };
     // It is taken off the lineup with it.
     if (team().queue.some((q) => q.profile === id)) {
@@ -818,13 +998,14 @@
     $("lineupNone").hidden = rows.length > 0;
     $("lineupActs").hidden = !rows.length;
     $("queue").replaceChildren(...rows.map((r) => {
-      const input = el("select", {
-        className: "inputs",
-        disabled: !editable,
-        onchange: () => saveTeam(T.headedFor(team(), r.profile, Number(input.value))),
-      });
-      input.setAttribute("aria-label", `Input for ${r.name}`);
-      fill(input, r.input);
+      const where = el("div", { className: "wheres" });
+      pickers(
+        where,
+        r.doc.versions[0],
+        r,
+        () => saveTeam(T.headedFor(team(), r.profile, picked(where))),
+        editable,
+      );
       const item = el(
         "div",
         { className: "item" },
@@ -845,19 +1026,20 @@
             : null,
         ),
         el("div", { className: "dim", textContent: [r.person, r.part].filter(Boolean).join(" · ") }),
-        el("label", { className: "field" }, "Input", input),
+        where,
         el("div", { className: "dim result" }),
       );
       item.dataset.profile = r.profile;
       return item;
     }));
+    const clash = (what) =>
+      el("div", {
+        className: "note warn",
+        textContent: `More than one thing is headed for ${what}. The later one would overwrite the first.`,
+      });
     $("clashes").replaceChildren(
-      ...clashes.map((n) =>
-        el("div", {
-          className: "note warn",
-          textContent: `Two profiles are headed for input ${n}. The later one would overwrite the first.`,
-        })
-      ),
+      ...clashes.inputs.map((n) => clash(`input ${n}`)),
+      ...clashes.ears.map((n) => clash(`bus ${n}`)),
     );
     if ($("lineupOut").dataset.for !== JSON.stringify(team().queue)) $("lineupOut").hidden = true;
   }
@@ -869,7 +1051,7 @@
     const plan = [];
     let held = null, changes = 0, careful = 0, refused = 0;
     for (const r of rows) {
-      const tried = await tryOn(r.doc, r.input);
+      const tried = await tryOn(r.doc, r);
       const said = resultOf(r.profile);
       if (tried.failed) {
         if (said) said.textContent = `Preview failed: ${tried.failed}`;
@@ -933,7 +1115,7 @@
     const undoable = [];
     for (const [i, r] of plan.entries()) {
       $("applyAll").textContent = `Applying ${i + 1} of ${plan.length}…`;
-      const done = await applyTo(r.profile, r.input, r.changes);
+      const done = await applyTo(r.profile, r.changes, r);
       const said = resultOf(r.profile);
       if (done.failed) {
         if (said) said.textContent = `Apply failed: ${done.failed}`;
@@ -944,7 +1126,8 @@
       if (done.done.undo) undoable.push(r.profile);
       if (said) {
         said.textContent = `Set ${count(done.done.set, "setting", "settings")}` +
-          (done.done.refused.length ? `, ${done.done.refused.length} refused.` : ".");
+          (done.done.refused.length ? `, ${done.done.refused.length} refused.` : ".") +
+          (done.done.lost ? " No undo: too much changed to keep a way back." : "");
       }
     }
     out.replaceChildren(
@@ -964,7 +1147,8 @@
             onclick: async () => {
               $("undoAll").disabled = true;
               let back = 0;
-              for (const id of undoable) back += (await undoOf(id)).done?.set || 0;
+              // The last one applied is put back first, so a value two of them set ends as it began.
+              for (const id of [...undoable].reverse()) back += (await undoOf(id)).done?.set || 0;
               out.replaceChildren(
                 el("div", {
                   id: "allUndone",
@@ -1013,14 +1197,14 @@
     }
     if (m.type === "docs" && m.ok) {
       docs.clear();
-      for (const d of m.docs || []) docs.set(d.id, { doc: d.doc, write: d.write });
+      for (const d of m.docs || []) docs.set(d.id, { doc: T.current(d.doc), write: d.write });
       draw();
     }
     if (m.type === "doc") {
       // A document as this page last changed it is newer than an echo of an earlier save still on its way.
       if (sending.has(m.id)) return;
       if (m.gone) docs.delete(m.id);
-      else docs.set(m.id, { doc: m.doc, write: m.write });
+      else docs.set(m.id, { doc: T.current(m.doc), write: m.write });
       // Someone else changed it. What this person is in the middle of typing is left alone.
       if (!["INPUT", "SELECT"].includes(document.activeElement?.tagName)) draw();
     }

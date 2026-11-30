@@ -5,24 +5,30 @@ A screen for the people of a team, the parts they play, and how each of their ch
 - **Parts** are a tree: Guitars, and inside it Electric, Acoustic and Bass.
 - **People** are whoever is ever on the team.
 - A **profile** is a save slot under a person, tagged with a part: "White Schecter" is one person's, tagged
-  Electric. It holds the settings of an input, read from the board, and can be put back on that input or any
-  other. A person can have several for one part, and one of them is their usual.
+  Electric. It holds what is theirs on the board for that part, read from the board: the settings of one input
+  or several, and, if their mix is kept with it, the send from every input into the bus or buses they hear. It
+  can be put back where it was read from or anywhere else. A person can have several for one part, and one of
+  them is their usual.
 
 The tree is shown two ways, from the same facts. **By part** has each part, then every person with a profile
 tagged with it, then those profiles. **By person** has each person and all of their profiles together.
 
 **Who is on** is a checkbox on a person or a profile. Checking a person under a part queues their usual
 profile for that part. One person has at most one profile on for a part, so checking another of theirs takes
-its place. Each queued profile is headed for an input: the one it was read from, until someone chooses
-another.
+its place. Each queued profile is headed for as many inputs and buses as it holds: the ones it was read from,
+until someone chooses others.
 
 The **lineup** lists what is queued. **Preview all** asks the board what putting every one of them on would
 change, and sends nothing. **Apply** then sends it, one profile after another, and **Undo all** puts it back.
-Two profiles headed for the same input are pointed out.
+An input or a bus that more than one thing is headed for is pointed out.
 
-- **Reading** takes whatever the board reports for that input: its mute, fader, sends and preamp, and every
-  setting of the board's own, in the groups the board puts them in. You choose which groups to keep. Reading
+- **Reading** takes whatever the board reports for the inputs you pick: mute, fader, sends and preamp, and
+  every setting of the board's own, in the groups the board puts them in. Pick the bus or buses a person hears
+  as well, and the send from every input into them is read too. You choose which groups to keep. Reading
   changes nothing on the board.
+- **A mix goes with its person.** The sends from a profile's own inputs into its own buses move with it: put
+  the profile on input 13 and bus 6, and that is where they go. The send from any other input is kept by that
+  input's number, so it is right for as long as the same thing is on that input.
 - **One setting at a time.** Any single setting a profile holds can be unchecked. It is still kept and shown,
   and is not put back.
 - **Preview.** Before anything is sent, the screen shows each setting that would change, what it is now and
@@ -37,12 +43,12 @@ The screen does not know what any setting means. It shows them under the names t
 
 The team is one document, named `team`.
 
-| Field    | What it holds                                                                                     |
-| -------- | ------------------------------------------------------------------------------------------------- |
-| `kind`   | Always `team`.                                                                                    |
-| `parts`  | The tree: each part has an `id`, a `name`, and `parts` inside it.                                 |
-| `people` | Each has an `id` and a `name`, and may have `usual`: part id to the name of the profile document. |
-| `queue`  | Who is on: each entry is a `profile` (its document's name) and the `input` it is headed for.      |
+| Field    | What it holds                                                                                                                     |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`   | Always `team`.                                                                                                                    |
+| `parts`  | The tree: each part has an `id`, a `name`, and `parts` inside it.                                                                 |
+| `people` | Each has an `id` and a `name`, and may have `usual`: part id to the name of the profile document.                                 |
+| `queue`  | Who is on: each entry is a `profile` (its document's name) and the `inputs` and `ears` it is headed for, as two lists of numbers. |
 
 Ids are made by the screen and never change. Renaming a part or a person changes nothing else.
 
@@ -50,19 +56,38 @@ Ids are made by the screen and never change. Renaming a part or a person changes
 
 A profile is one document. Its name starts with `profile-`.
 
-| Field      | What it holds                                                                           |
-| ---------- | --------------------------------------------------------------------------------------- |
-| `kind`     | Always `profile`.                                                                       |
-| `name`     | What people call it.                                                                    |
-| `part`     | The id of the part it is tagged with. Optional: one with none is shown as not placed.   |
-| `person`   | The id of the person it belongs to. Optional in the same way.                           |
-| `device`   | The id of the board it was read from.                                                   |
-| `versions` | What was read, newest first, five at most. The first is the one in use.                 |
-| `undo`     | What the last recall changed and what each value was before. Removed once it is undone. |
+| Field      | What it holds                                                                         |
+| ---------- | ------------------------------------------------------------------------------------- |
+| `kind`     | Always `profile`.                                                                     |
+| `name`     | What people call it.                                                                  |
+| `part`     | The id of the part it is tagged with. Optional: one with none is shown as not placed. |
+| `person`   | The id of the person it belongs to. Optional in the same way.                         |
+| `device`   | The id of the board it was read from.                                                 |
+| `versions` | What was read, newest first, five at most. The first is the one in use.               |
 
-A version has `at` (when), `by` (who, as an ID), `from` (the input), an optional `label`, `values` and
-`left_out`. In `values` each setting is under its name without the input: `mute`, `fader`, `bus/3/level`,
-`preamp/gain`, `own/eq/1g`. A setting whose name starts with `own/` is one of the board's own and its value is
-text, exactly as the board wrote it. `left_out` lists the settings that are kept and not put back.
+A version has `at` (when), `by` (who, as an ID), `inputs` and `ears` (the inputs and the buses it was read
+from, by number), an optional `label`, `values` and `left_out`.
+
+In `values` each setting is under a name that says which of the profile's inputs or buses it belongs to, by
+its place in those two lists and not by its number on the board:
+
+| Name                  | What it is                                                             |
+| --------------------- | ---------------------------------------------------------------------- |
+| `in/1/mute`           | A setting of the first input: `fader`, `preamp/gain`, `bus/3/level`.   |
+| `in/1/own/eq/1g`      | One of the board's own settings of the first input. Its value is text. |
+| `in/2/ear/1/level`    | The second input's send into the first bus in `ears`.                  |
+| `ear/1/from/12/level` | Input 12's send into the first bus in `ears`.                          |
+
+`left_out` lists the settings that are kept and not put back, by the same names.
+
+Where two settings would land on the same value when a profile is put somewhere else, a send from one of the
+profile's own inputs into one of its own buses stands before that input's other settings, and those before
+another input's send.
+
+## How the way back is written
+
+What the last recall of a profile changed is one document, named `undo-` and then the profile's document name.
+It has `kind` (always `undo`), `profile`, `at`, and `before`: each value that changed, by its full name on the
+board, and what it was. It is removed once it is undone.
 
 A profile holds only what a board reported. Do not write a setting into one that the board does not have.
