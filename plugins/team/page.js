@@ -54,25 +54,41 @@
   /** The profiles read from the board in use. */
   const profiles = () => T.profilesOf(docs).filter((p) => p.doc.device === device);
 
-  async function saveDoc(id, doc) {
-    const done = await ask({ type: "doc-put", id, doc });
-    if (done.ok) docs.set(id, { doc, write: true });
-    return done;
-  }
   /**
-   * Keep the team. The page shows the change at once and the hub is told behind it, so that adding
+   * Keep a document. The page has the change at once and the hub is told behind it, so that adding
    * something and typing its name straight away names the new thing and not the one selected before.
-   * If the hub refuses, what it holds is asked for again.
+   * One save of a document is on its way at a time: a change made meanwhile waits and goes next, and only
+   * the newest of those is sent. If the hub refuses, what it holds is asked for again.
    */
-  let teamSaves = 0;
+  const sending = new Map(); // document id -> { latest, done }
+  function saveDoc(id, doc) {
+    docs.set(id, { doc, write: true });
+    const busy = sending.get(id);
+    if (busy) {
+      busy.latest = doc;
+      return busy.done;
+    }
+    const entry = { latest: undefined, done: null };
+    entry.done = (async () => {
+      let now = doc, last;
+      for (;;) {
+        last = await ask({ type: "doc-put", id, doc: now });
+        if (!last.ok || entry.latest === undefined) break;
+        now = entry.latest;
+        entry.latest = undefined;
+      }
+      sending.delete(id);
+      if (!last.ok) toHub({ type: "docs", ref: ++ref });
+      return last;
+    })();
+    sending.set(id, entry);
+    return entry.done;
+  }
+  /** Keep the team, and draw what depends on it again. */
   function saveTeam(next) {
-    docs.set(TEAM, { doc: next, write: true });
+    const kept = saveDoc(TEAM, next);
     draw();
-    teamSaves++;
-    ask({ type: "doc-put", id: TEAM, doc: next }).then((done) => {
-      teamSaves--;
-      if (!done.ok) toHub({ type: "docs", ref: ++ref });
-    });
+    return kept;
   }
 
   /** Say which values this screen is showing: every input's name, and everything about one input. */
@@ -480,9 +496,10 @@
     ));
   }
   async function saveProfile(doc) {
-    const done = await saveDoc(sel.id, doc);
-    if (!done.ok) $("oneSaid").textContent = `Save failed: ${done.message || "the hub refused it."}`;
+    const kept = saveDoc(sel.id, doc);
     draw();
+    const done = await kept;
+    if (!done.ok) $("oneSaid").textContent = `Save failed: ${done.message || "the hub refused it."}`;
     return done.ok;
   }
   const retag = () => {
@@ -1000,8 +1017,8 @@
       draw();
     }
     if (m.type === "doc") {
-      // The team as this page last changed it is newer than an echo of an earlier save still on its way.
-      if (m.id === TEAM && teamSaves > 0) return;
+      // A document as this page last changed it is newer than an echo of an earlier save still on its way.
+      if (sending.has(m.id)) return;
       if (m.gone) docs.delete(m.id);
       else docs.set(m.id, { doc: m.doc, write: m.write });
       // Someone else changed it. What this person is in the middle of typing is left alone.

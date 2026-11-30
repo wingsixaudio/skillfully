@@ -184,3 +184,27 @@ Deno.test("documents are files a person or an agent can write, and a broken one 
   await held.put("notes", "main", { a: 1 });
   assertEquals(await held.list("notes"), [{ id: "main", doc: { a: 1 } }]);
 });
+
+Deno.test("saves of one document land in the order they were asked for, so the last one is the one kept", async () => {
+  const dataDir = await Deno.makeTempDir();
+  const docs = new Documents(dataDir);
+  // Asked for one straight after another, as a screen does when someone adds a thing and names it at once.
+  const asked = Array.from(
+    { length: 30 },
+    (_, n) => docs.put("notes", "main", { n, pad: "x".repeat(n % 2 ? 40_000 : 10) }),
+  );
+  // One that is refused in the middle does not hold up the ones behind it.
+  const refused = docs.put("notes", "Not A Name", { n: -1 });
+  await Promise.all(asked);
+  let said = "";
+  await refused.catch((e) => (said = (e as Error).message));
+  assert(said.includes("name"), said);
+  assertEquals((await docs.list("notes")).map((d) => [d.id, (d.doc as { n: number }).n]), [["main", 29]]);
+  // A removal waits its turn too.
+  const put = docs.put("notes", "main", { n: 30 }),
+    gone = docs.remove("notes", "main"),
+    again = docs.put("notes", "main", { n: 31 });
+  await Promise.all([put, gone, again]);
+  assertEquals((await docs.list("notes")).map((d) => (d.doc as { n: number }).n), [31]);
+  await Deno.remove(dataDir, { recursive: true });
+});
