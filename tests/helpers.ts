@@ -300,7 +300,7 @@ export class Phone {
         if (m.full) this.values[m.plugin] = { ...m.values };
         else Object.assign(this.values[m.plugin] ??= {}, m.values);
       }
-      if (["ack", "log", "docs", "doc-ack"].includes(m.type)) this.#acks.get(m.ref)?.(m);
+      if (["ack", "ack-many", "log", "docs", "doc-ack"].includes(m.type)) this.#acks.get(m.ref)?.(m);
     };
     ws.onclose = (e) => (this.closed = e.code);
   }
@@ -352,6 +352,11 @@ export class Phone {
 
   set(key: string, value: unknown, plugin = "sim-console"): Promise<Msg> {
     return this.#ask({ type: "set", plugin, key, value });
+  }
+
+  /** Set many values as one act, or with `first` ask what doing so would change. */
+  setMany(values: Record<string, unknown>, first = false, plugin = "sim-console"): Promise<Msg> {
+    return this.#ask({ type: "set-many", plugin, values, ...(first ? { try: true } : {}) });
   }
 
   /** Say which values this screen is showing. Nothing answers but the values themselves. */

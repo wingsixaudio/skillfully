@@ -772,6 +772,21 @@ volts into the wrong microphone, or a gain change heard on every bus at once. A 
 value needs care, in a sentence (`caution`). It is a fact about the value, said once. The agent is told it
 with the value. Whatever comes to set many values at once has it to show those apart.
 
+**Many values can be set as one act, and asked about first.** Putting a saved sound back on a channel is two
+hundred values, and a screen could only ask for them one message at a time, with no way to see first what
+would change. A screen can now send them together (`set-many`). Each value is held to exactly the checks one
+value is held to, and one that fails does not stop the rest. They reach the device in one message, which a
+driver can make good use of: the WING driver writes all of an input's settings back in one message of its own.
+They share one trace in the log, and the answer says what each value was before, which is what undoing the act
+needs. The hub keeps no restore point of its own: the screen that asked has it in the answer and keeps it if
+it wants to.
+
+Asked about first (`try`), nothing is sent. The answer is what each value holds and would become, which could
+not be set and why, and which the kind of device says need care. In Listen it is still answered, and says once
+that nothing would be sent, so a team can look at what a recall would do to a real board before allowing
+anything. What a value holds is told only to someone who may read it. One act is at most a thousand values:
+more is done in parts, which is also what lets a screen show how far it has got and stop.
+
 **A device says who it knows; the hub decides they are accounts.** A plan has people on it, and so does a
 directory or a group chat. A list can say its rows are about people and which field is the person. Nothing in
 the hub is about any one of those devices: it looks for lists that say so, and offers each person to a
