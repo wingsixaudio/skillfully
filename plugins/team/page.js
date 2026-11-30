@@ -529,7 +529,9 @@
     $("usualBox").hidden = !editable || !placed;
     $("usual").checked = placed && T.usual(team(), profiles(), doc.person, doc.part) === id;
     $("oneRead").textContent =
-      `Read ${when(v.at)} from ${numbersSaid(from)}. ${count(total, "setting", "settings")}` +
+      `Read ${when(v.at)} from ${numbersSaid(from)}${v.label ? `, ${v.label}` : ""}. ${
+        count(total, "setting", "settings")
+      }` +
       (out.size ? `, ${out.size} not put back.` : ".");
     $("againBox").hidden = !editable;
     $("removeRow").hidden = !editable;
@@ -935,6 +937,28 @@
   }
 
   // --- Reading again ---
+  /**
+   * What the board has now where a profile is, in the groups its newest version keeps. A mix is kept against
+   * who is on each input now, and still remembers the people who are not on. Nothing at all read means the
+   * board is not reporting, which is not the same as every setting being gone, so that is `null`.
+   */
+  function readAgain(id, v, at) {
+    const kinds = [...new Set(Object.keys(v.values).map((n) => T.groupOf(n).kind))];
+    const read = T.capture(state, KIND, at, kinds, seats(id));
+    return Object.keys(read).length ? T.withRemembered(read, v.values, at, T.known(team())) : null;
+  }
+  /** A profile with what was read as its newest version. What was not being put back stays that way. */
+  function nextVersion(doc, at, now, label) {
+    const left = (doc.versions[0].left_out || []).filter((n) => n in now);
+    return T.withVersion(doc, {
+      at: new Date().toISOString(),
+      ...(me ? { by: me.id } : {}),
+      ...at,
+      ...(label ? { label } : {}),
+      values: now,
+      ...(left.length ? { left_out: left } : {}),
+    });
+  }
   $("again").onclick = () => {
     const at = picked($("places")), out = $("againOut"), id = sel.id;
     out.dataset.for = id;
@@ -944,15 +968,12 @@
       const doc = docs.get(id)?.doc;
       if (sel.type !== "profile" || sel.id !== id || !doc) return;
       const v = doc.versions[0];
-      // The same groups as before, with whatever the board has in them now.
-      const kinds = [...new Set(Object.keys(v.values).map((n) => T.groupOf(n).kind))];
-      // A mix is kept against who is on each input now, and still remembers the people who are not on.
-      const now = T.withRemembered(
-        T.capture(state, KIND, at, kinds, seats(id)),
-        v.values,
-        at,
-        T.known(team()),
-      );
+      const now = readAgain(id, v, at);
+      if (!now) {
+        return out.replaceChildren(
+          stopNote(`Nothing read: the board reports nothing for ${placesSaid(at)} right now.`),
+        );
+      }
       const diff = T.differences(v.values, now, at);
       if (!diff.length) {
         return out.replaceChildren(
@@ -985,16 +1006,7 @@
             id: "againSave",
             textContent: "Save as new version",
             onclick: async () => {
-              // A setting that was not being put back stays that way, if the board still has it.
-              const left = (v.left_out || []).filter((n) => n in now);
-              const next = T.withVersion(doc, {
-                at: new Date().toISOString(),
-                ...(me ? { by: me.id } : {}),
-                ...at,
-                ...(label.value.trim() ? { label: label.value.trim() } : {}),
-                values: now,
-                ...(left.length ? { left_out: left } : {}),
-              });
+              const next = nextVersion(doc, at, now, label.value.trim());
               if (!T.fits(next)) {
                 return void (said.textContent =
                   "Not saved: this is more than one profile can keep. Uncheck a group and read again.");
@@ -1033,9 +1045,15 @@
   // --- The lineup: who is on, and putting all of them on the board ---
   function drawLineup() {
     const { rows, clashes } = T.lineup(team(), profiles());
+    // What was said about a lineup is about that lineup. Once it changes, it is gone.
+    if ($("lineupOut").dataset.for !== JSON.stringify(team().queue)) {
+      $("lineupOut").hidden = true;
+      results.clear();
+    }
     const editable = can("keep");
     $("lineupNone").hidden = rows.length > 0;
     $("lineupActs").hidden = !rows.length;
+    $("compareAll").hidden = !editable;
     $("queue").replaceChildren(...rows.map((r) => {
       const where = el("div", { className: "wheres" });
       pickers(
@@ -1066,7 +1084,7 @@
         ),
         el("div", { className: "dim", textContent: [r.person, r.part].filter(Boolean).join(" · ") }),
         where,
-        el("div", { className: "dim result" }),
+        el("div", { className: "dim result", textContent: results.get(r.profile) || "" }),
       );
       item.dataset.profile = r.profile;
       return item;
@@ -1080,20 +1098,28 @@
       ...clashes.inputs.map((n) => clash(`input ${n}`)),
       ...clashes.ears.map((n) => clash(`bus ${n}`)),
     );
-    if ($("lineupOut").dataset.for !== JSON.stringify(team().queue)) $("lineupOut").hidden = true;
   }
-  const resultOf = (profile) => $("queue").querySelector(`.item[data-profile="${profile}"] .result`);
+  /**
+   * What the last thing done for everyone came to for each profile, shown under it in the lineup. It is kept
+   * here and not only on the page, because the lineup is drawn again whenever a document changes.
+   */
+  const results = new Map();
+  function result(profile, text) {
+    results.set(profile, text);
+    const shown = $("queue").querySelector(`.item[data-profile="${profile}"] .result`);
+    if (shown) shown.textContent = text;
+  }
 
   $("previewAll").onclick = async () => {
     const { rows } = T.lineup(team(), profiles()), out = $("lineupOut");
+    out.dataset.for = JSON.stringify(team().queue);
     $("previewAll").disabled = true;
     const plan = [];
     let held = null, changes = 0, careful = 0, refused = 0;
     for (const r of rows) {
       const tried = await tryOn(r.doc, r, r.profile);
-      const said = resultOf(r.profile);
       if (tried.failed) {
-        if (said) said.textContent = `Preview failed: ${tried.failed}`;
+        result(r.profile, `Preview failed: ${tried.failed}`);
         continue;
       }
       const p = tried.p || { changes: [], careful: [], refused: [], same: 0, held: null };
@@ -1102,13 +1128,14 @@
       careful += p.careful.length;
       refused += p.refused.length;
       if (p.changes.length) plan.push({ ...r, changes: p.changes });
-      if (said) {
-        said.textContent = (p.changes.length
+      result(
+        r.profile,
+        (p.changes.length
           ? `${count(p.changes.length, "setting", "settings")} would change`
           : "Already matches") +
           (p.careful.length ? `, ${p.careful.length} need care` : "") +
-          (p.refused.length ? `, ${p.refused.length} cannot be set` : "") + ".";
-      }
+          (p.refused.length ? `, ${p.refused.length} cannot be set` : "") + ".",
+      );
     }
     $("previewAll").disabled = false;
     const parts = [el("div", {
@@ -1147,6 +1174,92 @@
     out.hidden = false;
   };
 
+  // --- Keeping everyone who is on: what the board has now, against what is saved ---
+  $("compareAll").onclick = () => {
+    const { rows } = T.lineup(team(), profiles()), out = $("lineupOut");
+    const queue = JSON.stringify(team().queue);
+    const all = (lists) => [...new Set(lists.flat())].sort((a, b) => a - b);
+    out.replaceChildren(dim("Reading…"));
+    out.dataset.for = queue;
+    out.hidden = false;
+    withPlaces({ inputs: all(rows.map((r) => r.inputs)), ears: all(rows.map((r) => r.ears)) }, () => {
+      if (JSON.stringify(team().queue) !== queue) return;
+      const differ = [];
+      let silent = 0;
+      for (const r of rows) {
+        const at = { inputs: r.inputs, ears: r.ears }, v = r.doc.versions[0];
+        const now = readAgain(r.profile, v, at);
+        const n = now ? T.differences(v.values, now, at).length : 0;
+        if (!now) silent++;
+        else if (n) differ.push({ profile: r.profile, at, now });
+        result(
+          r.profile,
+          !now
+            ? "Nothing read: the board reports nothing there right now."
+            : n
+            ? `${count(n, "setting differs", "settings differ")} from what is saved.`
+            : "The board has it as saved.",
+        );
+      }
+      const parts = [el("div", {
+        id: "compareSummary",
+        textContent: differ.length
+          ? `${differ.length} of ${count(rows.length, "profile", "profiles")} ${
+            differ.length === 1 ? "differs" : "differ"
+          } from what is saved. Open one and compare to see what.`
+          : silent
+          ? "Nothing to save."
+          : "Nothing differs: the board has everyone who is on as they are saved.",
+      })];
+      if (differ.length) {
+        const label = el("input", { maxLength: 80, placeholder: "Christmas set", id: "allLabel" });
+        parts.push(
+          el("label", { className: "field" }, "Label, to tell these versions from the others", label),
+          el(
+            "div",
+            { className: "row" },
+            el("button", {
+              className: "main",
+              id: "saveAll",
+              textContent: `Save ${count(differ.length, "new version", "new versions")}`,
+              onclick: () => saveAll(differ, label.value.trim()),
+            }),
+          ),
+        );
+      }
+      out.replaceChildren(...parts);
+    });
+  };
+  async function saveAll(differ, label) {
+    $("saveAll").disabled = true;
+    let saved = 0;
+    for (const d of differ) {
+      const doc = docs.get(d.profile)?.doc;
+      if (!doc) continue;
+      const next = nextVersion(doc, d.at, d.now, label);
+      if (!T.fits(next)) {
+        result(d.profile, "Not saved: this is more than one profile can keep.");
+        continue;
+      }
+      const done = await saveDoc(d.profile, next);
+      if (done.ok) saved++;
+      result(
+        d.profile,
+        done.ok ? "Saved as a new version." : `Save failed: ${done.message || "the hub refused it."}`,
+      );
+    }
+    // Drawn again, so a profile that is open shows its new version. What was compared before is out of date.
+    $("previewOut").hidden = true;
+    $("againOut").hidden = true;
+    draw();
+    $("lineupOut").replaceChildren(el("div", {
+      id: "allSaved",
+      textContent: `Saved ${count(saved, "new version", "new versions")}.` +
+        (saved < differ.length ? ` ${differ.length - saved} not saved.` : ""),
+    }));
+    $("lineupOut").hidden = false;
+  }
+
   async function applyAll(plan) {
     const out = $("lineupOut");
     $("applyAll").disabled = true;
@@ -1155,19 +1268,19 @@
     for (const [i, r] of plan.entries()) {
       $("applyAll").textContent = `Applying ${i + 1} of ${plan.length}…`;
       const done = await applyTo(r.profile, r.changes, r);
-      const said = resultOf(r.profile);
       if (done.failed) {
-        if (said) said.textContent = `Apply failed: ${done.failed}`;
+        result(r.profile, `Apply failed: ${done.failed}`);
         continue;
       }
       set += done.done.set;
       refused += done.done.refused.length;
       if (done.done.undo) undoable.push(r.profile);
-      if (said) {
-        said.textContent = `Set ${count(done.done.set, "setting", "settings")}` +
+      result(
+        r.profile,
+        `Set ${count(done.done.set, "setting", "settings")}` +
           (done.done.refused.length ? `, ${done.done.refused.length} refused.` : ".") +
-          (done.done.lost ? " No undo: too much changed to keep a way back." : "");
-      }
+          (done.done.lost ? " No undo: too much changed to keep a way back." : ""),
+      );
     }
     out.replaceChildren(
       el("div", {

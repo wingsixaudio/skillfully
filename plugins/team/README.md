@@ -22,6 +22,10 @@ The **lineup** lists what is queued. **Preview all** asks the board what putting
 change, and sends nothing. **Apply** then sends it, one profile after another, and **Undo all** puts it back.
 An input or a bus that more than one thing is headed for is pointed out.
 
+**Compare all** goes the other way: it reads what the board has now for everyone who is on, says which
+profiles differ from what is saved, and keeps each of those as a new version in one step. That is how a
+rehearsal's changes are kept. It changes nothing on the board.
+
 - **Reading** takes whatever the board reports for the inputs you pick: mute, fader, sends and preamp, and
   every setting of the board's own, in the groups the board puts them in. Pick the bus or buses a person hears
   as well, and the send from every input into them is read too. You choose which groups to keep. Reading

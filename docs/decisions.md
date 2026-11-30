@@ -860,6 +860,12 @@ played since. What was kept for a person or a part that is no longer in the team
 
 A team that keeps no lineup gets what it had before: every send by number.
 
+**Everyone who is on is kept in one step.** Compare all reads the board where each queued profile is headed
+and says which differ from what is saved, and one button keeps each of those as a new version. Keeping levels
+against people only pays off if mixes are saved, and opening each profile to save it is the step that would be
+skipped after a rehearsal. A profile the board reports nothing for is not offered: nothing read is the board
+not answering, not every setting being gone, and saving that would keep an empty version.
+
 **Saves of one document are kept in the order they were asked for.** Keeping a document takes several steps on
 the disk. Two saves of the same document asked for one straight after the other could finish the wrong way
 around, and the earlier one was then the one that stayed. It showed when the Team screen began showing a
