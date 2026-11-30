@@ -258,7 +258,10 @@ Deno.test("someone a device knows can be hidden, is listed as hidden, and can be
       hub.owner.id,
       {},
     ]]);
-    assert(!JSON.stringify(noted).includes("Ben") && !JSON.stringify(noted).includes("102"));
+    // Looked for in what an entry says, not in its id or its time: those are made of digits, and now and
+    // then hold "102" by chance.
+    const said = JSON.stringify(noted.map((e) => [e.type, e.subject, e.actor, e.via, e.data]));
+    assert(!said.includes("Ben") && !said.includes("102"));
 
     // While the device is not running it lists nobody, and whoever was hidden is still named, for showing again.
     await hub.hosts.get("sim-plan")!.stop();
