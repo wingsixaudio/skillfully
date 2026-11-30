@@ -1955,8 +1955,9 @@ async def main():
             if shots: await owner.screenshot(path=f"{shots}/31-team-profile.png", full_page=True)
             # A profile is everything that is one person's for a part: here two inputs, and the mix in the bus
             # they hear. Someone at the board sets the keys' sound and what is in that mix.
-            IN1, IN11, IN12, IN13, IN14 = (f"console/input/{n}/" for n in (1, 11, 12, 13, 14))
-            mix = {IN11 + "bus/5/level": -6, IN12 + "bus/5/level": -8, IN1 + "bus/5/level": -20, IN1 + "bus/5/on": False, IN11 + "own/eq/low-gain": "3"}
+            # Sam's vocal is on input 8, as the lineup has it, and is in that mix too.
+            IN1, IN8, IN9, IN11, IN12, IN13, IN14 = (f"console/input/{n}/" for n in (1, 8, 9, 11, 12, 13, 14))
+            mix = {IN11 + "bus/5/level": -6, IN12 + "bus/5/level": -8, IN1 + "bus/5/level": -20, IN1 + "bus/5/on": False, IN8 + "bus/5/level": -12, IN11 + "own/eq/low-gain": "3"}
             await tf.evaluate("(values) => parent.postMessage({ type: 'set-many', plugin: 'sim-console', values, ref: 90003 }, '*')", mix)
             check("two more inputs have a sound, and a bus has a mix", await board_has(mix))
             await tf.locator("#byPerson").click()
@@ -1969,16 +1970,20 @@ async def main():
             await tf.locator("#makeRead", has_text="Read 2 inputs and bus 5").wait_for()
             groups = [t.strip() for t in await tf.locator("#makeGroups label").all_inner_texts()]
             checked = await tf.locator("#makeGroups input:checked").evaluate_all("els => els.map(e => e.value)")
-            check("with two inputs and a bus picked, each group is offered once for all of it, the mix among them", groups == ["Mute and fader (4)", "Sends (90)", "Sends into the ears (144)", "Preamp (4)", "dynamics (4)", "eq (6)", "strip (2)"], str(groups))
+            check("with two inputs and a bus picked, each group is offered once for all of it, the mix among them", groups == ["Mute and fader (4)", "Sends (90)", "Sends into the ears (150)", "Preamp (4)", "dynamics (4)", "eq (6)", "strip (2)"], str(groups))
             check("and the mix in their ears is kept unless unchecked", checked == ["ears", "own/dynamics", "own/eq", "own/strip"], str(checked))
             if shots: await owner.screenshot(path=f"{shots}/33-team-new-profile.png", full_page=True)
             await tf.locator("#makeRead").click()
             await tf.locator("#oneName", has_text="Keys").wait_for()
             read = await tf.locator("#oneRead").inner_text()
             heads = await tf.locator("#groups h3.place").all_inner_texts()
-            check("it holds both inputs and every input's send into that bus", "from inputs 11 and 12 and bus 5" in read and "156 settings" in read, read)
+            check("it holds both inputs and every input's send into that bus", "from inputs 11 and 12 and bus 5" in read and "162 settings" in read, read)
             check("its settings are shown under each input and the bus", [" ".join(h.split()) for h in heads] == ["Input 11 Input 11", "Input 12 Input 12", "Bus 5"], str(heads))
-            check("a send from another input is called by that input's number and name, in a long group that starts closed", "1 Input 1 level-20" in await tf.locator("#groups details[data-group='ear/1/ears']").text_content() and await tf.locator("#groups details[data-group='ear/1/ears'][open]").count() == 0)
+            check("a send from an input nobody is on is called by that input's number and name, in a long group that starts closed", "1 Input 1 level-20" in await tf.locator("#groups details[data-group='ear/1/ears/number']").text_content() and await tf.locator("#groups details[data-group='ear/1/ears/number'][open]").count() == 0)
+            people = " ".join((await tf.locator("#groups details[data-group='ear/1/ears/person']").inner_text()).split())
+            anyone = " ".join((await tf.locator("#groups details[data-group='ear/1/ears/part']").inner_text()).split())
+            check("a send from an input somebody is on is kept against that person and their part", "Sam, Vocals level -12" in people and "Sam, Electric level -90" in people and "Input" not in people, people)
+            check("and once more for anyone on that part, for someone new to start from", "Vocals level -12" in anyone and "Sam" not in anyone, anyone)
             labels = [t.split("\n")[0].strip() for t in await tf.locator("#places label").all_inner_texts()]
             check("where it goes is chosen for each input and bus it holds", labels == ["Input, was 11", "Input, was 12", "Ears"] and await tf.locator("#places select").evaluate_all("els => els.map(e => e.value)") == ["11", "12", "5"], str(labels))
             # This week the keys are on inputs 13 and 14, and that person hears bus 6.
@@ -1987,14 +1992,14 @@ async def main():
             await tf.locator("#places select[data-ear='1']").select_option("6")
             await tf.locator("#preview").click(); await tf.locator("#previewSummary").wait_for()
             said = await tf.locator("#previewSummary").inner_text(); changes = " ".join((await tf.locator("#previewChanges").inner_text()).split())
-            check("its preview says what would change on every one of them", said == "5 settings would change on input 13 (Input 13), input 14 (Input 14) and bus 6. 145 already match.", said)
-            check("under the input or bus each is on", "Input 13 Input 13 Sends into the ears bus 6 level -90 → -6" in changes and "Input 14 Input 14 Sends into the ears bus 6 level -90 → -8" in changes and "Bus 6 From the other inputs 1 level -90 → -20 1 on On → Off" in changes, changes)
+            check("its preview says what would change on every one of them", said == "6 settings would change on input 13 (Input 13), input 14 (Input 14) and bus 6. 144 already match.", said)
+            check("under the input or bus each is on", "Input 13 Input 13 Sends into the ears bus 6 level -90 → -6" in changes and "Input 14 Input 14 Sends into the ears bus 6 level -90 → -8" in changes and "From people Sam, Vocals (input 8) level -90 → -12" in changes and "From the other inputs 1 Input 1 level -90 → -20 1 Input 1 on On → Off" in changes, changes)
             if shots: await owner.screenshot(path=f"{shots}/34-team-mix.png", full_page=True)
             await tf.locator("#apply").click(); await tf.locator("#applied").wait_for()
-            moved = {IN13 + "bus/6/level": -6, IN14 + "bus/6/level": -8, IN1 + "bus/6/level": -20, IN1 + "bus/6/on": False, IN13 + "own/eq/low-gain": "3"}
+            moved = {IN13 + "bus/6/level": -6, IN14 + "bus/6/level": -8, IN1 + "bus/6/level": -20, IN1 + "bus/6/on": False, IN8 + "bus/6/level": -12, IN13 + "own/eq/low-gain": "3"}
             check("Apply puts the sound on the new inputs and the mix in the new bus, their own inputs' sends with them", await board_has(moved) and (await state("sim-console")).get(IN11 + "bus/6/level") == -90, await tf.locator("#applied").inner_text())
             await tf.locator("#undo").click(); await tf.locator("#undone").wait_for()
-            check("and Undo puts all of it back", "Put back 5 settings" in await tf.locator("#undone").inner_text() and await board_has({IN13 + "bus/6/level": -90, IN14 + "bus/6/level": -90, IN1 + "bus/6/level": -90, IN1 + "bus/6/on": True, IN13 + "own/eq/low-gain": "0"}))
+            check("and Undo puts all of it back", "Put back 6 settings" in await tf.locator("#undone").inner_text() and await board_has({IN8 + "bus/6/level": -90, IN13 + "bus/6/level": -90, IN14 + "bus/6/level": -90, IN1 + "bus/6/level": -90, IN1 + "bus/6/on": True, IN13 + "own/eq/low-gain": "0"}))
             # On the lineup it is headed for as many inputs and buses as it holds.
             await tf.locator("#tree .node.profile", has_text="Keys").locator("input").check()
             await tf.locator("#queue .item", has_text="Keys").wait_for()
@@ -2004,6 +2009,27 @@ async def main():
             check("and any of its inputs that something else is headed for is pointed out", "input 8" in await tf.locator("#clashes").inner_text())
             await tf.locator("#queue .item", has_text="Keys").locator("select[data-in='2']").select_option("12")
             await tf.locator("#clashes .note").wait_for(state="detached")
+            # A person's level in somebody's ears follows the person. This week Sam sings on input 9, and
+            # someone with no profile of their own yet is on input 8.
+            await tf.locator("#queue .item", has_text="Lead vocal").locator("select").select_option("9")
+            await tf.locator("#queue .item", has_text="Lead vocal").locator("select").evaluate("e => e.blur()")
+            await tf.locator("#queue .item", has_text="Keys").locator("button.plain").click()
+            await tf.locator("#places select[data-ear='1']").select_option("6")
+            await tf.locator("#preview").click(); await tf.locator("#previewSummary").wait_for()
+            changes = " ".join((await tf.locator("#previewChanges").inner_text()).split())
+            check("Sam's level goes to the input Sam is on now, and the input Sam left is not touched", "Sam, Vocals (input 9) level -90 → -12" in changes and "input 8" not in changes and "8 Input 8" not in changes, changes)
+            # Read again with Sam's level changed where Sam is now: it is Sam's level that differs.
+            await tf.locator("#places select[data-ear='1']").select_option("5")
+            await tf.evaluate("(values) => parent.postMessage({ type: 'set-many', plugin: 'sim-console', values, ref: 90004 }, '*')", {IN9 + "bus/5/level": -15})
+            await board_has({IN9 + "bus/5/level": -15})
+            await tf.locator("#again").click(); await tf.locator("#againSummary").wait_for()
+            diff = " ".join((await tf.locator("#againOut").inner_text()).split())
+            check("reading the mix again keeps the new level against Sam, and against the part", "Sam, Vocals level -12 → -15" in diff and "For anyone on a part Vocals level -12 → -15" in diff, diff)
+            check("and what input 8 holds now is kept by its number, with nobody on it", "8 Input 8 level – → -12" in diff, diff)
+            await tf.evaluate("(values) => parent.postMessage({ type: 'set-many', plugin: 'sim-console', values, ref: 90005 }, '*')", {IN9 + "bus/5/level": -90})
+            await board_has({IN9 + "bus/5/level": -90})
+            await tf.locator("#queue .item", has_text="Lead vocal").locator("select").select_option("8")
+            await tf.locator("#queue .item", has_text="Lead vocal").locator("select").evaluate("e => e.blur()")
             await tf.locator("#byPart").click()
             # A part with profiles tagged with it, or a person who has some, is not removed from under them.
             await tf.locator("#tree .node.part button", has_text="Electric").click()

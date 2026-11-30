@@ -26,9 +26,13 @@ An input or a bus that more than one thing is headed for is pointed out.
   every setting of the board's own, in the groups the board puts them in. Pick the bus or buses a person hears
   as well, and the send from every input into them is read too. You choose which groups to keep. Reading
   changes nothing on the board.
-- **A mix goes with its person.** The sends from a profile's own inputs into its own buses move with it: put
-  the profile on input 13 and bus 6, and that is where they go. The send from any other input is kept by that
-  input's number, so it is right for as long as the same thing is on that input.
+- **A mix goes with its person, and so does everyone in it.** The sends from a profile's own inputs into its
+  own buses move with it: put the profile on input 13 and bus 6, and that is where they go. The send from any
+  other input is kept against whoever the lineup has on that input when the mix is read, and goes back to the
+  input that person is on now. Someone new to a part starts from what was last kept for that part. A send from
+  an input nobody is on is kept by the input's number. So read a mix with the lineup as it really is.
+- **Saving a mix again does not forget who is away.** What was kept for people who are not on this time stays
+  in the new version, for when they are next on.
 - **One setting at a time.** Any single setting a profile holds can be unchecked. It is still kept and shown,
   and is not put back.
 - **Preview.** Before anything is sent, the screen shows each setting that would change, what it is now and
@@ -71,18 +75,23 @@ from, by number), an optional `label`, `values` and `left_out`.
 In `values` each setting is under a name that says which of the profile's inputs or buses it belongs to, by
 its place in those two lists and not by its number on the board:
 
-| Name                  | What it is                                                             |
-| --------------------- | ---------------------------------------------------------------------- |
-| `in/1/mute`           | A setting of the first input: `fader`, `preamp/gain`, `bus/3/level`.   |
-| `in/1/own/eq/1g`      | One of the board's own settings of the first input. Its value is text. |
-| `in/2/ear/1/level`    | The second input's send into the first bus in `ears`.                  |
-| `ear/1/from/12/level` | Input 12's send into the first bus in `ears`.                          |
+| Name                               | What it is                                                                           |
+| ---------------------------------- | ------------------------------------------------------------------------------------ |
+| `in/1/mute`                        | A setting of the first input: `fader`, `preamp/gain`, `bus/3/level`.                 |
+| `in/1/own/eq/1g`                   | One of the board's own settings of the first input. Its value is text.               |
+| `in/2/ear/1/level`                 | The second input's send into the first bus in `ears`.                                |
+| `ear/1/of/<person>/<part>/1/level` | Into the first bus in `ears`, the send from that person's first input for that part. |
+| `ear/1/part/<part>/1/level`        | The same, as last kept for anyone on that part.                                      |
+| `ear/1/from/12/level`              | Input 12's send into the first bus in `ears`, kept by number: nobody was on it.      |
 
 `left_out` lists the settings that are kept and not put back, by the same names.
 
-Where two settings would land on the same value when a profile is put somewhere else, a send from one of the
-profile's own inputs into one of its own buses stands before that input's other settings, and those before
-another input's send.
+`<person>` and `<part>` are ids from the team document.
+
+Where two settings would land on the same value when a profile is put somewhere else, the one that is more the
+person's own stands: a send from one of the profile's own inputs into one of its own buses, then that input's
+other settings, then a send kept for the person on another input, then one kept for their part, then one kept
+by number.
 
 ## How the way back is written
 

@@ -206,6 +206,8 @@
   function select(type, id = "") {
     sel = { type, id };
     opened.clear();
+    // Where a profile goes is chosen afresh each time it is opened: where the lineup has it headed.
+    $("places").dataset.for = "";
     draw();
     if (!desk.matches && type !== "none") $("middle").scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -443,7 +445,7 @@
     }
     withPlaces(at, () => {
       if (sel.type !== "make" || !same(at, making)) return;
-      const groups = T.offered(T.read(state, KIND, at));
+      const groups = T.offered(T.read(state, KIND, at, seats()));
       $("makeGroups").replaceChildren(
         ...groups.map((g) =>
           el(
@@ -484,7 +486,7 @@
         at: new Date().toISOString(),
         ...(me ? { by: me.id } : {}),
         ...at,
-        values: T.capture(state, KIND, at, kinds),
+        values: T.capture(state, KIND, at, kinds, seats()),
       }],
     };
     if (!T.fits(doc)) {
@@ -570,8 +572,7 @@
           disabled: !editable,
           onchange: () => leave([s.name], !box.checked),
         });
-        // A send from another input says which input by its name on the board now, when it has one.
-        const label = s.from && nameOf(s.from) ? `${s.from} ${nameOf(s.from)} ${s.tail}` : s.label;
+        const label = rowLabel(s);
         return [
           box,
           el("label", { htmlFor: box.id, textContent: label }),
@@ -663,6 +664,26 @@
   }
 
   /** The input or bus a group of settings is on, when the profile's are the ones `at` names. */
+  /**
+   * What a row is called. A send from another input says whose it is: the person and the part, the part
+   * alone, or the input by its number and its name on the board now. When the row is headed for an input,
+   * a send kept for a person or a part says which input that turned out to be.
+   */
+  function rowLabel(r) {
+    const src = T.sourceOf(r.name);
+    if (!src) return r.label;
+    if (src.by === "number") {
+      return `${src.from}${nameOf(src.from) ? ` ${nameOf(src.from)}` : ""} ${src.tail}`;
+    }
+    const part = (T.partName(team(), src.part) || "A part that is gone") + (src.nth > 1 ? ` ${src.nth}` : "");
+    const who = src.by === "person"
+      ? `${T.personName(team(), src.person) || "Someone who is gone"}, ${part}`
+      : part;
+    const input = r.key ? new RegExp(`^${KIND}/input/(\\d+)/`).exec(r.key)?.[1] : "";
+    return `${who}${input ? ` (input ${input})` : ""} ${src.tail}`;
+  }
+  /** Who is on each input, as the lineup has it, for a mix to be kept against. `but` is a profile left out. */
+  const seats = (but = "") => T.seats(team(), profiles(), but);
   const placeOf = (g, at) => placeTitle(g.where, (g.where === "in" ? at.inputs : at.ears)[g.at - 1]);
   /** Rows under the input or bus they are on and the group they are in, each said once. `at` is where. */
   const grouped = (rows, cell, at) => {
@@ -677,7 +698,7 @@
       if (g && g.id !== group) out.push(el("div", { className: "group", textContent: g.title }));
       group = g ? g.id : group;
       out.push(
-        el("span", { textContent: r.label }),
+        el("span", { textContent: rowLabel(r) }),
         el("span", { className: "value", textContent: cell(r) }),
       );
     }
@@ -688,8 +709,8 @@
   const some = (values, keys) => Object.fromEntries(keys.map((k) => [k, values[k]]));
   const refusal = (answer) => answer.error?.message || answer.message || "the hub refused it.";
   /** What putting a profile on some inputs and buses would change. Nothing is sent. */
-  async function tryOn(doc, at) {
-    const wanted = T.changesFor(doc.versions[0], KIND, at);
+  async function tryOn(doc, at, id) {
+    const wanted = T.changesFor(doc.versions[0], KIND, at, seats(id));
     const keys = Object.keys(wanted.values);
     if (!keys.length) return { nothing: true };
     const all = { values: {}, held: null };
@@ -704,7 +725,7 @@
       Object.assign(all.values, answer.values);
       all.held ||= answer.held || null;
     }
-    return { p: T.preview(all, wanted.names, at) };
+    return { p: T.preview(all, wanted.names, at), passed: wanted.passed };
   }
   /** Send values in acts of at most a thousand, and gather what came back. */
   async function send(values) {
@@ -765,7 +786,7 @@
     const doc = docs.get(id).doc;
     out.dataset.for = id;
     $("preview").disabled = true;
-    const tried = await tryOn(doc, at);
+    const tried = await tryOn(doc, at, id);
     $("preview").disabled = false;
     out.hidden = false;
     if (tried.nothing) {
@@ -788,6 +809,18 @@
           at.inputs.length + at.ears.length > 1 ? "match" : "matches"
         } this profile.`,
     }));
+    if (tried.passed.length) {
+      const many = tried.passed.length > 1;
+      parts.push(el("div", {
+        className: "dim",
+        id: "previewPassed",
+        textContent:
+          `What was kept by number for ${many ? "inputs" : "input"} ${listed(tried.passed)} is left alone: ` +
+          `someone is on ${
+            many ? "those inputs" : "that input"
+          } now, and nothing has been kept for them yet.`,
+      }));
+    }
     if (p.held) parts.push(heldNote(p.held, "previewHeld"));
     if (p.careful.length) {
       parts.push(el(
@@ -796,7 +829,7 @@
         el("b", { textContent: "Needs care" }),
         ...p.careful.map((c) =>
           el("div", {
-            textContent: `${placeOf(c.group, at)}, ${c.group.title} ${c.label}: ${T.shown(c.now)} → ${
+            textContent: `${placeOf(c.group, at)}, ${c.group.title} ${rowLabel(c)}: ${T.shown(c.now)} → ${
               T.shown(c.would)
             }. ${c.why}`,
           })
@@ -913,7 +946,13 @@
       const v = doc.versions[0];
       // The same groups as before, with whatever the board has in them now.
       const kinds = [...new Set(Object.keys(v.values).map((n) => T.groupOf(n).kind))];
-      const now = T.capture(state, KIND, at, kinds);
+      // A mix is kept against who is on each input now, and still remembers the people who are not on.
+      const now = T.withRemembered(
+        T.capture(state, KIND, at, kinds, seats(id)),
+        v.values,
+        at,
+        T.known(team()),
+      );
       const diff = T.differences(v.values, now, at);
       if (!diff.length) {
         return out.replaceChildren(
@@ -1051,7 +1090,7 @@
     const plan = [];
     let held = null, changes = 0, careful = 0, refused = 0;
     for (const r of rows) {
-      const tried = await tryOn(r.doc, r);
+      const tried = await tryOn(r.doc, r, r.profile);
       const said = resultOf(r.profile);
       if (tried.failed) {
         if (said) said.textContent = `Preview failed: ${tried.failed}`;

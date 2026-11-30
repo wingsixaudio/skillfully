@@ -236,6 +236,169 @@ Deno.test("a mix goes with its person: their own input's send first, and what is
   ]);
 });
 
+Deno.test("a mix is kept against who was on each input, and a person's level follows them", () => {
+  // Bus 5 is what the listener hears. Sam sings on input 3, Alex plays keys on 11 and 12, and nobody is
+  // on input 20, where the tracks come in.
+  const send = (input: number, level: number) => [`console/input/${input}/bus/5/level`, level] as const;
+  const heard = new Map<string, unknown>([
+    send(3, -10),
+    send(11, -6),
+    send(12, -8),
+    send(20, -15),
+    send(21, -90),
+  ]);
+  const sam = { person: "person_sam", part: "part_vox", nth: 1 };
+  const on = new Map([
+    [3, sam],
+    [11, { person: "person_alex", part: "part_keys", nth: 1 }],
+    [12, { person: "person_alex", part: "part_keys", nth: 2 }],
+  ]);
+  const at = { inputs: [], ears: [5] };
+  const kept = T.read(heard, "console", at, on);
+  // Each person's send is kept against them, and once more for whoever is next on that part.
+  assertEquals(kept, {
+    "ear/1/of/person_sam/part_vox/1/level": -10,
+    "ear/1/part/part_vox/1/level": -10,
+    "ear/1/of/person_alex/part_keys/1/level": -6,
+    "ear/1/part/part_keys/1/level": -6,
+    "ear/1/of/person_alex/part_keys/2/level": -8,
+    "ear/1/part/part_keys/2/level": -8,
+    "ear/1/from/20/level": -15,
+    "ear/1/from/21/level": -90,
+  });
+  assertEquals(T.sourceOf("ear/1/of/person_sam/part_vox/1/level"), { by: "person", tail: "level", ...sam });
+  assertEquals(T.sourceOf("ear/1/part/part_keys/2/level"), {
+    by: "part",
+    tail: "level",
+    part: "part_keys",
+    nth: 2,
+  });
+  assertEquals(T.sourceOf("ear/1/from/20/level"), { by: "number", tail: "level", from: 20 });
+  assertEquals(T.sourceOf("in/1/ear/1/level"), null);
+  // Shown: people, then parts, then the inputs kept by number.
+  assertEquals(
+    T.sections(kept, at)[0].groups.map((g: { id: string; title: string; settings: unknown[] }) => [
+      g.id,
+      g.title,
+      g.settings.length,
+    ]),
+    [["ear/1/ears/person", "From people", 3], ["ear/1/ears/part", "For anyone on a part", 3], [
+      "ear/1/ears/number",
+      "From the other inputs",
+      2,
+    ]],
+  );
+  // A profile with no person on it is kept for its part alone, and one with no part by number.
+  assertEquals(
+    Object.keys(
+      T.read(
+        heard,
+        "console",
+        at,
+        new Map([[3, { person: "", part: "part_vox", nth: 1 }], [11, { person: "p", part: "", nth: 1 }]]),
+      ),
+    ).slice(0, 2),
+    ["ear/1/part/part_vox/1/level", "ear/1/from/11/level"],
+  );
+
+  const version = { at: "x", ...at, values: kept };
+  const asked = (who: Map<number, unknown> | null, to = at) => T.changesFor(version, "console", to, who);
+  // Put back with everyone where they were, every send is where it was.
+  assertEquals(asked(on).values, Object.fromEntries(heard));
+  assertEquals(asked(on).names["console/input/3/bus/5/level"], "ear/1/of/person_sam/part_vox/1/level");
+  // This week Sam is on input 7, the listener hears bus 6, and someone new sings on input 3. Sam's level
+  // goes to input 7. The new singer starts from what was last kept for that part, not from nothing. Alex
+  // is not on, so nothing of theirs is sent anywhere.
+  const moved = asked(new Map([[7, sam], [3, { person: "person_new", part: "part_vox", nth: 1 }]]), {
+    inputs: [],
+    ears: [6],
+  });
+  assertEquals(moved.values, {
+    "console/input/7/bus/6/level": -10,
+    "console/input/3/bus/6/level": -10,
+    "console/input/20/bus/6/level": -15,
+    "console/input/21/bus/6/level": -90,
+  });
+  assertEquals(
+    [moved.names["console/input/7/bus/6/level"], moved.names["console/input/3/bus/6/level"]],
+    ["ear/1/of/person_sam/part_vox/1/level", "ear/1/part/part_vox/1/level"],
+  );
+  // What was kept by number was kept for whatever was on that input. With somebody on it now it is passed
+  // over, and the answer says for which inputs.
+  const taken = asked(new Map([[20, { person: "person_new", part: "part_new", nth: 1 }]]));
+  assertEquals(taken.values, { "console/input/21/bus/5/level": -90 });
+  assertEquals(taken.passed, [20]);
+  // Not when something has been kept for whoever is on it: then that is what goes there, and nothing is missing.
+  const known = T.changesFor(
+    { ...version, values: { ...kept, "ear/1/from/3/level": -50 } },
+    "console",
+    at,
+    on,
+  );
+  assertEquals([known.values["console/input/3/bus/5/level"], known.passed], [-10, []]);
+  assertEquals(asked(on).passed, []);
+  // With no lineup to go by, only what was kept by number has anywhere to go.
+  assertEquals(asked(null).values, {
+    "console/input/20/bus/5/level": -15,
+    "console/input/21/bus/5/level": -90,
+  });
+  // A level left out for a person keeps the part's level off their input as well.
+  const without = T.changesFor(
+    { ...version, left_out: ["ear/1/of/person_sam/part_vox/1/level"] },
+    "console",
+    at,
+    on,
+  );
+  assert(!("console/input/3/bus/5/level" in without.values));
+  // The profile's own inputs are its own, whoever the lineup says is on them.
+  const own = T.changesFor(
+    { at: "x", inputs: [3], ears: [5], values: { ...kept, "in/1/ear/1/level": -2 } },
+    "console",
+    { inputs: [3], ears: [5] },
+    on,
+  );
+  assertEquals(own.values["console/input/3/bus/5/level"], -2);
+
+  // Saved again the week Sam is away and Alex has turned the tracks down: what was kept for Sam is still
+  // there for when Sam is back, and what is read now takes the place of what was kept for the same thing.
+  const later = T.read(
+    new Map<string, unknown>([send(11, -4), send(12, -8), send(20, -25), send(3, -90)]),
+    "console",
+    at,
+    new Map([[11, on.get(11)!], [12, on.get(12)!]]),
+  );
+  const everyone = new Set(["person_sam", "person_alex", "part_vox", "part_keys"]);
+  const next = T.withRemembered(later, kept, at, everyone);
+  assertEquals(
+    [
+      next["ear/1/of/person_sam/part_vox/1/level"],
+      next["ear/1/part/part_vox/1/level"],
+      next["ear/1/from/3/level"],
+    ],
+    [-10, -10, -90],
+  );
+  assertEquals([next["ear/1/of/person_alex/part_keys/1/level"], next["ear/1/from/20/level"]], [-4, -25]);
+  assertEquals(next["ear/1/from/21/level"], -90, "an input that reported nothing this time is still kept");
+  // What was kept for a person or a part that is gone from the team is let go, and so is what was kept by
+  // number for an input that is now the profile's own, or for a bus the profile no longer has.
+  const fewer = T.withRemembered(later, kept, at, new Set(["person_alex", "part_vox", "part_keys"]));
+  assert(!("ear/1/of/person_sam/part_vox/1/level" in fewer) && fewer["ear/1/part/part_vox/1/level"] === -10);
+  assert(!("ear/1/from/20/level" in T.withRemembered({}, kept, { inputs: [20], ears: [5] }, everyone)));
+  assertEquals(T.withRemembered({}, kept, { inputs: [], ears: [] }, everyone), {});
+  // Only a mix is remembered. A channel's own settings are what was read, and nothing else.
+  assertEquals(
+    T.withRemembered({ "in/1/mute": true }, { "in/1/fader": -5 }, { inputs: [1], ears: [] }, everyone),
+    {
+      "in/1/mute": true,
+    },
+  );
+  // Under names like these, a version is still something the schema takes.
+  assert(
+    valid({ kind: "profile", name: "Ears", device: "board", versions: [version] }),
+    JSON.stringify(valid.errors),
+  );
+});
+
 Deno.test("a profile written when it held one input is read as one input and no buses", () => {
   const old = {
     kind: "profile",
@@ -358,7 +521,7 @@ Deno.test("what the hub answers is sorted for a person: before anything is sent,
     "ear/1/from/3/level",
   ]);
   assertEquals(first.changes[3].group, {
-    id: "ear/1/ears",
+    id: "ear/1/ears/number",
     kind: "ears",
     title: "From the other inputs",
     own: false,
@@ -608,6 +771,15 @@ Deno.test("the team is parts in a tree and people, and a profile is a save slot 
   const withMix = { ...wide, queue: [...wide.queue, { profile: "profile-mix", inputs: [], ears: [] }] };
   assertEquals(T.lineup(withMix, all).rows.map((r: { name: string }) => r.name).pop(), "Ears");
   assertEquals(T.lineup(withMix, all).clashes, { inputs: [14], ears: [6] });
+  // Who is on each input, for a mix to be kept against: the person and part of the profile headed there, and
+  // which of its inputs it is. One profile can be left out, because its own inputs are its own.
+  assertEquals([...T.seats(wide, more)], [
+    [9, { person: sam, part: electric, nth: 1 }],
+    [13, { person: alex, part: vocals, nth: 1 }],
+    [14, { person: alex, part: vocals, nth: 2 }],
+  ]);
+  assertEquals([...T.seats(wide, more, "profile-keys").keys()], [9, 14]);
+  assert(T.known(wide).has(sam) && T.known(wide).has(electric) && !T.known(wide).has("profile-keys"));
   // A queue written when a profile held one input is read the same way.
   assertEquals(
     T.lineup({ ...team, queue: [{ profile: "profile-vox", input: 3 }] }, profiles).rows[0].inputs,
