@@ -6,10 +6,17 @@
 //
 //   in/1/mute  in/1/own/eq/1g  in/1/bus/3/level   a setting of the profile's first input
 //   in/1/ear/2/level                              the first input's send into the second bus they hear
-//   ear/1/from/12/level                           input 12's send into the first bus they hear
 //
-// That is what lets a profile be read from input 12 and bus 5 and put on input 9 and bus 7. This file does
-// not know what any setting means. It groups them the way their names already do.
+// That is what lets a profile be read from input 12 and bus 5 and put on input 9 and bus 7.
+//
+// The send from any other input into a bus they hear is kept against who was on that input, when the lineup
+// says who that was, so that a person's level in somebody's ears follows the person:
+//
+//   ear/1/of/<person>/<part>/1/level              that person's first input for that part, into the first bus
+//   ear/1/part/<part>/1/level                     the same, as last kept for anyone on that part
+//   ear/1/from/12/level                           input 12's, by its number, when nobody was on it
+//
+// This file does not know what any setting means. It groups them the way their names already do.
 (() => {
   /** How many saved versions a profile keeps. A document can be 64 KB, and a whole channel is about 7. */
   const MOST_VERSIONS = 5;
@@ -18,6 +25,9 @@
   /** The groups with shared names, in the order they are shown. The board's own come after, by name. */
   const SHARED = ["strip", "bus", "ears", "preamp"];
   const TITLES = { strip: "Mute and fader", bus: "Sends", ears: "Sends into the ears", preamp: "Preamp" };
+  /** The ways a send from another input is kept, in the order they are shown. */
+  const BY = ["person", "part", "number"];
+  const HEARD = { person: "From people", part: "For anyone on a part", number: "From the other inputs" };
 
   const plain = (value) => ["number", "string", "boolean"].includes(typeof value);
   const byNumber = (a, b) => a.localeCompare(b, undefined, { numeric: true });
@@ -31,7 +41,21 @@
     const p = name.split("/");
     const at = Number(p[1]);
     if (p[0] === "ear") {
-      return { where: "ear", at, kind: "ears", own: false, from: Number(p[3]), tail: p.slice(4).join("/") };
+      const said = { where: "ear", at, kind: "ears", own: false };
+      if (p[2] === "of") {
+        return {
+          ...said,
+          by: "person",
+          person: p[3],
+          part: p[4],
+          nth: Number(p[5]),
+          tail: p.slice(6).join("/"),
+        };
+      }
+      if (p[2] === "part") {
+        return { ...said, by: "part", part: p[3], nth: Number(p[4]), tail: p.slice(5).join("/") };
+      }
+      return { ...said, by: "number", from: Number(p[3]), tail: p.slice(4).join("/") };
     }
     const rest = p.slice(2);
     const said = { where: "in", at, own: false, rest: rest.join("/") };
@@ -55,6 +79,7 @@
   function inOrder(a, b) {
     const x = parse(a), y = parse(b);
     return (x.where === y.where ? 0 : x.where === "in" ? -1 : 1) || x.at - y.at ||
+      BY.indexOf(x.by) - BY.indexOf(y.by) ||
       (x.own === y.own ? 0 : x.own ? 1 : -1) ||
       (x.own ? byNumber(x.kind, y.kind) : SHARED.indexOf(x.kind) - SHARED.indexOf(y.kind)) || byNumber(a, b);
   }
@@ -65,8 +90,9 @@
    */
   function groupOf(name) {
     const n = parse(name);
-    const title = n.own ? n.kind.slice(4) : n.where === "ear" ? "From the other inputs" : TITLES[n.kind];
-    return { id: `${n.where}/${n.at}/${n.kind}`, kind: n.kind, title, own: n.own, where: n.where, at: n.at };
+    const title = n.own ? n.kind.slice(4) : n.where === "ear" ? HEARD[n.by] : TITLES[n.kind];
+    const id = `${n.where}/${n.at}/${n.kind}${n.where === "ear" ? `/${n.by}` : ""}`;
+    return { id, kind: n.kind, title, own: n.own, where: n.where, at: n.at };
   }
 
   /**
@@ -75,7 +101,9 @@
    */
   function labelOf(name, at = null) {
     const n = parse(name);
-    if (n.where === "ear") return `${n.from} ${n.tail}`;
+    if (n.by === "number") return `${n.from} ${n.tail}`;
+    if (n.by === "person") return `${n.person}/${n.part}/${n.nth} ${n.tail}`;
+    if (n.by === "part") return `${n.part}/${n.nth} ${n.tail}`;
     if (n.kind === "ears") return `bus ${at?.ears?.[n.ear - 1] ?? n.ear} ${n.tail}`;
     if (n.kind === "bus") return `${n.bus} ${n.tail}`;
     if (n.own) return n.tail;
@@ -83,11 +111,31 @@
   }
 
   /**
+   * Whose send a kept setting is, when it is a send from another input into a bus they hear: a person's
+   * (`person`, `part`, and `nth`, which of their inputs for that part), anyone's on a part (`part`, `nth`),
+   * or an input's by its number (`from`). Anything else has none.
+   */
+  function sourceOf(name) {
+    const n = parse(name);
+    if (n.where !== "ear") return null;
+    const { by, tail } = n;
+    return by === "number"
+      ? { by, tail, from: n.from }
+      : by === "part"
+      ? { by, tail, part: n.part, nth: n.nth }
+      : { by, tail, person: n.person, part: n.part, nth: n.nth };
+  }
+
+  /**
    * Everything that could be kept for some inputs and buses, from the values a board reports, under the
    * names a profile keeps them by. A value that is not a setting is left out: a list, and an input's name,
    * which a board does not let anyone set. `values` is full name to value, as a Map or an object.
+   *
+   * `on` says who is on the other inputs, input number to `{ person, part, nth }`, as the lineup has it. A
+   * send from an input somebody is on is kept against them, and once more for anyone on their part, which
+   * is what a person new to that part starts from. With nobody on it, it is kept by the input's number.
    */
-  function read(values, kind, at) {
+  function read(values, kind, at, on = null) {
     const start = `${kind}/input/`;
     const out = {};
     const entries = values instanceof Map ? values.entries() : Object.entries(values);
@@ -101,7 +149,13 @@
       const send = /^bus\/(\d+)\/(.+)$/.exec(rest);
       const k = send ? at.ears.indexOf(Number(send[1])) + 1 : 0;
       if (i) out[k ? `in/${i}/ear/${k}/${send[2]}` : `in/${i}/${rest}`] = value;
-      else if (k) out[`ear/${k}/from/${input}/${send[2]}`] = value;
+      else if (k) {
+        const who = on?.get(input);
+        if (who?.part) {
+          if (who.person) out[`ear/${k}/of/${who.person}/${who.part}/${who.nth}/${send[2]}`] = value;
+          out[`ear/${k}/part/${who.part}/${who.nth}/${send[2]}`] = value;
+        } else out[`ear/${k}/from/${input}/${send[2]}`] = value;
+      }
     }
     return out;
   }
@@ -125,7 +179,7 @@
         name,
         label: labelOf(name, at),
         value,
-        ...(n.where === "ear" ? { from: n.from, tail: n.tail } : {}),
+        ...(n.by === "number" ? { from: n.from, tail: n.tail } : {}),
       });
     }
     return [...found.values()]
@@ -134,13 +188,7 @@
         ...place,
         groups: [...place.groups.values()]
           .map((g) => ({ ...g, settings: g.settings.sort((a, b) => byNumber(a.name, b.name)) }))
-          .sort((a, b) =>
-            a.own !== b.own
-              ? (a.own ? 1 : -1)
-              : a.own
-              ? byNumber(a.title, b.title)
-              : SHARED.indexOf(a.kind) - SHARED.indexOf(b.kind)
-          ),
+          .sort((a, b) => inOrder(a.settings[0].name, b.settings[0].name)),
       }));
   }
 
@@ -164,11 +212,31 @@
   }
 
   /** The settings of the chosen groups, as a profile keeps them. */
-  function capture(values, kind, at, kinds) {
+  function capture(values, kind, at, kinds, on = null) {
     const want = new Set(kinds);
     return Object.fromEntries(
-      Object.entries(read(values, kind, at)).filter(([name]) => want.has(parse(name).kind)),
+      Object.entries(read(values, kind, at, on)).filter(([name]) => want.has(parse(name).kind)),
     );
+  }
+
+  /**
+   * What was just read, with what a mix still remembers from before: the sends kept for people and parts
+   * who are not on this time, and for inputs that somebody is on this time. That is how a level set with
+   * one person is still there when they are next on, whoever has been on since. `known` is the ids of the
+   * people and parts there still are: what was kept for one that is gone is let go.
+   */
+  function withRemembered(now, was, at, known) {
+    const out = { ...now };
+    for (const [name, value] of Object.entries(was || {})) {
+      if (name in out) continue;
+      const n = parse(name);
+      if (n.where !== "ear" || n.at > at.ears.length) continue;
+      if (n.by === "person" && !(known.has(n.person) && known.has(n.part))) continue;
+      if (n.by === "part" && !known.has(n.part)) continue;
+      if (n.by === "number" && at.inputs.includes(n.from)) continue;
+      out[name] = value;
+    }
+    return out;
   }
 
   /**
@@ -176,30 +244,51 @@
    * `values` is full name to value, without the settings left out, and `names` is each full name back to
    * the name it is kept under.
    *
-   * Two kept settings can land on one value when a profile is put somewhere else. Then the one that is
-   * more this person's own stands: their input's send into their ears, before that input's other
-   * settings, before another input's send into their ears. One that is left out still stands in the way
-   * of the others: unchecking it means that value is not touched.
+   * `on` says who is on the other inputs now, as for `read`. A send kept against a person goes to the input
+   * that person is on now. One kept for a part goes to every input somebody is on for that part. One kept
+   * by number goes to that input only while nobody is on it: with somebody there, it was kept for something
+   * else. `passed` lists the inputs where that left a send with nothing to go by.
+   *
+   * Two kept settings can land on one value. Then the one that is more this person's own stands: their
+   * input's send into their ears, before that input's other settings, before what was kept for the person
+   * on another input, before what was kept for that person's part, before what was kept by number. One that
+   * is left out still stands in the way of the others: unchecking it means that value is not touched.
    */
-  function changesFor(version, kind, to) {
+  function changesFor(version, kind, to, on = null) {
     const skip = new Set(version.left_out || []);
     const whole = (n) => Number.isInteger(n) && n > 0;
+    // Where each person is now, and everyone on each part. This profile's own inputs are its own.
+    const person = new Map(), part = new Map(), taken = new Set();
+    for (const [input, who] of on || []) {
+      if (to.inputs.includes(input)) continue;
+      taken.add(input);
+      if (!who.part) continue;
+      if (who.person) person.set(`${who.person}/${who.part}/${who.nth}`, input);
+      const seat = `${who.part}/${who.nth}`;
+      part.set(seat, [...(part.get(seat) || []), input]);
+    }
     const stands = new Map(); // full name -> { name, value, weight }
-    for (const [name, value] of Object.entries(version.values || {})) {
-      const n = parse(name);
-      let input, rest, weight;
-      if (n.where === "ear") {
-        [input, rest, weight] = [n.from, `bus/${to.ears[n.at - 1]}/${n.tail}`, 1];
-        if (!whole(to.ears[n.at - 1])) continue;
-      } else if (n.kind === "ears") {
-        [input, rest, weight] = [to.inputs[n.at - 1], `bus/${to.ears[n.ear - 1]}/${n.tail}`, 3];
-        if (!whole(to.ears[n.ear - 1])) continue;
-      } else {
-        [input, rest, weight] = [to.inputs[n.at - 1], n.rest, 2];
-      }
-      if (!whole(input)) continue;
+    const passed = []; // [input, full name] of what was kept by number for an input somebody is on now
+    const stand = (input, rest, weight, name, value) => {
+      if (!whole(input)) return;
       const key = `${kind}/input/${input}/${rest}`;
       if ((stands.get(key)?.weight || 0) < weight) stands.set(key, { name, value, weight });
+    };
+    for (const [name, value] of Object.entries(version.values || {})) {
+      const n = parse(name);
+      if (n.where === "ear") {
+        const bus = to.ears[n.at - 1];
+        if (!whole(bus)) continue;
+        const rest = `bus/${bus}/${n.tail}`;
+        if (n.by === "person") stand(person.get(`${n.person}/${n.part}/${n.nth}`), rest, 3, name, value);
+        else if (n.by === "part") {
+          for (const input of part.get(`${n.part}/${n.nth}`) || []) stand(input, rest, 2, name, value);
+        } else if (taken.has(n.from)) passed.push([n.from, `${kind}/input/${n.from}/${rest}`]);
+        else stand(n.from, rest, 1, name, value);
+      } else if (n.kind === "ears") {
+        const bus = to.ears[n.ear - 1];
+        if (whole(bus)) stand(to.inputs[n.at - 1], `bus/${bus}/${n.tail}`, 5, name, value);
+      } else stand(to.inputs[n.at - 1], n.rest, 4, name, value);
     }
     const values = {}, names = {};
     for (const [key, s] of stands) {
@@ -207,7 +296,8 @@
       values[key] = s.value;
       names[key] = s.name;
     }
-    return { values, names };
+    const bare = new Set(passed.filter(([, key]) => !stands.has(key)).map(([input]) => input));
+    return { values, names, passed: [...bare].sort((a, b) => a - b) };
   }
 
   /** Where two sets of kept settings differ: in one and not the other, or holding something else. */
@@ -329,6 +419,8 @@
     sections,
     offered,
     capture,
+    withRemembered,
+    sourceOf,
     changesFor,
     differences,
     slug,

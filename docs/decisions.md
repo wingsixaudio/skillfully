@@ -825,11 +825,9 @@ a name that says which of the profile's inputs or buses it belongs to: `in/1/…
 it. Where each of them is on the board is chosen when the profile is put back, and the lineup keeps it for
 each queued profile, so the same profile goes on inputs 13 and 14 and bus 6 this week.
 
-A person's own input's send into their own ears goes with them. Every other input's send into their ears is
-kept by that input's number, which is right only while the same thing is on that input. For "the lead vocal in
-my ears" to follow the lead vocal, the lineup would have to say who is on every input. That is not built. When
-two kept settings land on one value because a profile was put somewhere else, the one that is more the
-person's own stands, and one that is unchecked still keeps the others off that value.
+A person's own input's send into their own ears goes with them. When two kept settings land on one value
+because a profile was put somewhere else, the one that is more the person's own stands, and one that is
+unchecked still keeps the others off that value.
 
 The screen recognizes a send by its shared name and nothing else. Which bus is somebody's ears is something a
 person says when reading a profile, not something a board reports. A board's own settings of a send, such as
@@ -843,6 +841,24 @@ saved.
 
 A profile is one document, so one version of it is about sixty kilobytes at most: several whole channels of a
 large board and a mix, not ten channels of a drum kit. Reading more than fits is refused, and says so.
+
+**A level in somebody's ears is kept against the person it is a level of.** The send from another input into
+the bus a person hears was kept by that input's number, which is right only while the same thing is on that
+input. It is now kept against whoever the lineup has on that input when the mix is read: the person and part
+of the profile headed there, and which of that profile's inputs it is. Put back, it goes to the input that
+person is on now. So the lineup is what a mix is read against, and nothing new is asked of anyone: there is no
+second list of who is where.
+
+Each such level is kept once more for the part alone, as last kept for anyone on it. Someone new to a part
+starts from that and not from silence. A level kept by number is for an input nobody was on, and goes back
+only while nobody is on it: with somebody there it was a level for something else, and the board is left as it
+is. The preview says so when that leaves a send with nothing to go by.
+
+Saving a mix again does not forget who is away. What was kept for people who are not on this time is carried
+into the new version, so a level set with one drummer is there when that drummer is next on, whoever has
+played since. What was kept for a person or a part that is no longer in the team is let go.
+
+A team that keeps no lineup gets what it had before: every send by number.
 
 **Saves of one document are kept in the order they were asked for.** Keeping a document takes several steps on
 the disk. Two saves of the same document asked for one straight after the other could finish the wrong way

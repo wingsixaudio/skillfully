@@ -217,6 +217,24 @@
     return next;
   }
 
+  /**
+   * Who is on each input, as the lineup has it: input number to the person and part of the profile headed
+   * for it, and which of that profile's inputs it is. `but` is a profile to leave out: its inputs are its own.
+   */
+  function seats(team, profiles, but = "") {
+    const on = new Map();
+    for (const r of lineup(team, profiles).rows) {
+      if (r.profile === but) continue;
+      r.inputs.forEach((n, i) => {
+        if (!on.has(n)) on.set(n, { person: r.doc.person || "", part: r.doc.part || "", nth: i + 1 });
+      });
+    }
+    return on;
+  }
+
+  /** The ids of the people and the parts there are. */
+  const known = (team) => new Set([...whole(team).people.map((p) => p.id), ...parts(team).map((p) => p.id)]);
+
   /** Say where a queued profile is headed: `at` is its inputs and its buses. */
   function headedFor(team, id, at) {
     const next = copy(whole(team));
@@ -279,5 +297,7 @@
     personOn,
     headedFor,
     lineup,
+    seats,
+    known,
   });
 })();
