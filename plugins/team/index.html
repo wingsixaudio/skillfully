@@ -210,8 +210,76 @@
     .note div {
       margin-top: 6px;
     }
+    .profiles button[aria-current="true"] {
+      outline: 2px solid var(--accent);
+    }
+    #one {
+      display: grid;
+      gap: 16px;
+    }
+    #groups {
+      display: grid;
+      gap: 8px;
+      align-items: start;
+    }
+    .stack {
+      display: grid;
+      gap: 10px;
+    }
     [hidden] {
       display: none !important;
+    }
+    /* On a desk: the profiles stay in view on the left, a profile's settings fill the middle in columns, and
+       what is done with it (put it on the board, read it again) stays in view on the right. */
+    @media (min-width: 960px) {
+      main {
+        max-width: 1500px;
+        grid-template-columns: 300px minmax(0, 1fr);
+        align-items: start;
+      }
+      header {
+        grid-column: 1 / -1;
+      }
+      #noBoard {
+        grid-column: 1 / -1;
+      }
+      #list {
+        position: sticky;
+        top: 16px;
+        max-height: calc(100dvh - 32px);
+        overflow: auto;
+      }
+      #one {
+        grid-template-columns: minmax(0, 1fr) 400px;
+        grid-template-areas: "about about" "settings act";
+        align-items: start;
+      }
+      #aboutCard {
+        grid-area: about;
+      }
+      #settingsCard {
+        grid-area: settings;
+      }
+      #act {
+        grid-area: act;
+        position: sticky;
+        top: 16px;
+        max-height: calc(100dvh - 32px);
+        overflow: auto;
+      }
+      #groups {
+        grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      }
+      #makeGroups {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      }
+      #make {
+        max-width: 900px;
+      }
+      #oneBack {
+        display: none;
+      }
     }
     @media (pointer: coarse) {
       input,
@@ -276,8 +344,14 @@
         </div>
       </section>
 
-      <section id="one" hidden style="display: grid; gap: 16px">
-        <div class="card">
+      <section class="card" id="empty" hidden>
+        <h2>No profile selected</h2>
+        <div class="dim"
+          id="emptySaid">Select a profile on the left to see what it holds and put it on the board.</div>
+      </section>
+
+      <section id="one" hidden>
+        <div class="card" id="aboutCard">
           <div class="row">
             <div class="grow">
               <h2 id="oneName"></h2>
@@ -288,40 +362,42 @@
           <div class="dim" id="oneRead"></div>
         </div>
 
-        <div class="card">
-          <h2>Put it on the board</h2>
-          <div class="row">
-            <label class="field grow">Input <select id="toInput"></select></label>
-            <button id="preview" style="align-self: end">Preview</button>
+        <div class="stack" id="act">
+          <div class="card">
+            <h2>Put it on the board</h2>
+            <div class="row">
+              <label class="field grow">Input <select id="toInput"></select></label>
+              <button id="preview" style="align-self: end">Preview</button>
+            </div>
+            <div id="previewOut" hidden style="display: grid; gap: 10px"></div>
           </div>
-          <div id="previewOut" hidden style="display: grid; gap: 10px"></div>
+
+          <div class="card" id="againCard">
+            <h2>Read again</h2>
+            <div class="row">
+              <label class="field grow">Input <select id="againInput"></select></label>
+              <button id="again" style="align-self: end">Compare</button>
+            </div>
+            <div id="againOut" hidden style="display: grid; gap: 10px"></div>
+          </div>
+
+          <div class="card" id="olderCard" hidden>
+            <h2>Earlier versions</h2>
+            <div id="older" style="display: grid; gap: 8px"></div>
+          </div>
+
+          <div class="row" id="removeRow">
+            <button id="remove">Remove profile</button>
+            <span class="dim" id="oneSaid"></span>
+          </div>
         </div>
 
-        <div class="card">
+        <div class="card" id="settingsCard">
           <h2>Settings</h2>
           <div class="dim" id="settingsHelp">
             A setting that is unchecked is kept and shown here, and is not put back on the board.
           </div>
-          <div id="groups" style="display: grid; gap: 8px"></div>
-        </div>
-
-        <div class="card" id="againCard">
-          <h2>Read again</h2>
-          <div class="row">
-            <label class="field grow">Input <select id="againInput"></select></label>
-            <button id="again" style="align-self: end">Compare</button>
-          </div>
-          <div id="againOut" hidden style="display: grid; gap: 10px"></div>
-        </div>
-
-        <div class="card" id="olderCard" hidden>
-          <h2>Earlier versions</h2>
-          <div id="older" style="display: grid; gap: 8px"></div>
-        </div>
-
-        <div class="row" id="removeRow">
-          <button id="remove">Remove profile</button>
-          <span class="dim" id="oneSaid"></span>
+          <div id="groups"></div>
         </div>
       </section>
     </main>
@@ -351,6 +427,10 @@
       };
       const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
+      // On a desk the list of profiles stays beside the one that is open. On a phone it is one or the other.
+      const desk = matchMedia("(min-width: 960px)");
+      // Which groups of settings a person opened or closed, so drawing again leaves them as they were.
+      const opened = new Map();
       let me = null, abilities = [], plugins = [], device = "";
       // Each watch is answered with one full state. `owed` is how many of those have not arrived yet.
       let view = "list", open = "", watching = 0, owed = 0, awaiting = null;
@@ -421,10 +501,11 @@
         view = next;
         const has = boards().length > 0;
         $("noBoard").hidden = has;
-        $("list").hidden = !has || view !== "list";
+        $("list").hidden = !has || (view !== "list" && !desk.matches);
+        $("empty").hidden = !has || view !== "list" || !desk.matches;
         $("make").hidden = !has || view !== "make";
         $("one").hidden = !has || view !== "one";
-        if (view === "list") drawList();
+        if (!$("list").hidden) drawList();
       }
 
       // --- The list ---
@@ -437,11 +518,14 @@
         $("newProfile").hidden = !can("keep");
         const mine = profilesHere();
         $("none").hidden = mine.length > 0;
+        $("emptySaid").textContent = mine.length
+          ? "Select a profile on the left to see what it holds and put it on the board."
+          : "A profile is the settings of one input, read from the board so they can be put back later.";
         $("profiles").replaceChildren(...mine.map(([id, d]) => {
           const v = d.doc.versions[0];
           return el(
             "button",
-            { onclick: () => openProfile(id) },
+            { onclick: () => openProfile(id), ariaCurrent: String(view === "one" && id === open) },
             el("b", { textContent: d.doc.name }),
             el("span", {
               className: "dim",
@@ -535,6 +619,7 @@
         $("againOut").hidden = true;
         $("oneSaid").textContent = "";
         $("remove").textContent = "Remove profile";
+        opened.clear();
         show("one");
         drawProfile();
       }
@@ -542,8 +627,10 @@
 
       async function save(doc) {
         const done = await ask({ type: "doc-put", id: open, doc });
-        if (done.ok) docs.set(open, { doc, write: true });
-        else $("oneSaid").textContent = `Save failed: ${done.message || "the hub refused it."}`;
+        if (done.ok) {
+          docs.set(open, { doc, write: true });
+          if (!$("list").hidden) drawList();
+        } else $("oneSaid").textContent = `Save failed: ${done.message || "the hub refused it."}`;
         return done.ok;
       }
 
@@ -567,7 +654,6 @@
         const full = Object.fromEntries(
           Object.entries(v.values).map(([n, value]) => [`${KIND}/input/1/${n}`, value]),
         );
-        const wasOpen = new Set([...$("groups").querySelectorAll("details[open]")].map((d) => d.dataset.group));
         $("groups").replaceChildren(
           ...T.settingsOf(full, KIND, 1).map((g) => {
             const left = g.settings.filter((s) => out.has(s.name)).length;
@@ -597,7 +683,11 @@
             });
             const d = el(
               "details",
-              { open: wasOpen.has(g.id) },
+              // With room, every group is open to begin with: the whole of a profile in view, as columns.
+              {
+                open: opened.has(g.id) ? opened.get(g.id) : desk.matches,
+                ontoggle: () => opened.set(g.id, d.open),
+              },
               el(
                 "summary",
                 {},
@@ -962,13 +1052,13 @@
         if (m.type === "docs" && m.ok) {
           docs.clear();
           for (const d of m.docs || []) docs.set(d.id, { doc: d.doc, write: d.write });
-          if (view === "list") drawList();
+          if (!$("list").hidden) drawList();
         }
         if (m.type === "doc") {
           if (m.gone) docs.delete(m.id);
           else docs.set(m.id, { doc: m.doc, write: m.write });
-          if (view === "list") drawList();
-          else if (view === "one" && m.id === open && m.gone) show("list");
+          if (view === "one" && m.id === open && m.gone) show("list");
+          else if (!$("list").hidden) drawList();
         }
         if (["doc-ack", "ack-many"].includes(m.type)) {
           const answered = waiting.get(m.ref);
@@ -976,6 +1066,7 @@
           if (answered) answered(m);
         }
       });
+      desk.addEventListener("change", () => show(view));
       toHub({ type: "ready" });
     })();
     </script>

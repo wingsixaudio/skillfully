@@ -1815,6 +1815,9 @@ async def main():
 
         # --- Team: a channel's settings kept as a profile, and put back on another input ---
         await admin("/admin/api/screen/connections", {"id": "team", "drivers": ["sim-console"], "confirm": OWNER_PIN})
+        # It is used at a desk first, so that is where it is tried first.
+        phone_size = owner.viewport_size
+        await owner.set_viewport_size({"width": 1440, "height": 900})
         await owner.goto(base + "/s/team"); await owner.wait_for_timeout(1200)
         tf = next((f for f in owner.frames if "/screens/team/" in f.url), None)
         check("the Team screen opens", tf is not None)
@@ -1845,7 +1848,11 @@ async def main():
             read = await tf.locator("#oneRead").inner_text()
             check("reading keeps the settings of the checked groups, and changes nothing on the board", "from input 3" in read and "10 settings" in read and await board_has(sound), read)
             # One setting left out: kept and shown, and not put back.
-            await tf.locator("#groups details", has_text="eq").locator("summary").click()
+            box = lambda sel: tf.locator(sel).first.bounding_box()
+            lst, one, settings, act = await box("#list"), await box("#one"), await box("#settingsCard"), await box("#act")
+            check("at a desk the profiles stay in view beside the one that is open, and what is done with it sits to the right of its settings", lst["x"] + lst["width"] <= one["x"] and settings["x"] + settings["width"] <= act["x"] and act["x"] + act["width"] <= 1440 and await tf.locator("#oneBack").is_hidden(), f"{lst} {one} {settings} {act}")
+            g1, g2 = await tf.locator("#groups details").nth(0).bounding_box(), await tf.locator("#groups details").nth(1).bounding_box()
+            check("its settings are laid out in columns, every group open", g1["y"] == g2["y"] and g2["x"] > g1["x"] and await tf.locator("#groups details[open]").count() == 5, f"{g1} {g2}")
             await tf.locator("#groups details", has_text="eq").locator(".settings label", has_text="model").click()
             await tf.locator("#oneRead", has_text="1 not put back").wait_for()
             check("a single setting can be unchecked, and is still shown with what it holds", "VINTAGE" in await tf.locator("#groups details", has_text="eq").inner_text())
@@ -1888,9 +1895,16 @@ async def main():
             await tf.locator("#older .row").first.wait_for()
             check("saved as a new version, the one before is kept and can be gone back to", "input 3" in await tf.locator("#older").inner_text() and "Use this one" in await tf.locator("#older").inner_text() and "1 not put back" in await tf.locator("#oneRead").inner_text())
             if shots: await owner.screenshot(path=f"{shots}/31-team-profile.png", full_page=True)
-            await tf.locator("#oneBack").click()
             listed = await tf.locator("#profiles button").all_inner_texts()
-            check("the profile is listed with its part and how much it holds", len(listed) == 1 and "Telecaster" in listed[0] and "Electric guitar" in listed[0] and "10 settings" in listed[0], str(listed))
+            check("the profile is listed with its part and how much it holds, and marked as the one open", len(listed) == 1 and "Telecaster" in listed[0] and "Electric guitar" in listed[0] and "10 settings" in listed[0] and await tf.locator("#profiles button").get_attribute("aria-current") == "true", str(listed))
+            # On a phone the same screen is one thing at a time, in one column.
+            await owner.set_viewport_size(phone_size); await owner.wait_for_timeout(300)
+            p1, p2 = await tf.locator("#groups details").nth(0).bounding_box(), await tf.locator("#groups details").nth(1).bounding_box()
+            check("on a phone a profile takes the whole screen, in one column, with a way back to the list", await tf.locator("#list").is_hidden() and await tf.locator("#oneBack").is_visible() and p2["y"] > p1["y"] and p2["x"] == p1["x"], f"{p1} {p2}")
+            if shots: await owner.screenshot(path=f"{shots}/32-team-phone.png", full_page=True)
+            await tf.locator("#oneBack").click()
+            check("and the list is a screen of its own", await tf.locator("#list").is_visible() and await tf.locator("#one").is_hidden() and await tf.locator("#empty").is_hidden())
+        await owner.set_viewport_size(phone_size)
 
         check("no page errors", not unexpected, "; ".join(unexpected))
         await b.close()
