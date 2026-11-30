@@ -75,8 +75,28 @@ export class Documents {
     return out;
   }
 
+  /**
+   * Changes to one document happen one after another, in the order they were asked for. Keeping one takes
+   * several steps on the disk, and without this an earlier save could land after a later one and be the one
+   * that stays.
+   */
+  #turns = new Map<string, Promise<unknown>>();
+  #inTurn<T>(screen: string, id: string, work: () => Promise<T>): Promise<T> {
+    const key = `${screen}/${id}`;
+    const turn = (this.#turns.get(key) ?? Promise.resolve()).catch(() => {}).then(work);
+    this.#turns.set(key, turn);
+    turn.catch(() => {}).finally(() => {
+      if (this.#turns.get(key) === turn) this.#turns.delete(key);
+    });
+    return turn;
+  }
+
   /** Keep a document, whole. Written beside itself first and then moved over, so it is never half there. */
-  async put(screen: string, id: string, doc: Record<string, unknown>): Promise<void> {
+  put(screen: string, id: string, doc: Record<string, unknown>): Promise<void> {
+    return this.#inTurn(screen, id, () => this.#put(screen, id, doc));
+  }
+
+  async #put(screen: string, id: string, doc: Record<string, unknown>): Promise<void> {
     const no = Documents.problem(screen, id, doc);
     if (no) throw new Error(no);
     if (!this.#dir) {
@@ -101,7 +121,11 @@ export class Documents {
     await Deno.rename(beside, `${dir}/${id}.json`);
   }
 
-  async remove(screen: string, id: string): Promise<void> {
+  remove(screen: string, id: string): Promise<void> {
+    return this.#inTurn(screen, id, () => this.#remove(screen, id));
+  }
+
+  async #remove(screen: string, id: string): Promise<void> {
     const no = Documents.problem(screen, id, undefined);
     if (no) throw new Error(no);
     if (!this.#dir) {

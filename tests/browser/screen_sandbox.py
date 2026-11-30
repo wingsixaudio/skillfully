@@ -1813,28 +1813,47 @@ async def main():
         except Exception: ok = False
         check("and a change made somewhere else still arrives by itself", r.get("ok") is True and ok, str(r))
 
-        # --- Team: a channel's settings kept as a profile, and put back on another input ---
+        # --- Team: parts, people, a profile as a save slot under a person, and a lineup put on the board ---
         await admin("/admin/api/screen/connections", {"id": "team", "drivers": ["sim-console"], "confirm": OWNER_PIN})
         # It is used at a desk first, so that is where it is tried first.
         phone_size = owner.viewport_size
-        await owner.set_viewport_size({"width": 1440, "height": 900})
+        await owner.set_viewport_size({"width": 1500, "height": 950})
         await owner.goto(base + "/s/team"); await owner.wait_for_timeout(1200)
         tf = next((f for f in owner.frames if "/screens/team/" in f.url), None)
         check("the Team screen opens", tf is not None)
         if tf:
-            IN3, IN7 = "console/input/3/", "console/input/7/"
+            IN3, IN7, IN5 = "console/input/3/", "console/input/7/", "console/input/5/"
             async def board_has(want):
                 for _ in range(60):
                     held = await state("sim-console")
                     if all(held.get(k) == v for k, v in want.items()): return True
                     await owner.wait_for_timeout(100)
                 return False
-            # Input 3 is given a sound, as someone at the board would.
-            sound = {IN3 + "mute": True, IN3 + "fader": -5, IN3 + "own/eq/low-gain": "4.2", IN3 + "own/eq/model": "VINTAGE", IN3 + "preamp/gain": 12.5, IN3 + "preamp/phantom": True}
+            async def named(field, text):
+                await tf.locator(field).fill(text); await tf.locator(field).press("Tab")
+                await tf.locator("#tree .node button", has_text=text).first.wait_for()
+            tree = lambda: tf.locator("#tree .node").evaluate_all("els => els.map(e => [e.dataset.type, e.querySelector('button').textContent, e.style.paddingLeft])")
+            # Input 3 and input 5 are each given a sound, as someone at the board would.
+            sound = {IN3 + "mute": True, IN3 + "fader": -5, IN3 + "own/eq/low-gain": "4.2", IN3 + "own/eq/model": "VINTAGE", IN3 + "preamp/gain": 12.5, IN3 + "preamp/phantom": True, IN5 + "own/eq/low-gain": "-2", IN5 + "own/dynamics/on": "1"}
             await tf.evaluate("(values) => parent.postMessage({ type: 'set-many', plugin: 'sim-console', values, ref: 90001 }, '*')", sound)
-            check("input 3 has a sound to keep", await board_has(sound))
-            await tf.locator("#newProfile").click()
-            await tf.locator("#makeName").fill("Telecaster"); await tf.locator("#makePart").fill("Electric guitar")
+            check("two inputs have a sound to keep", await board_has(sound))
+            # The tree: Guitars with Electric inside it, Vocals, and two people.
+            await tf.locator("#addPart").click(); await named("#partName", "Guitars")
+            await tf.locator("#partAdd").click(); await named("#partName", "Electric")
+            await tf.locator("#addPart").click(); await named("#partName", "Vocals")
+            await tf.locator("#byPerson").click()
+            await tf.locator("#addPerson").click(); await named("#personName", "Sam")
+            await tf.locator("#addPerson").click(); await named("#personName", "Alex")
+            await tf.locator("#byPart").click()
+            check("parts are a tree, one inside another", await tree() == [["part", "Guitars", "0px"], ["part", "Electric", "16px"], ["part", "Vocals", "0px"]], str(await tree()))
+            cols = [await tf.locator(s).bounding_box() for s in ("#treeCard", "#middle", "#lineupCard")]
+            check("at a desk the team is on the left, what is selected in the middle and the lineup on the right", cols[0]["x"] + cols[0]["width"] <= cols[1]["x"] and cols[1]["x"] + cols[1]["width"] <= cols[2]["x"] and cols[2]["x"] + cols[2]["width"] <= 1500, str(cols))
+            # A profile is a save slot under a person, tagged with a part. Sam's guitar is read from input 3.
+            await tf.locator("#tree .node button", has_text="Electric").click()
+            await tf.locator("#partProfile").click()
+            await tf.locator("#makePerson").select_option(label="Sam")
+            check("a profile made from a part is already tagged with it", await tf.locator("#makePart").evaluate("s => s.selectedOptions[0].textContent.trim()") == "Electric")
+            await tf.locator("#makeName").fill("White Schecter")
             await tf.locator("#makeInput").select_option("3")
             await tf.locator("#makeGroups label", has_text="eq").wait_for()
             groups = [t.strip() for t in await tf.locator("#makeGroups label").all_inner_texts()]
@@ -1844,66 +1863,102 @@ async def main():
             await tf.locator("#makeGroups label", has_text="Mute and fader").locator("input").check()
             await tf.locator("#makeGroups label", has_text="Preamp").locator("input").check()
             await tf.locator("#makeRead").click()
-            await tf.locator("#oneName", has_text="Telecaster").wait_for()
+            await tf.locator("#oneName", has_text="White Schecter").wait_for()
             read = await tf.locator("#oneRead").inner_text()
             check("reading keeps the settings of the checked groups, and changes nothing on the board", "from input 3" in read and "10 settings" in read and await board_has(sound), read)
-            # One setting left out: kept and shown, and not put back.
-            box = lambda sel: tf.locator(sel).first.bounding_box()
-            lst, one, settings, act = await box("#list"), await box("#one"), await box("#settingsCard"), await box("#act")
-            check("at a desk the profiles stay in view beside the one that is open, and what is done with it sits to the right of its settings", lst["x"] + lst["width"] <= one["x"] and settings["x"] + settings["width"] <= act["x"] and act["x"] + act["width"] <= 1440 and await tf.locator("#oneBack").is_hidden(), f"{lst} {one} {settings} {act}")
             g1, g2 = await tf.locator("#groups details").nth(0).bounding_box(), await tf.locator("#groups details").nth(1).bounding_box()
             check("its settings are laid out in columns, every group open", g1["y"] == g2["y"] and g2["x"] > g1["x"] and await tf.locator("#groups details[open]").count() == 5, f"{g1} {g2}")
+            # A second guitar for Sam, and a vocal read from input 5, each made from the person.
+            for name, part, source in (("Black G&L", "Electric", "3"), ("Lead vocal", "Vocals", "5")):
+                await tf.locator("#byPerson").click()
+                await tf.locator("#tree .node.person button", has_text="Sam").click()
+                await tf.locator("#personProfile").click()
+                await tf.locator("#makePart").select_option(label=part) if part == "Vocals" else await tf.locator("#makePart").select_option(index=2)
+                await tf.locator("#makeName").fill(name); await tf.locator("#makeInput").select_option(source)
+                await tf.locator("#makeGroups label", has_text="eq").wait_for()
+                await tf.locator("#makeRead").click()
+                await tf.locator("#oneName", has_text=name).wait_for()
+            check("by person, each person has all of their profiles, each saying its part and which is usual", await tf.locator("#tree .node").evaluate_all("els => els.map(e => [e.dataset.type, e.querySelector('button').textContent, e.querySelector('.tag')?.textContent || ''])") == [["person", "Alex", ""], ["person", "Sam", ""], ["profile", "Black G&L", "Electric · usual"], ["profile", "Lead vocal", "Vocals · usual"], ["profile", "White Schecter", "Electric"]])
+            await tf.locator("#byPart").click()
+            check("by part, a person is under every part they have a profile for, and nobody else is", [r[:2] for r in await tree()] == [["part", "Guitars"], ["part", "Electric"], ["person", "Sam"], ["profile", "Black G&L"], ["profile", "White Schecter"], ["part", "Vocals"], ["person", "Sam"], ["profile", "Lead vocal"]], str(await tree()))
+            # The usual profile is the one a person is queued with.
+            await tf.locator("#tree .node.profile button", has_text="White Schecter").click()
+            await tf.locator("#usual").check()
+            await tf.locator("#tree .node.profile", has_text="White Schecter").locator(".tag", has_text="usual").wait_for()
+            # Who is on: Sam under Electric queues the usual guitar, and Sam under Vocals the vocal.
+            await tf.locator("#tree .node.person").nth(0).locator("input").check()
+            await tf.locator("#queue .item").first.wait_for()
+            await tf.locator("#tree .node.person").nth(1).locator("input").check()
+            await tf.locator("#queue .item").nth(1).wait_for()
+            lineup = lambda: tf.locator("#queue .item").evaluate_all("els => els.map(e => [e.querySelector('b').textContent, e.querySelector('.dim').textContent, e.querySelector('select').value])")
+            check("checking a person under a part queues their usual profile for it, headed for the input it was read from", await lineup() == [["White Schecter", "Sam · Electric", "3"], ["Lead vocal", "Sam · Vocals", "5"]], str(await lineup()))
+            # Swapping: another of Sam's guitars takes the place of the first, and nothing else moves.
+            await tf.locator("#tree .node.profile", has_text="Black G&L").locator("input").check()
+            await tf.locator("#queue .item b", has_text="Black G&L").wait_for()
+            check("one person has one profile on for a part: checking another takes its place", await lineup() == [["Black G&L", "Sam · Electric", "3"], ["Lead vocal", "Sam · Vocals", "5"]] and not await tf.locator("#tree .node.profile", has_text="White Schecter").locator("input").is_checked(), str(await lineup()))
+            await tf.locator("#tree .node.profile", has_text="White Schecter").locator("input").check()
+            await tf.locator("#queue .item b", has_text="White Schecter").wait_for()
+            # Headed for other inputs this time: the guitar on 7, and the vocal on 7 too, which is pointed out.
+            await tf.locator("#queue .item", has_text="White Schecter").locator("select").select_option("7")
+            await tf.locator("#queue .item", has_text="Lead vocal").locator("select").select_option("7")
+            await tf.locator("#clashes .note").wait_for()
+            check("two profiles headed for one input are pointed out", "input 7" in await tf.locator("#clashes").inner_text())
+            await tf.locator("#queue .item", has_text="Lead vocal").locator("select").select_option("8")
+            await tf.locator("#clashes .note").wait_for(state="detached")
+            # Everyone who is on, asked about first and then put on the board together.
+            await tf.locator("#previewAll").click()
+            await tf.locator("#allSummary").wait_for()
+            said = await tf.locator("#allSummary").inner_text()
+            rows = [t.strip() for t in await tf.locator("#queue .item .result").all_inner_texts()]
+            check("Preview all says what would change for everyone who is on, profile by profile, and sends nothing", said == "8 settings would change for 2 profiles." and rows == ["6 settings would change, 2 need care.", "2 settings would change."] and (await state("sim-console")).get(IN7 + "mute") is False, said + " " + str(rows))
+            check("and that some of it needs care", "2 settings need care" in await tf.locator("#allCareful").inner_text())
+            if shots: await owner.screenshot(path=f"{shots}/30-team-lineup.png", full_page=True)
+            await tf.locator("#applyAll").click()
+            await tf.locator("#allApplied").wait_for()
+            on_board = {IN7 + "mute": True, IN7 + "fader": -5, IN7 + "own/eq/low-gain": "4.2", IN7 + "own/eq/model": "VINTAGE", IN7 + "preamp/gain": 12.5, IN7 + "preamp/phantom": True, "console/input/8/own/eq/low-gain": "-2", "console/input/8/own/dynamics/on": "1"}
+            check("Apply puts every queued profile on the input it is headed for", (await tf.locator("#allApplied").inner_text()).startswith("Set 8 settings for 2 profiles") and await board_has(on_board))
+            await tf.locator("#undoAll").click()
+            await tf.locator("#allUndone").wait_for()
+            was = {IN7 + "mute": False, IN7 + "fader": -90, IN7 + "own/eq/low-gain": "0", IN7 + "own/eq/model": "STD", IN7 + "preamp/gain": 0, IN7 + "preamp/phantom": False, "console/input/8/own/eq/low-gain": "0", "console/input/8/own/dynamics/on": "0"}
+            check("Undo all puts every one of those settings back", "Put back 8 settings" in await tf.locator("#allUndone").inner_text() and await board_has(was))
+            # On a board that is read-only, Preview all still answers and nothing can be applied.
+            await admin("/admin/api/driver/mode", {"id": "sim-console", "mode": "listen", "confirm": OWNER_PIN})
+            await tf.locator("#previewAll").click()
+            await tf.locator("#allHeld").wait_for()
+            check("on a read-only board the lineup can still be previewed, and Apply is not on offer", "Read-only" in await tf.locator("#allHeld").inner_text() and await tf.locator("#applyAll").is_disabled())
+            await admin("/admin/api/driver/mode", {"id": "sim-console", "mode": "act", "confirm": OWNER_PIN})
+            # One profile by itself: a setting left out, a preview, apply and undo.
+            await tf.locator("#tree .node.profile button", has_text="White Schecter").click()
             await tf.locator("#groups details", has_text="eq").locator(".settings label", has_text="model").click()
             await tf.locator("#oneRead", has_text="1 not put back").wait_for()
-            check("a single setting can be unchecked, and is still shown with what it holds", "VINTAGE" in await tf.locator("#groups details", has_text="eq").inner_text())
-            # Asked first: what would change on another input, with nothing sent.
             await tf.locator("#toInput").select_option("7")
             await tf.locator("#preview").click()
             await tf.locator("#previewSummary").wait_for()
-            said = await tf.locator("#previewSummary").inner_text()
-            changes = await tf.locator("#previewChanges").inner_text()
-            check("a preview says how many settings would change on that input, and how many already match", said.startswith("5 settings would change on input 7") and "4 already match" in said, said)
-            check("and shows each one, what it is now and what it would become", "0 → 4.2" in changes and "Off → On" in changes and "-90 → -5" in changes and "VINTAGE" not in changes, changes)
-            careful = await tf.locator("#previewCareful").inner_text()
-            check("what the board says needs care is shown apart, with why", "Needs care" in careful and "48 volts" in careful and "gain: 0 → 12.5" in careful, careful)
-            check("previewing sent nothing", (await state("sim-console")).get(IN7 + "mute") is False)
-            if shots: await owner.screenshot(path=f"{shots}/30-team-preview.png", full_page=True)
-            await tf.locator("#apply").click()
-            await tf.locator("#applied").wait_for()
-            applied = await tf.locator("#applied").inner_text()
-            on7 = {IN7 + "mute": True, IN7 + "fader": -5, IN7 + "own/eq/low-gain": "4.2", IN7 + "own/eq/model": "STD", IN7 + "preamp/gain": 12.5, IN7 + "preamp/phantom": True}
-            check("Apply sends what the preview showed, and the setting left out stays as it was", applied.startswith("Set 5 settings on input 7") and await board_has(on7), applied)
-            await tf.locator("#undo").click()
-            await tf.locator("#undone").wait_for()
-            was7 = {IN7 + "mute": False, IN7 + "fader": -90, IN7 + "own/eq/low-gain": "0", IN7 + "preamp/gain": 0, IN7 + "preamp/phantom": False}
-            check("Undo puts back what those settings were", (await tf.locator("#undone").inner_text()).startswith("Put back 5 settings on input 7") and await board_has(was7))
-            # On a board that is read-only the preview still answers, and nothing can be applied.
-            await admin("/admin/api/driver/mode", {"id": "sim-console", "mode": "listen", "confirm": OWNER_PIN})
-            await tf.locator("#preview").click()
-            await tf.locator("#previewHeld").wait_for()
-            check("on a read-only board the preview still shows what would change, and Apply is not on offer", "Read-only" in await tf.locator("#previewHeld").inner_text() and await tf.locator("#apply").is_disabled() and (await tf.locator("#previewSummary").inner_text()).startswith("5 settings would change"))
-            await admin("/admin/api/driver/mode", {"id": "sim-console", "mode": "act", "confirm": OWNER_PIN})
+            said = await tf.locator("#previewSummary").inner_text(); changes = await tf.locator("#previewChanges").inner_text(); careful = await tf.locator("#previewCareful").inner_text()
+            check("one profile's preview shows each setting as it is and would be, and what needs care with why", said.startswith("5 settings would change on input 7 (Input 7)") and "4 already match" in said and "0 → 4.2" in changes and "Off → On" in changes and "VINTAGE" not in changes and "48 volts" in careful, said)
+            await tf.locator("#apply").click(); await tf.locator("#applied").wait_for()
+            check("Apply sends what the preview showed, and the setting left out stays as it was", await board_has({IN7 + "mute": True, IN7 + "own/eq/low-gain": "4.2", IN7 + "own/eq/model": "STD"}))
+            await tf.locator("#undo").click(); await tf.locator("#undone").wait_for()
+            check("Undo puts back what those settings were", await board_has({IN7 + "mute": False, IN7 + "own/eq/low-gain": "0"}))
             # Read again after the sound changed at the board: the difference, kept as a new version.
             await tf.evaluate("(values) => parent.postMessage({ type: 'set-many', plugin: 'sim-console', values, ref: 90002 }, '*')", {IN3 + "own/eq/low-gain": "1"})
             await board_has({IN3 + "own/eq/low-gain": "1"})
-            await tf.locator("#again").click()
-            await tf.locator("#againSummary").wait_for()
+            await tf.locator("#again").click(); await tf.locator("#againSummary").wait_for()
             differs = await tf.locator("#againOut").inner_text()
-            check("reading again shows what differs from what was saved", "1 setting differs on input 3" in differs and "4.2 → 1" in differs, differs)
-            await tf.locator("#againLabel").fill("Brighter")
-            await tf.locator("#againSave").click()
+            check("reading again shows what differs from what was saved", "1 setting differs on input 3 (Input 3)" in differs and "4.2 → 1" in differs, differs)
+            await tf.locator("#againLabel").fill("Brighter"); await tf.locator("#againSave").click()
             await tf.locator("#older .row").first.wait_for()
-            check("saved as a new version, the one before is kept and can be gone back to", "input 3" in await tf.locator("#older").inner_text() and "Use this one" in await tf.locator("#older").inner_text() and "1 not put back" in await tf.locator("#oneRead").inner_text())
+            check("saved as a new version, the one before is kept and can be gone back to", "Use this one" in await tf.locator("#older").inner_text() and "1 not put back" in await tf.locator("#oneRead").inner_text())
             if shots: await owner.screenshot(path=f"{shots}/31-team-profile.png", full_page=True)
-            listed = await tf.locator("#profiles button").all_inner_texts()
-            check("the profile is listed with its part and how much it holds, and marked as the one open", len(listed) == 1 and "Telecaster" in listed[0] and "Electric guitar" in listed[0] and "10 settings" in listed[0] and await tf.locator("#profiles button").get_attribute("aria-current") == "true", str(listed))
-            # On a phone the same screen is one thing at a time, in one column.
+            # A part with profiles tagged with it, or a person who has some, is not removed from under them.
+            await tf.locator("#tree .node.part button", has_text="Electric").click()
+            await tf.locator("#partRemove").click()
+            check("a part that profiles are tagged with is not removed", "Not removed" in await tf.locator("#partSaid").inner_text() and await tf.locator("#tree .node.part button", has_text="Electric").count() == 1)
+            # On a phone the same three things are one under another.
             await owner.set_viewport_size(phone_size); await owner.wait_for_timeout(300)
-            p1, p2 = await tf.locator("#groups details").nth(0).bounding_box(), await tf.locator("#groups details").nth(1).bounding_box()
-            check("on a phone a profile takes the whole screen, in one column, with a way back to the list", await tf.locator("#list").is_hidden() and await tf.locator("#oneBack").is_visible() and p2["y"] > p1["y"] and p2["x"] == p1["x"], f"{p1} {p2}")
+            cols = [await tf.locator(s).bounding_box() for s in ("#treeCard", "#middle", "#lineupCard")]
+            check("on a phone the team, what is selected and the lineup are one under another", cols[0]["y"] + cols[0]["height"] <= cols[1]["y"] and cols[1]["y"] + cols[1]["height"] <= cols[2]["y"] and cols[0]["x"] == cols[1]["x"], str(cols))
             if shots: await owner.screenshot(path=f"{shots}/32-team-phone.png", full_page=True)
-            await tf.locator("#oneBack").click()
-            check("and the list is a screen of its own", await tf.locator("#list").is_visible() and await tf.locator("#one").is_hidden() and await tf.locator("#empty").is_hidden())
         await owner.set_viewport_size(phone_size)
 
         check("no page errors", not unexpected, "; ".join(unexpected))

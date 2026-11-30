@@ -801,6 +801,29 @@ Mutes, faders, sends and the preamp are offered and not checked to begin with: a
 sounds, not how loud it is, unless someone says otherwise. A person and a part are words on a profile for now.
 They become places in a tree when the tree is built.
 
+**The team is one tree, drawn two ways, and who is on is a list of profiles.** The Team screen keeps one
+document for the team: parts as a tree (Guitars, and inside it Electric), people, and a queue. A profile is a
+save slot under a person and carries a part as a tag. Those two facts are all there is, so the tree is drawn
+from them either by part, with a person under every part they have a profile for, or by person, with all of a
+person's profiles together. Nothing is kept twice to make the second view.
+
+Who is on is not a flag on a person. It is the list of profiles that are queued, at most one for a person and
+a part, each with the input it is headed for. That is what lets someone playing guitar and singing have both
+queued, lets another of their guitars take the first one's place, and lets the same profile go on a different
+input this week. Checking a person under a part queues their usual profile for it. The lineup is previewed
+against the board as a whole and nothing is sent, then applied one profile after another, with what each value
+was kept with its profile so the whole of it can be undone.
+
+People are names in the team document for now. They become the hub's accounts, and positions on a plan become
+parts, when the lineup is proposed from a plan.
+
+**Saves of one document are kept in the order they were asked for.** Keeping a document takes several steps on
+the disk. Two saves of the same document asked for one straight after the other could finish the wrong way
+around, and the earlier one was then the one that stayed. It showed when the Team screen began showing a
+change at once and telling the hub behind it: add a part, type its name, and the name was sometimes lost. The
+hub now takes changes to one document one at a time, in order. The Team screen also sends one save of a
+document at a time and lets only the newest wait behind it.
+
 **A device says who it knows; the hub decides they are accounts.** A plan has people on it, and so does a
 directory or a group chat. A list can say its rows are about people and which field is the person. Nothing in
 the hub is about any one of those devices: it looks for lists that say so, and offers each person to a

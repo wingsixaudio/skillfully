@@ -224,3 +224,141 @@ Deno.test("what the hub answers is sorted for a person: before anything is sent,
     "-3.5",
   ]);
 });
+
+import "../plugins/team/tree.js";
+
+Deno.test("the team is parts in a tree and people, and a profile is a save slot under a person tagged with a part", () => {
+  let team = T.emptyTeam();
+  const add = (made: { team: unknown; id: string }) => ((team = made.team), made.id);
+  const guitars = add(T.withPart(team, "Guitars"));
+  const electric = add(T.withPart(team, "Electric", guitars));
+  const vocals = add(T.withPart(team, "  Vocals  "));
+  const sam = add(T.withPerson(team, "Sam")), alex = add(T.withPerson(team, "Alex"));
+  assertEquals(
+    T.parts(team).map((
+      p: { name: string; depth: number; path: string[] },
+    ) => [p.name, p.depth, p.path.join("/")]),
+    [
+      ["Guitars", 0, "Guitars"],
+      ["Electric", 1, "Guitars/Electric"],
+      ["Vocals", 0, "Vocals"],
+    ],
+  );
+  assert(valid(team), JSON.stringify(valid.errors));
+
+  const profile = (name: string, person: string, part: string, from: number) => ({
+    doc: {
+      kind: "profile",
+      name,
+      person,
+      part,
+      device: "board",
+      versions: [{ at: "2026-11-29T18:00:00Z", from, values: { mute: true } }],
+    },
+  });
+  const docs = new Map<string, unknown>([
+    ["team", { doc: team }],
+    ["profile-white", profile("White Schecter", sam, electric, 7)],
+    ["profile-black", profile("Black G&L", sam, electric, 7)],
+    ["profile-vox", profile("Lead vocal", sam, vocals, 14)],
+    ["profile-old", {
+      doc: {
+        kind: "profile",
+        name: "From before",
+        person: "Sam",
+        part: "Electric guitar",
+        device: "board",
+        versions: [{ at: "x", from: 2, values: {} }],
+      },
+    }],
+  ]);
+  const profiles = T.profilesOf(docs);
+  assertEquals(profiles.length, 4, "the team document is not a profile");
+  assert(valid(profiles[0].doc), JSON.stringify(valid.errors));
+
+  // Two ways to look at the same facts.
+  type Node = { type: string; name: string; part?: string; usual?: boolean; on?: boolean; children?: Node[] };
+  const flat = (nodes: Node[], depth = 0): string[] =>
+    nodes.flatMap((
+      n,
+    ) => [
+      `${"  ".repeat(depth)}${n.type} ${n.name}${n.usual ? " (usual)" : ""}`,
+      ...flat(n.children || [], depth + 1),
+    ]);
+  assertEquals(flat(T.byPart(team, profiles)), [
+    "part Guitars",
+    "  part Electric",
+    "    person Sam",
+    "      profile Black G&L (usual)",
+    "      profile White Schecter",
+    "part Vocals",
+    "  person Sam",
+    "    profile Lead vocal (usual)",
+  ]);
+  assertEquals(flat(T.byPerson(team, profiles)), [
+    "person Alex",
+    "person Sam",
+    "  profile Black G&L (usual)",
+    "  profile Lead vocal (usual)",
+    "  profile White Schecter",
+  ]);
+  // One made before there was a tree is not lost: it is shown as not placed until it is given a place.
+  assertEquals(T.unplaced(team, profiles).map((p: { id: string }) => p.id), ["profile-old"]);
+
+  // The usual one is the one marked, or the first by name.
+  assertEquals(T.usual(team, profiles, sam, electric), "profile-black");
+  team = T.withUsual(team, sam, electric, "profile-white");
+  assertEquals(T.usual(team, profiles, sam, electric), "profile-white");
+  assertEquals(T.usual(team, profiles, alex, electric), "");
+
+  // Who is on. Under a part it is the usual profile for that part, headed for where it was read from.
+  team = T.personOn(team, profiles, sam, electric, true);
+  assertEquals(team.queue, [{ profile: "profile-white", input: 7 }]);
+  // With no part it is the usual for every part they have, and what is already on stays.
+  team = T.personOn(team, profiles, sam, null, true);
+  assertEquals(team.queue, [{ profile: "profile-white", input: 7 }, { profile: "profile-vox", input: 14 }]);
+  // Another of theirs for the same part takes the place of the first, and keeps where it was headed.
+  team = T.headedFor(team, "profile-white", 9);
+  team = T.queued(team, profiles, "profile-black", true);
+  assertEquals(team.queue, [{ profile: "profile-vox", input: 14 }, { profile: "profile-black", input: 9 }]);
+  assertEquals(T.queued(team, profiles, "profile-black", true).queue.length, 2, "queuing twice is once");
+  assertEquals(T.queued(team, profiles, "no-such", true).queue.length, 2);
+  assert(valid(team), JSON.stringify(valid.errors));
+
+  // The lineup, in the order of the board, with two headed for one input pointed out.
+  const lineup = T.lineup(T.headedFor(team, "profile-vox", 9), profiles);
+  assertEquals(
+    lineup.rows.map((
+      r: { name: string; person: string; part: string; input: number },
+    ) => [r.name, r.person, r.part, r.input]),
+    [
+      ["Black G&L", "Sam", "Electric", 9],
+      ["Lead vocal", "Sam", "Vocals", 9],
+    ],
+  );
+  assertEquals(lineup.clashes, [9]);
+  assertEquals(T.lineup(team, profiles).clashes, []);
+  // A profile that has been removed is not in the lineup, whatever the queue still says.
+  assertEquals(T.lineup(team, profiles.filter((p: { id: string }) => p.id !== "profile-vox")).rows.length, 1);
+
+  // Off under one part leaves the other. Off with no part is all of theirs.
+  assertEquals(T.personOn(team, profiles, sam, vocals, false).queue, [{
+    profile: "profile-black",
+    input: 9,
+  }]);
+  assertEquals(T.personOn(team, profiles, sam, null, false).queue, []);
+
+  // Nothing is removed from under what depends on it, and a rename changes nothing else.
+  assert(T.inUse(team, guitars, profiles).includes("parts inside"));
+  assert(T.inUse(team, electric, profiles).includes("tagged"));
+  assert(T.inUse(team, sam, profiles).includes("profiles"));
+  assertEquals(T.inUse(team, alex, profiles), "");
+  const fewer = T.without(team, alex);
+  assertEquals(fewer.people.map((p: { name: string }) => p.name), ["Sam"]);
+  const renamed = T.renamed(team, electric, "Electric guitar");
+  assertEquals([T.partName(renamed, electric), T.usual(renamed, profiles, sam, electric)], [
+    "Electric guitar",
+    "profile-white",
+  ]);
+  assertEquals(T.partName(T.renamed(team, electric, "   "), electric), "Electric", "a name is not emptied");
+});
