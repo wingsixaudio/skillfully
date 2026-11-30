@@ -1813,6 +1813,85 @@ async def main():
         except Exception: ok = False
         check("and a change made somewhere else still arrives by itself", r.get("ok") is True and ok, str(r))
 
+        # --- Team: a channel's settings kept as a profile, and put back on another input ---
+        await admin("/admin/api/screen/connections", {"id": "team", "drivers": ["sim-console"], "confirm": OWNER_PIN})
+        await owner.goto(base + "/s/team"); await owner.wait_for_timeout(1200)
+        tf = next((f for f in owner.frames if "/screens/team/" in f.url), None)
+        check("the Team screen opens", tf is not None)
+        if tf:
+            IN3, IN7 = "console/input/3/", "console/input/7/"
+            async def board_has(want):
+                for _ in range(60):
+                    held = await state("sim-console")
+                    if all(held.get(k) == v for k, v in want.items()): return True
+                    await owner.wait_for_timeout(100)
+                return False
+            # Input 3 is given a sound, as someone at the board would.
+            sound = {IN3 + "mute": True, IN3 + "fader": -5, IN3 + "own/eq/low-gain": "4.2", IN3 + "own/eq/model": "VINTAGE", IN3 + "preamp/gain": 12.5, IN3 + "preamp/phantom": True}
+            await tf.evaluate("(values) => parent.postMessage({ type: 'set-many', plugin: 'sim-console', values, ref: 90001 }, '*')", sound)
+            check("input 3 has a sound to keep", await board_has(sound))
+            await tf.locator("#newProfile").click()
+            await tf.locator("#makeName").fill("Telecaster"); await tf.locator("#makePart").fill("Electric guitar")
+            await tf.locator("#makeInput").select_option("3")
+            await tf.locator("#makeGroups label", has_text="eq").wait_for()
+            groups = [t.strip() for t in await tf.locator("#makeGroups label").all_inner_texts()]
+            checked = await tf.locator("#makeGroups input:checked").evaluate_all("els => els.map(e => e.value)")
+            check("the groups offered are the ones the board has for that input, its own under its own names", groups == ["Mute and fader (2)", "Sends (48)", "Preamp (2)", "dynamics (2)", "eq (3)", "strip (1)"], str(groups))
+            check("how a channel sounds is kept unless unchecked; its level and its preamp only when asked for", checked == ["own/dynamics", "own/eq", "own/strip"], str(checked))
+            await tf.locator("#makeGroups label", has_text="Mute and fader").locator("input").check()
+            await tf.locator("#makeGroups label", has_text="Preamp").locator("input").check()
+            await tf.locator("#makeRead").click()
+            await tf.locator("#oneName", has_text="Telecaster").wait_for()
+            read = await tf.locator("#oneRead").inner_text()
+            check("reading keeps the settings of the checked groups, and changes nothing on the board", "from input 3" in read and "10 settings" in read and await board_has(sound), read)
+            # One setting left out: kept and shown, and not put back.
+            await tf.locator("#groups details", has_text="eq").locator("summary").click()
+            await tf.locator("#groups details", has_text="eq").locator(".settings label", has_text="model").click()
+            await tf.locator("#oneRead", has_text="1 not put back").wait_for()
+            check("a single setting can be unchecked, and is still shown with what it holds", "VINTAGE" in await tf.locator("#groups details", has_text="eq").inner_text())
+            # Asked first: what would change on another input, with nothing sent.
+            await tf.locator("#toInput").select_option("7")
+            await tf.locator("#preview").click()
+            await tf.locator("#previewSummary").wait_for()
+            said = await tf.locator("#previewSummary").inner_text()
+            changes = await tf.locator("#previewChanges").inner_text()
+            check("a preview says how many settings would change on that input, and how many already match", said.startswith("5 settings would change on input 7") and "4 already match" in said, said)
+            check("and shows each one, what it is now and what it would become", "0 → 4.2" in changes and "Off → On" in changes and "-90 → -5" in changes and "VINTAGE" not in changes, changes)
+            careful = await tf.locator("#previewCareful").inner_text()
+            check("what the board says needs care is shown apart, with why", "Needs care" in careful and "48 volts" in careful and "gain: 0 → 12.5" in careful, careful)
+            check("previewing sent nothing", (await state("sim-console")).get(IN7 + "mute") is False)
+            if shots: await owner.screenshot(path=f"{shots}/30-team-preview.png", full_page=True)
+            await tf.locator("#apply").click()
+            await tf.locator("#applied").wait_for()
+            applied = await tf.locator("#applied").inner_text()
+            on7 = {IN7 + "mute": True, IN7 + "fader": -5, IN7 + "own/eq/low-gain": "4.2", IN7 + "own/eq/model": "STD", IN7 + "preamp/gain": 12.5, IN7 + "preamp/phantom": True}
+            check("Apply sends what the preview showed, and the setting left out stays as it was", applied.startswith("Set 5 settings on input 7") and await board_has(on7), applied)
+            await tf.locator("#undo").click()
+            await tf.locator("#undone").wait_for()
+            was7 = {IN7 + "mute": False, IN7 + "fader": -90, IN7 + "own/eq/low-gain": "0", IN7 + "preamp/gain": 0, IN7 + "preamp/phantom": False}
+            check("Undo puts back what those settings were", (await tf.locator("#undone").inner_text()).startswith("Put back 5 settings on input 7") and await board_has(was7))
+            # On a board that is read-only the preview still answers, and nothing can be applied.
+            await admin("/admin/api/driver/mode", {"id": "sim-console", "mode": "listen", "confirm": OWNER_PIN})
+            await tf.locator("#preview").click()
+            await tf.locator("#previewHeld").wait_for()
+            check("on a read-only board the preview still shows what would change, and Apply is not on offer", "Read-only" in await tf.locator("#previewHeld").inner_text() and await tf.locator("#apply").is_disabled() and (await tf.locator("#previewSummary").inner_text()).startswith("5 settings would change"))
+            await admin("/admin/api/driver/mode", {"id": "sim-console", "mode": "act", "confirm": OWNER_PIN})
+            # Read again after the sound changed at the board: the difference, kept as a new version.
+            await tf.evaluate("(values) => parent.postMessage({ type: 'set-many', plugin: 'sim-console', values, ref: 90002 }, '*')", {IN3 + "own/eq/low-gain": "1"})
+            await board_has({IN3 + "own/eq/low-gain": "1"})
+            await tf.locator("#again").click()
+            await tf.locator("#againSummary").wait_for()
+            differs = await tf.locator("#againOut").inner_text()
+            check("reading again shows what differs from what was saved", "1 setting differs on input 3" in differs and "4.2 → 1" in differs, differs)
+            await tf.locator("#againLabel").fill("Brighter")
+            await tf.locator("#againSave").click()
+            await tf.locator("#older .row").first.wait_for()
+            check("saved as a new version, the one before is kept and can be gone back to", "input 3" in await tf.locator("#older").inner_text() and "Use this one" in await tf.locator("#older").inner_text() and "1 not put back" in await tf.locator("#oneRead").inner_text())
+            if shots: await owner.screenshot(path=f"{shots}/31-team-profile.png", full_page=True)
+            await tf.locator("#oneBack").click()
+            listed = await tf.locator("#profiles button").all_inner_texts()
+            check("the profile is listed with its part and how much it holds", len(listed) == 1 and "Telecaster" in listed[0] and "Electric guitar" in listed[0] and "10 settings" in listed[0], str(listed))
+
         check("no page errors", not unexpected, "; ".join(unexpected))
         await b.close()
 
