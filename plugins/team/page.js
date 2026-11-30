@@ -59,11 +59,20 @@
     if (done.ok) docs.set(id, { doc, write: true });
     return done;
   }
-  /** Keep the team, and draw what depends on it again. */
-  async function saveTeam(next) {
-    const done = await saveDoc(TEAM, next);
+  /**
+   * Keep the team. The page shows the change at once and the hub is told behind it, so that adding
+   * something and typing its name straight away names the new thing and not the one selected before.
+   * If the hub refuses, what it holds is asked for again.
+   */
+  let teamSaves = 0;
+  function saveTeam(next) {
+    docs.set(TEAM, { doc: next, write: true });
     draw();
-    return done.ok;
+    teamSaves++;
+    ask({ type: "doc-put", id: TEAM, doc: next }).then((done) => {
+      teamSaves--;
+      if (!done.ok) toHub({ type: "docs", ref: ++ref });
+    });
   }
 
   /** Say which values this screen is showing: every input's name, and everything about one input. */
@@ -210,14 +219,16 @@
     watch(0);
     select("none");
   };
-  $("addPart").onclick = async () => {
+  $("addPart").onclick = () => {
     const made = T.withPart(team(), "New part");
-    if (await saveTeam(made.team)) select("part", made.id);
+    saveTeam(made.team);
+    select("part", made.id);
     $("partName").select();
   };
-  $("addPerson").onclick = async () => {
+  $("addPerson").onclick = () => {
     const made = T.withPerson(team(), "New person");
-    if (await saveTeam(made.team)) select("person", made.id);
+    saveTeam(made.team);
+    select("person", made.id);
     $("personName").select();
   };
 
@@ -233,9 +244,10 @@
     $("partSaid").textContent = "";
   }
   $("partName").onchange = () => saveTeam(T.renamed(team(), sel.id, $("partName").value));
-  $("partAdd").onclick = async () => {
+  $("partAdd").onclick = () => {
     const made = T.withPart(team(), "New part", sel.id);
-    if (await saveTeam(made.team)) select("part", made.id);
+    saveTeam(made.team);
+    select("part", made.id);
     $("partName").select();
   };
   $("partProfile").onclick = () => startProfile("", sel.id);
@@ -988,6 +1000,8 @@
       draw();
     }
     if (m.type === "doc") {
+      // The team as this page last changed it is newer than an echo of an earlier save still on its way.
+      if (m.id === TEAM && teamSaves > 0) return;
       if (m.gone) docs.delete(m.id);
       else docs.set(m.id, { doc: m.doc, write: m.write });
       // Someone else changed it. What this person is in the middle of typing is left alone.
