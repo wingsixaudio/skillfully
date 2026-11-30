@@ -817,6 +817,33 @@ was kept with its profile so the whole of it can be undone.
 People are names in the team document for now. They become the hub's accounts, and positions on a plan become
 parts, when the lineup is proposed from a plan.
 
+**A profile holds what is one person's for a part, by its place in the profile and not by its number on the
+board.** A profile was one input. It is now any number of inputs and any number of buses that person hears: a
+keyboard on two inputs, a guitar and the mix in its player's ears, or a mix alone. Each setting is kept under
+a name that says which of the profile's inputs or buses it belongs to: `in/1/…` for the first input,
+`in/1/ear/1/…` for that input's send into the first bus they hear, `ear/1/from/12/…` for input 12's send into
+it. Where each of them is on the board is chosen when the profile is put back, and the lineup keeps it for
+each queued profile, so the same profile goes on inputs 13 and 14 and bus 6 this week.
+
+A person's own input's send into their own ears goes with them. Every other input's send into their ears is
+kept by that input's number, which is right only while the same thing is on that input. For "the lead vocal in
+my ears" to follow the lead vocal, the lineup would have to say who is on every input. That is not built. When
+two kept settings land on one value because a profile was put somewhere else, the one that is more the
+person's own stands, and one that is unchecked still keeps the others off that value.
+
+The screen recognizes a send by its shared name and nothing else. Which bus is somebody's ears is something a
+person says when reading a profile, not something a board reports. A board's own settings of a send, such as
+whether it is taken before the fader, are kept only for the profile's own inputs, under the board's names, and
+do not move with the bus. What a bus itself holds is not kept yet, because no board reports it.
+
+The way back from a recall is a document of its own beside the profile. It was inside the profile, where a
+large recall could push the profile past what a document holds, and where every recall rewrote the profile. A
+profile written before this is read as one input and no buses, and is written the new way the next time it is
+saved.
+
+A profile is one document, so one version of it is about sixty kilobytes at most: several whole channels of a
+large board and a mix, not ten channels of a drum kit. Reading more than fits is refused, and says so.
+
 **Saves of one document are kept in the order they were asked for.** Keeping a document takes several steps on
 the disk. Two saves of the same document asked for one straight after the other could finish the wrong way
 around, and the earlier one was then the one that stayed. It showed when the Team screen began showing a

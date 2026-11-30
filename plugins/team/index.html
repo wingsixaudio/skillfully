@@ -188,6 +188,9 @@
       gap: 4px 12px;
       font-size: 14px;
     }
+    details > .changes {
+      padding-bottom: 12px;
+    }
     .changes .group {
       grid-column: 1 / -1;
       color: var(--dim);
@@ -225,6 +228,62 @@
     .stack {
       display: grid;
       gap: 10px;
+      align-content: start;
+      min-width: 0;
+    }
+    /* Inputs and buses to pick from, by number: pressed is picked. */
+    .picks {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+      gap: 6px;
+    }
+    .picks.narrow {
+      grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+    }
+    .pick {
+      display: grid;
+      gap: 0;
+      justify-items: start;
+      padding: 6px 8px;
+      min-height: 44px;
+      background: var(--well);
+      text-align: left;
+      min-width: 0;
+    }
+    .pick span {
+      font-size: 11px;
+      color: var(--dim);
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .pick[aria-pressed="true"] {
+      background: var(--accent);
+      color: var(--on-accent);
+    }
+    .pick[aria-pressed="true"] span {
+      color: inherit;
+    }
+    /* Where a profile's inputs and buses are on the board: one select each. */
+    .wheres {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 8px;
+    }
+    .wheres:empty {
+      display: none;
+    }
+    h3.place,
+    .changes .place {
+      grid-column: 1 / -1;
+      font-size: 13px;
+      font-weight: 600;
+      margin: 8px 0 0;
+    }
+    h3.place:first-child,
+    .changes .place:first-child {
+      margin-top: 0;
     }
 
     #middle {
@@ -413,13 +472,23 @@
             <label class="field">Part <select id="makePart"></select></label>
           </div>
           <label class="field">Name <input id="makeName" maxlength="80" placeholder="White Schecter"></label>
-          <label class="field">Read from input <select id="makeInput" class="inputs"></select></label>
-          <div>
+          <div class="stack">
+            <div class="dim">Inputs to read: every channel that is theirs for this part.</div>
+            <div class="picks" id="makeInputs" role="group" aria-label="Inputs to read"></div>
+          </div>
+          <div class="stack" id="makeEarsBox">
+            <div class="dim">
+              Ears: the bus or buses they hear, if their mix is kept with this profile. The send from every
+              input into them is read.
+            </div>
+            <div class="picks narrow" id="makeEars" role="group" aria-label="Buses they hear"></div>
+          </div>
+          <div class="stack">
             <div class="dim">Keep these groups of settings</div>
             <div id="makeGroups"></div>
           </div>
           <div class="row">
-            <button class="main" id="makeRead" disabled>Read input</button>
+            <button class="main" id="makeRead" disabled>Read</button>
             <span class="dim grow" id="makeSaid"></span>
           </div>
         </section>
@@ -439,23 +508,24 @@
             <div class="dim" id="oneRead"></div>
           </div>
 
-          <div class="pair">
-            <div class="card">
-              <h2>Put it on the board</h2>
-              <div class="row">
-                <label class="field grow">Input <select id="toInput" class="inputs"></select></label>
-                <button id="preview" style="align-self: end">Preview</button>
+          <div class="card" id="boardCard">
+            <h2>On the board</h2>
+            <div class="wheres" id="places"></div>
+            <div class="pair">
+              <div class="stack">
+                <div class="row">
+                  <button id="preview">Preview</button>
+                  <span class="dim grow">What putting it there would change. Nothing is sent.</span>
+                </div>
+                <div id="previewOut" hidden class="stack"></div>
               </div>
-              <div id="previewOut" hidden style="display: grid; gap: 10px"></div>
-            </div>
-
-            <div class="card" id="againCard">
-              <h2>Read again</h2>
-              <div class="row">
-                <label class="field grow">Input <select id="againInput" class="inputs"></select></label>
-                <button id="again" style="align-self: end">Compare</button>
+              <div class="stack" id="againBox">
+                <div class="row">
+                  <button id="again">Compare</button>
+                  <span class="dim grow">What is there now, against what is saved.</span>
+                </div>
+                <div id="againOut" hidden class="stack"></div>
               </div>
-              <div id="againOut" hidden style="display: grid; gap: 10px"></div>
             </div>
           </div>
 

@@ -3,7 +3,7 @@
 // A profile is a save slot under a person and carries a part as a tag. Those two facts are all there is.
 // The tree is drawn from them two ways: by part, with each person under every part they have a profile for,
 // or by person, with each person's profiles together. Who is on is a list of queued profiles, at most one
-// for a person and a part, each with the input it is headed for.
+// for a person and a part, each with the inputs and buses it is headed for.
 (() => {
   const T = globalThis.SkillfullyTeam;
   const copy = (v) => JSON.parse(JSON.stringify(v));
@@ -11,8 +11,17 @@
   const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
 
   const empty = () => ({ kind: "team", parts: [], people: [], queue: [] });
+  /** A queued profile as this file expects it. One written when a profile held a single input has `input`. */
+  const entry = (q) => ({
+    profile: q.profile,
+    inputs: Array.isArray(q.inputs) ? q.inputs : Number.isInteger(q.input) ? [q.input] : [],
+    ears: Array.isArray(q.ears) ? q.ears : [],
+  });
   /** A team document as this file expects it, whatever was kept: every list there, nothing else assumed. */
-  const whole = (team) => ({ ...empty(), ...(team || {}), kind: "team" });
+  function whole(team) {
+    const t = { ...empty(), ...(team || {}), kind: "team" };
+    return { ...t, queue: (t.queue || []).map(entry) };
+  }
 
   /** Every part, parents before children, each with how deep it is and the names down to it. */
   function parts(team) {
@@ -167,7 +176,8 @@
 
   /**
    * Queue a profile, or take it off. One person has at most one profile on for a part, so queuing another
-   * of theirs for the same part takes the place of the first and keeps the input it was headed for.
+   * of theirs for the same part takes the place of the first. It keeps where the first was headed when the
+   * two hold as many inputs and buses as each other, and is otherwise headed for where it was read from.
    */
   function queued(team, profiles, id, on) {
     const next = copy(whole(team));
@@ -181,9 +191,11 @@
       const other = profiles.find((p) => p.id === q.profile);
       return other && other.doc.person === it.doc.person && other.doc.part === it.doc.part;
     });
-    const input = rival ? rival.input : it.doc.versions[0].from;
+    const from = T.places(it.doc.versions[0]);
+    const alike = rival && rival.inputs.length === from.inputs.length &&
+      rival.ears.length === from.ears.length;
     next.queue = next.queue.filter((q) => q !== rival);
-    next.queue.push({ profile: id, input });
+    next.queue.push({ profile: id, ...(alike ? { inputs: rival.inputs, ears: rival.ears } : from) });
     return next;
   }
 
@@ -205,32 +217,45 @@
     return next;
   }
 
-  function headedFor(team, id, input) {
+  /** Say where a queued profile is headed: `at` is its inputs and its buses. */
+  function headedFor(team, id, at) {
     const next = copy(whole(team));
     const q = next.queue.find((x) => x.profile === id);
-    if (q) q.input = input;
+    if (q) Object.assign(q, { inputs: [...at.inputs], ears: [...at.ears] });
     return next;
   }
 
-  /** The queue as rows to show, with profiles that are gone left out, and inputs that two rows are headed for. */
+  /**
+   * The queue as rows to show, in the order of the board, with profiles that are gone left out. `clashes`
+   * is the inputs and the buses that more than one thing is headed for.
+   */
   function lineup(team, profiles) {
     const t = whole(team);
+    const first = (r) => r.inputs[0] ?? 100_000 + (r.ears[0] ?? 0);
     const rows = t.queue.flatMap((q) => {
       const p = profiles.find((x) => x.id === q.profile);
-      return p
-        ? [{
-          profile: p.id,
-          name: p.doc.name,
-          person: personName(t, p.doc.person),
-          part: partName(t, p.doc.part),
-          input: q.input,
-          doc: p.doc,
-        }]
-        : [];
-    }).sort((a, b) => a.input - b.input || a.name.localeCompare(b.name));
-    const count = new Map();
-    for (const r of rows) count.set(r.input, (count.get(r.input) || 0) + 1);
-    return { rows, clashes: [...count].filter(([, n]) => n > 1).map(([input]) => input) };
+      if (!p) return [];
+      // Where it was read from stands in for anything the queue does not say.
+      const from = T.places(p.doc.versions[0]);
+      return [{
+        profile: p.id,
+        name: p.doc.name,
+        person: personName(t, p.doc.person),
+        part: partName(t, p.doc.part),
+        inputs: from.inputs.map((n, i) => q.inputs[i] ?? n),
+        ears: from.ears.map((n, k) => q.ears[k] ?? n),
+        doc: p.doc,
+      }];
+    }).sort((a, b) => first(a) - first(b) || a.name.localeCompare(b.name));
+    const twice = (lists) => {
+      const count = new Map();
+      for (const n of lists.flat()) count.set(n, (count.get(n) || 0) + 1);
+      return [...count].filter(([, n]) => n > 1).map(([n]) => n).sort((a, b) => a - b);
+    };
+    return {
+      rows,
+      clashes: { inputs: twice(rows.map((r) => r.inputs)), ears: twice(rows.map((r) => r.ears)) },
+    };
   }
 
   Object.assign(T, {
