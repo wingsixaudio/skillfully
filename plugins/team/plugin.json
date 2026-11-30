@@ -1,0 +1,54 @@
+{
+  "kind": "screen",
+  "id": "team",
+  "name": "Team",
+  "description": "Keeps the sound of a channel as a profile: reads every setting of an input from the board, shows them in the board's own groups, and puts them back on that input or another. It shows what would change before anything is sent, and can undo it.",
+  "version": "0.1.0",
+  "contract": "1",
+  "entry": "index.html",
+  "values": "asked",
+  "uses": {
+    "console": "write",
+    "documents": "write"
+  },
+  "documents": {
+    "schema": "team.schema.json",
+    "about": "README.md"
+  },
+  "abilities": [
+    {
+      "id": "see",
+      "title": "See profiles",
+      "description": "Open the profiles, see what each holds, and see what putting one on the board would change.",
+      "allows": {
+        "console": "read",
+        "documents": "read"
+      }
+    },
+    {
+      "id": "keep",
+      "title": "Save and edit profiles",
+      "description": "Read an input from the board into a profile, choose which settings it puts back, and remove a profile.",
+      "allows": {
+        "console": "read",
+        "documents": "write"
+      }
+    },
+    {
+      "id": "recall",
+      "title": "Put a profile on the board",
+      "description": "Set the settings a profile holds on any input of the board, and undo that.",
+      "caution": "This changes how channels sound for everyone listening, on any input of the board. Give it to whoever runs sound.",
+      "allows": {
+        "console": "write",
+        "documents": "write"
+      }
+    }
+  ],
+  "roles": [
+    {
+      "name": "Sound lead",
+      "abilities": ["see", "keep", "recall"]
+    }
+  ]
+}

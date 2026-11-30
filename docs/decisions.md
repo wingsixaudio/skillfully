@@ -787,6 +787,20 @@ that nothing would be sent, so a team can look at what a recall would do to a re
 anything. What a value holds is told only to someone who may read it. One act is at most a thousand values:
 more is done in parts, which is also what lets a screen show how far it has got and stop.
 
+**A profile is a document of the Team screen, and the screen does not know what a setting means.** The Team
+screen keeps how a channel sounds. It reads whatever a board reports for one input, in the groups the names
+already give (the board's own groups for the board's own settings), and keeps the checked groups as a
+document, each setting under its name without the input in it. That is what lets a sound read from input 12 go
+on input 9. Putting one back asks the hub first what would change and shows it: what each setting is and would
+become, what cannot be set, and what the board says needs care. Apply sends exactly what the preview showed,
+as one act, and what each value was before is kept with the profile as the way to undo it. None of this is in
+the hub: the hub gained values a board reports under its own names, and many values set as one act. The screen
+names no board and no setting, so it works with any board whose driver reports its settings.
+
+Mutes, faders, sends and the preamp are offered and not checked to begin with: a profile is how a channel
+sounds, not how loud it is, unless someone says otherwise. A person and a part are words on a profile for now.
+They become places in a tree when the tree is built.
+
 **A device says who it knows; the hub decides they are accounts.** A plan has people on it, and so does a
 directory or a group chat. A list can say its rows are about people and which field is the person. Nothing in
 the hub is about any one of those devices: it looks for lists that say so, and offers each person to a

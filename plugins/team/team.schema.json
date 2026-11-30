@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:skillfully:team:profile",
+  "title": "A profile",
+  "description": "The settings of one input of a board, kept so they can be put back on that input or another. Each setting is under its name without the input in it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "name",
+    "device",
+    "versions"
+  ],
+  "properties": {
+    "kind": {
+      "const": "profile"
+    },
+    "name": {
+      "description": "What people call it: Telecaster, Wireless vocal.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "part": {
+      "description": "What it is for: Electric guitar, Lead vocal.",
+      "type": "string",
+      "maxLength": 80
+    },
+    "person": {
+      "description": "Whose it is, as people would say it.",
+      "type": "string",
+      "maxLength": 80
+    },
+    "device": {
+      "description": "The board it was read from, by the id the hub knows it by.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "versions": {
+      "description": "What was read, newest first. The first is the one in use.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+        "$ref": "#/$defs/version"
+      }
+    },
+    "undo": {
+      "description": "What the last recall changed, and what each value was before: enough to put it back.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "input",
+        "at",
+        "before"
+      ],
+      "properties": {
+        "input": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 512
+        },
+        "at": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "before": {
+          "$ref": "#/$defs/values"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "values": {
+      "description": "A setting's name to what it holds.",
+      "type": "object",
+      "maxProperties": 1000,
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 160,
+        "pattern": "^[A-Za-z0-9_./-]+$"
+      },
+      "additionalProperties": {
+        "type": [
+          "number",
+          "string",
+          "boolean"
+        ]
+      }
+    },
+    "version": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "at",
+        "from",
+        "values"
+      ],
+      "properties": {
+        "at": {
+          "description": "When it was read: a date and time with its offset.",
+          "type": "string",
+          "maxLength": 40
+        },
+        "by": {
+          "description": "Who read it: an ID, never a name.",
+          "type": "string",
+          "maxLength": 64
+        },
+        "from": {
+          "description": "The input it was read from.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 512
+        },
+        "label": {
+          "description": "A few words to tell it from the others: Christmas set.",
+          "type": "string",
+          "maxLength": 80
+        },
+        "values": {
+          "$ref": "#/$defs/values"
+        },
+        "left_out": {
+          "description": "Settings this version holds and does not put back.",
+          "type": "array",
+          "maxItems": 1000,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "maxLength": 160
+          }
+        }
+      }
+    }
+  }
+}

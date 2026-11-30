@@ -1,0 +1,983 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Team</title>
+    <link rel="stylesheet" href="/_hub/tokens.css">
+    <style>
+    * {
+      box-sizing: border-box;
+    }
+    html,
+    body {
+      margin: 0;
+      background: var(--chassis);
+      color: var(--text);
+      font-family: var(--font);
+    }
+    body {
+      min-height: 100dvh;
+      padding: 16px max(16px, env(safe-area-inset-right)) 32px max(16px, env(safe-area-inset-left));
+    }
+    main {
+      max-width: 680px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    h1 {
+      font-size: 22px;
+      margin: 0;
+      flex: 1;
+    }
+    h2 {
+      font-size: 15px;
+      margin: 0 0 4px;
+    }
+    .link {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--dim);
+    }
+    .led {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--bad);
+    }
+    .led.on {
+      background: var(--ok);
+    }
+    input,
+    select,
+    button {
+      font: inherit;
+      color: var(--text);
+      background: var(--rail);
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 8px 12px;
+      min-height: 36px;
+    }
+    input[type="checkbox"] {
+      min-height: 0;
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      accent-color: var(--accent);
+    }
+    input:focus-visible,
+    select:focus-visible,
+    button:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+    button {
+      cursor: pointer;
+    }
+    button.main {
+      background: var(--accent);
+      color: var(--on-accent);
+      font-weight: 600;
+    }
+    button.plain {
+      background: none;
+      color: var(--dim);
+      padding-left: 0;
+    }
+    button:disabled,
+    input:disabled,
+    select:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    .card {
+      background: var(--panel);
+      border-radius: 12px;
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+    .dim {
+      color: var(--dim);
+      font-size: 13px;
+    }
+    .bad {
+      color: var(--bad);
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .row > .grow {
+      flex: 1;
+      min-width: 0;
+    }
+    label.field {
+      display: grid;
+      gap: 4px;
+      font-size: 13px;
+      color: var(--dim);
+    }
+    label.field > input,
+    label.field > select {
+      width: 100%;
+    }
+    label.check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 28px;
+    }
+    .profiles {
+      display: grid;
+      gap: 8px;
+    }
+    .profiles button {
+      text-align: left;
+      display: grid;
+      gap: 2px;
+      padding: 12px;
+      background: var(--well);
+      width: 100%;
+    }
+    details {
+      background: var(--well);
+      border-radius: 8px;
+      padding: 0 12px;
+    }
+    summary {
+      cursor: pointer;
+      padding: 10px 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-radius: 6px;
+    }
+    summary .grow {
+      flex: 1;
+    }
+    .settings {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 4px 10px;
+      align-items: center;
+      padding: 0 0 12px;
+      font-size: 14px;
+    }
+    .settings .value,
+    .changes .value {
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+    .changes {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 4px 12px;
+      font-size: 14px;
+    }
+    .changes .group {
+      grid-column: 1 / -1;
+      color: var(--dim);
+      font-size: 12px;
+      margin-top: 6px;
+    }
+    .note {
+      border-left: 3px solid var(--info);
+      padding: 6px 10px;
+      background: var(--well);
+      border-radius: 0 8px 8px 0;
+      font-size: 14px;
+    }
+    .note.warn {
+      border-color: var(--warn);
+    }
+    .note.stop {
+      border-color: var(--bad);
+    }
+    .note div {
+      margin-top: 6px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (pointer: coarse) {
+      input,
+      select,
+      button,
+      summary,
+      label.check {
+        min-height: 44px;
+      }
+      input[type="checkbox"] {
+        min-height: 0;
+        width: 22px;
+        height: 22px;
+      }
+    }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1 id="title">Team</h1>
+        <span class="link"><i class="led" id="led"></i><span id="linkText">Connecting</span></span>
+      </header>
+
+      <section class="card" id="noBoard" hidden>
+        <h2>No board</h2>
+        <div class="dim">
+          Profiles are read from a board. A superuser gives this screen a board on the admin page, under the
+          board's "Used by".
+        </div>
+      </section>
+
+      <section class="card" id="list" hidden>
+        <label class="field" id="boardField" hidden>Board <select id="board"></select></label>
+        <div class="row">
+          <h2 class="grow">Profiles</h2>
+          <button class="main" id="newProfile" hidden>New profile</button>
+        </div>
+        <div class="dim" id="none" hidden>
+          No profiles yet. A profile is the settings of one input, read from the board so they can be put back
+          later, on that input or another.
+        </div>
+        <div class="profiles" id="profiles"></div>
+      </section>
+
+      <section class="card" id="make" hidden>
+        <div class="row">
+          <h2 class="grow">New profile</h2>
+          <button id="makeBack">Cancel</button>
+        </div>
+        <label class="field">Name <input id="makeName" maxlength="80" placeholder="Telecaster"></label>
+        <label class="field">Part <input id="makePart" maxlength="80" placeholder="Electric guitar"></label>
+        <label class="field">Person <input id="makePerson" maxlength="80"></label>
+        <label class="field">Read from input <select id="makeInput"></select></label>
+        <div>
+          <div class="dim">Keep these groups of settings</div>
+          <div id="makeGroups"></div>
+        </div>
+        <div class="row">
+          <button class="main" id="makeRead" disabled>Read input</button>
+          <span class="dim grow" id="makeSaid"></span>
+        </div>
+      </section>
+
+      <section id="one" hidden style="display: grid; gap: 16px">
+        <div class="card">
+          <div class="row">
+            <div class="grow">
+              <h2 id="oneName"></h2>
+              <div class="dim" id="oneWho"></div>
+            </div>
+            <button id="oneBack">Profiles</button>
+          </div>
+          <div class="dim" id="oneRead"></div>
+        </div>
+
+        <div class="card">
+          <h2>Put it on the board</h2>
+          <div class="row">
+            <label class="field grow">Input <select id="toInput"></select></label>
+            <button id="preview" style="align-self: end">Preview</button>
+          </div>
+          <div id="previewOut" hidden style="display: grid; gap: 10px"></div>
+        </div>
+
+        <div class="card">
+          <h2>Settings</h2>
+          <div class="dim" id="settingsHelp">
+            A setting that is unchecked is kept and shown here, and is not put back on the board.
+          </div>
+          <div id="groups" style="display: grid; gap: 8px"></div>
+        </div>
+
+        <div class="card" id="againCard">
+          <h2>Read again</h2>
+          <div class="row">
+            <label class="field grow">Input <select id="againInput"></select></label>
+            <button id="again" style="align-self: end">Compare</button>
+          </div>
+          <div id="againOut" hidden style="display: grid; gap: 10px"></div>
+        </div>
+
+        <div class="card" id="olderCard" hidden>
+          <h2>Earlier versions</h2>
+          <div id="older" style="display: grid; gap: 8px"></div>
+        </div>
+
+        <div class="row" id="removeRow">
+          <button id="remove">Remove profile</button>
+          <span class="dim" id="oneSaid"></span>
+        </div>
+      </section>
+    </main>
+
+    <script src="profiles.js"></script>
+    <script>
+    (() => {
+      const T = globalThis.SkillfullyTeam;
+      const KIND = "console";
+      const $ = (id) => document.getElementById(id);
+      const toHub = (m) => parent.postMessage(m, "*");
+      const el = (tag, props = {}, ...kids) => {
+        const e = Object.assign(document.createElement(tag), props);
+        e.append(...kids.filter((k) => k !== null && k !== undefined));
+        return e;
+      };
+      const when = (text) => {
+        const at = Date.parse(text);
+        return Number.isNaN(at) ? "" : new Intl.DateTimeFormat(undefined, {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        })
+          .format(at);
+      };
+      const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+      let me = null, abilities = [], plugins = [], device = "";
+      // Each watch is answered with one full state. `owed` is how many of those have not arrived yet.
+      let view = "list", open = "", watching = 0, owed = 0, awaiting = null;
+      const docs = new Map(); // document id -> { doc, write }
+      const state = new Map(); // value name -> value, for the board in use
+      const waiting = new Map(); // ref -> what to do with the answer
+      let ref = 0;
+
+      const can = (ability) => abilities.includes(ability);
+      const ask = (m) =>
+        new Promise((answered) => {
+          waiting.set(++ref, answered);
+          toHub({ ...m, ref });
+        });
+      const boards = () => plugins.filter((p) => p.capabilities && p.capabilities[KIND]);
+      const board = () => boards().find((p) => p.id === device);
+      const inputs = () => (board() ? board().capabilities[KIND].inputs : 0);
+      const inputName = (n) => {
+        const name = state.get(`${KIND}/input/${n}/name`);
+        return name ? `${n}  ${name}` : String(n);
+      };
+      /** An input as a sentence says it: "input 7 (Lead Vox)". */
+      const inputSaid = (n) => {
+        const name = state.get(`${KIND}/input/${n}/name`);
+        return name ? `input ${n} (${name})` : `input ${n}`;
+      };
+      const profilesHere = () =>
+        [...docs].filter(([, d]) => d.doc && d.doc.kind === "profile" && d.doc.device === device)
+          .sort((a, b) => a[1].doc.name.localeCompare(b[1].doc.name));
+      const version = () => docs.get(open)?.doc.versions[0];
+
+      /** Say which values this screen is showing: every input's name, and everything about one input. */
+      function watch(input) {
+        watching = input;
+        const one = input
+          ? ["*", "bus/*/*", "preamp/*", "own/*/*"].map((rest) => `${KIND}/input/${input}/${rest}`)
+          : [];
+        if (!device) return;
+        owed++;
+        toHub({ type: "watch", keys: { [device]: [`${KIND}/input/*/name`, ...one] } });
+      }
+
+      /** Wait until the board's values for an input have arrived, then carry on. */
+      function withInput(input, then) {
+        if (watching === input && owed === 0) return then();
+        awaiting = then;
+        watch(input);
+      }
+
+      function fill(select, chosen) {
+        select.replaceChildren(
+          ...Array.from(
+            { length: inputs() },
+            (_, i) =>
+              el("option", { value: String(i + 1), textContent: inputName(i + 1), selected: i + 1 === chosen }),
+          ),
+        );
+      }
+
+      /** Inputs are listed by number and name. The names arrive after the page does. */
+      function relabel() {
+        for (const id of ["makeInput", "toInput", "againInput"]) {
+          for (const o of $(id).options) o.textContent = inputName(Number(o.value));
+        }
+      }
+
+      function show(next) {
+        view = next;
+        const has = boards().length > 0;
+        $("noBoard").hidden = has;
+        $("list").hidden = !has || view !== "list";
+        $("make").hidden = !has || view !== "make";
+        $("one").hidden = !has || view !== "one";
+        if (view === "list") drawList();
+      }
+
+      // --- The list ---
+      function drawList() {
+        const all = boards();
+        $("boardField").hidden = all.length < 2;
+        $("board").replaceChildren(
+          ...all.map((p) => el("option", { value: p.id, textContent: p.name, selected: p.id === device })),
+        );
+        $("newProfile").hidden = !can("keep");
+        const mine = profilesHere();
+        $("none").hidden = mine.length > 0;
+        $("profiles").replaceChildren(...mine.map(([id, d]) => {
+          const v = d.doc.versions[0];
+          return el(
+            "button",
+            { onclick: () => openProfile(id) },
+            el("b", { textContent: d.doc.name }),
+            el("span", {
+              className: "dim",
+              textContent: [
+                d.doc.part,
+                d.doc.person,
+                `${count(Object.keys(v.values).length, "setting", "settings")}, read ${when(v.at)}`,
+              ]
+                .filter(Boolean).join(" · "),
+            }),
+          );
+        }));
+      }
+      $("board").onchange = () => {
+        device = $("board").value;
+        state.clear();
+        watch(0);
+        drawList();
+      };
+
+      // --- A new profile ---
+      $("newProfile").onclick = () => {
+        for (const id of ["makeName", "makePart", "makePerson"]) $(id).value = "";
+        $("makeSaid").textContent = "";
+        fill($("makeInput"), 1);
+        show("make");
+        drawMakeGroups();
+        $("makeName").focus();
+      };
+      $("makeBack").onclick = () => show("list");
+      $("makeInput").onchange = drawMakeGroups;
+      function drawMakeGroups() {
+        const input = Number($("makeInput").value);
+        $("makeRead").disabled = true;
+        $("makeRead").textContent = `Read input ${input}`;
+        $("makeGroups").replaceChildren(
+          el("div", { className: "dim", textContent: "Reading what this input has…" }),
+        );
+        withInput(input, () => {
+          if (view !== "make" || Number($("makeInput").value) !== input) return;
+          const groups = T.settingsOf(state, KIND, input);
+          $("makeGroups").replaceChildren(
+            ...groups.map((g) =>
+              el(
+                "label",
+                { className: "check" },
+                // How a channel sounds is kept unless unchecked. How loud it is, and its preamp, only when asked for.
+                el("input", { type: "checkbox", value: g.id, checked: g.own }),
+                el("span", { textContent: `${g.title} (${g.settings.length})` }),
+              )
+            ),
+          );
+          if (!groups.length) {
+            $("makeGroups").replaceChildren(
+              el("div", { className: "dim", textContent: "The board reports no settings for this input yet." }),
+            );
+          }
+          $("makeRead").disabled = !groups.length;
+        });
+      }
+      $("makeRead").onclick = async () => {
+        const input = Number($("makeInput").value);
+        const name = $("makeName").value.trim();
+        const groups = [...$("makeGroups").querySelectorAll("input:checked")].map((b) => b.value);
+        const say = (text) => ($("makeSaid").textContent = text);
+        if (!name) return say("Name required.");
+        if (!groups.length) return say("Check at least one group.");
+        const values = T.capture(state, KIND, input, groups);
+        const doc = {
+          kind: "profile",
+          name,
+          ...($("makePart").value.trim() ? { part: $("makePart").value.trim() } : {}),
+          ...($("makePerson").value.trim() ? { person: $("makePerson").value.trim() } : {}),
+          device,
+          versions: [{ at: new Date().toISOString(), ...(me ? { by: me.id } : {}), from: input, values }],
+        };
+        const id = T.slug(name, [...docs.keys()]);
+        const done = await ask({ type: "doc-put", id, doc });
+        if (!done.ok) return say(`Save failed: ${done.message || "the hub refused it."}`);
+        docs.set(id, { doc, write: true });
+        openProfile(id);
+      };
+
+      // --- One profile ---
+      function openProfile(id) {
+        open = id;
+        const from = version().from;
+        fill($("toInput"), from);
+        fill($("againInput"), from);
+        $("previewOut").hidden = true;
+        $("againOut").hidden = true;
+        $("oneSaid").textContent = "";
+        $("remove").textContent = "Remove profile";
+        show("one");
+        drawProfile();
+      }
+      $("oneBack").onclick = () => show("list");
+
+      async function save(doc) {
+        const done = await ask({ type: "doc-put", id: open, doc });
+        if (done.ok) docs.set(open, { doc, write: true });
+        else $("oneSaid").textContent = `Save failed: ${done.message || "the hub refused it."}`;
+        return done.ok;
+      }
+
+      function drawProfile() {
+        const held = docs.get(open);
+        if (!held) return show("list");
+        const doc = held.doc, v = doc.versions[0];
+        const editable = can("keep") && held.write !== false;
+        const out = new Set(v.left_out || []);
+        const total = Object.keys(v.values).length;
+        $("oneName").textContent = doc.name;
+        $("oneWho").textContent = [doc.part, doc.person].filter(Boolean).join(" · ");
+        $("oneRead").textContent =
+          `Read ${when(v.at)} from input ${v.from}. ${count(total, "setting", "settings")}` +
+          (out.size ? `, ${out.size} not put back.` : ".");
+        $("againCard").hidden = !editable;
+        $("removeRow").hidden = !editable;
+        $("settingsHelp").hidden = !editable;
+
+        // The same groups the settings came in, from their names alone.
+        const full = Object.fromEntries(
+          Object.entries(v.values).map(([n, value]) => [`${KIND}/input/1/${n}`, value]),
+        );
+        const wasOpen = new Set([...$("groups").querySelectorAll("details[open]")].map((d) => d.dataset.group));
+        $("groups").replaceChildren(
+          ...T.settingsOf(full, KIND, 1).map((g) => {
+            const left = g.settings.filter((s) => out.has(s.name)).length;
+            const all = el("input", {
+              type: "checkbox",
+              checked: left < g.settings.length,
+              indeterminate: left > 0 && left < g.settings.length,
+              disabled: !editable,
+              title: "Put this group back",
+              onclick: (e) => e.stopPropagation(),
+              onchange: () => leave(g.settings.map((s) => s.name), !all.checked),
+            });
+            all.setAttribute("aria-label", `Put ${g.title} back`);
+            const rows = g.settings.flatMap((s) => {
+              const box = el("input", {
+                type: "checkbox",
+                id: `set-${s.name}`,
+                checked: !out.has(s.name),
+                disabled: !editable,
+                onchange: () => leave([s.name], !box.checked),
+              });
+              return [
+                box,
+                el("label", { htmlFor: box.id, textContent: s.label }),
+                el("span", { className: "value", textContent: T.shown(s.value) }),
+              ];
+            });
+            const d = el(
+              "details",
+              { open: wasOpen.has(g.id) },
+              el(
+                "summary",
+                {},
+                all,
+                el("span", { className: "grow", textContent: g.title }),
+                el("span", {
+                  className: "dim",
+                  textContent: left
+                    ? `${g.settings.length - left} of ${g.settings.length}`
+                    : String(g.settings.length),
+                }),
+              ),
+              el("div", { className: "settings" }, ...rows),
+            );
+            d.dataset.group = g.id;
+            return d;
+          }),
+        );
+
+        const older = doc.versions.slice(1);
+        $("olderCard").hidden = !older.length;
+        $("older").replaceChildren(...older.map((old, i) =>
+          el(
+            "div",
+            { className: "row" },
+            el("span", {
+              className: "grow",
+              textContent: `${when(old.at)}, input ${old.from}${old.label ? `, ${old.label}` : ""}`,
+            }),
+            editable
+              ? el("button", {
+                textContent: "Use this one",
+                onclick: () => {
+                  const versions = [old, ...doc.versions.filter((_, at) => at !== i + 1)];
+                  save({ ...doc, versions }).then(drawProfile);
+                },
+              })
+              : null,
+          )
+        ));
+      }
+
+      /** Leave settings out of what is put back, or put them in again. They stay in the profile either way. */
+      function leave(names, out) {
+        const doc = docs.get(open).doc, v = doc.versions[0];
+        const left = new Set(v.left_out || []);
+        for (const n of names) out ? left.add(n) : left.delete(n);
+        const next = { ...v, left_out: [...left].sort() };
+        if (!next.left_out.length) delete next.left_out;
+        $("previewOut").hidden = true;
+        save({ ...doc, versions: [next, ...doc.versions.slice(1)] }).then(drawProfile);
+      }
+
+      const grouped = (rows, cell) => {
+        const out = [];
+        let last = "";
+        for (const r of rows) {
+          if (r.group.id !== last) out.push(el("div", { className: "group", textContent: r.group.title }));
+          last = r.group.id;
+          out.push(
+            el("span", { textContent: r.label }),
+            el("span", { className: "value", textContent: cell(r) }),
+          );
+        }
+        return el("div", { className: "changes" }, ...out);
+      };
+
+      // --- Putting it on the board ---
+      $("toInput").onchange = () => ($("previewOut").hidden = true);
+      $("preview").onclick = async () => {
+        const input = Number($("toInput").value), out = $("previewOut");
+        const doc = docs.get(open).doc;
+        const wanted = T.changesFor(doc.versions[0], KIND, input);
+        if (!Object.keys(wanted).length) {
+          out.replaceChildren(
+            el("div", {
+              className: "note",
+              textContent: "Every setting is unchecked, so there is nothing to put back.",
+            }),
+          );
+          return void (out.hidden = false);
+        }
+        $("preview").disabled = true;
+        const answer = await ask({ type: "set-many", plugin: device, values: wanted, try: true });
+        $("preview").disabled = false;
+        if (!answer.ok) {
+          out.replaceChildren(
+            el("div", { className: "note stop", textContent: `Preview failed: ${answer.error?.message || ""}` }),
+          );
+          return void (out.hidden = false);
+        }
+        const p = T.preview(answer, KIND, input);
+        const parts = [];
+        parts.push(el("div", {
+          id: "previewSummary",
+          textContent: p.changes.length
+            ? `${count(p.changes.length, "setting", "settings")} would change on ${
+              inputSaid(input)
+            }. ${p.same} already match.`
+            : `Nothing would change: ${inputSaid(input)} already matches this profile.`,
+        }));
+        if (p.held) {
+          parts.push(el("div", {
+            className: "note",
+            id: "previewHeld",
+            textContent: p.held.code === "listen_mode"
+              ? "Read-only: nothing is sent to this board until control is enabled for it. This is what would change."
+              : `Nothing can be sent now: ${p.held.message}`,
+          }));
+        }
+        if (p.careful.length) {
+          parts.push(el(
+            "div",
+            { className: "note warn", id: "previewCareful" },
+            el("b", { textContent: "Needs care" }),
+            ...p.careful.map((c) =>
+              el("div", {
+                textContent: `${c.group.title} ${c.label}: ${T.shown(c.now)} → ${T.shown(c.would)}. ${c.why}`,
+              })
+            ),
+          ));
+        }
+        if (p.refused.length) {
+          parts.push(el(
+            "details",
+            { id: "previewRefused" },
+            el("summary", { textContent: `${count(p.refused.length, "setting", "settings")} cannot be set` }),
+            grouped(p.refused, (r) => r.why),
+          ));
+        }
+        if (p.changes.length) {
+          parts.push(el(
+            "details",
+            { open: p.changes.length <= 40, id: "previewChanges" },
+            el("summary", { textContent: "What would change" }),
+            grouped(p.changes, (r) => `${T.shown(r.now)} → ${T.shown(r.would)}`),
+          ));
+          if (can("recall")) {
+            parts.push(el(
+              "div",
+              { className: "row" },
+              el("button", {
+                className: "main",
+                id: "apply",
+                disabled: !!p.held,
+                textContent: `Apply ${count(p.changes.length, "change", "changes")}`,
+                onclick: () => apply(input, Object.fromEntries(p.changes.map((c) => [c.key, c.would]))),
+              }),
+            ));
+          }
+        }
+        const undo = doc.undo;
+        if (undo && can("recall")) parts.push(undoRow(undo));
+        out.replaceChildren(...parts);
+        out.hidden = false;
+      };
+
+      const undoRow = (undo) =>
+        el(
+          "div",
+          { className: "row" },
+          el("button", { id: "undo", textContent: "Undo", onclick: () => undoLast(undo) }),
+          el("span", {
+            className: "dim grow",
+            textContent: `Puts back ${
+              count(Object.keys(undo.before).length, "setting", "settings")
+            } on input ${undo.input}, as they were ${when(undo.at)}.`,
+          }),
+        );
+
+      /** Send values in acts of at most a thousand, and gather what came back. */
+      async function send(values) {
+        const keys = Object.keys(values), all = { ok: true, values: {} };
+        for (let at = 0; at < keys.length; at += 1000) {
+          const part = Object.fromEntries(keys.slice(at, at + 1000).map((k) => [k, values[k]]));
+          const answer = await ask({ type: "set-many", plugin: device, values: part });
+          if (!answer.ok) return answer;
+          Object.assign(all.values, answer.values);
+        }
+        return all;
+      }
+
+      async function apply(input, values) {
+        const out = $("previewOut");
+        $("apply").disabled = true;
+        $("apply").textContent = "Applying…";
+        const answer = await send(values);
+        if (!answer.ok) {
+          out.replaceChildren(
+            el("div", { className: "note stop", textContent: `Apply failed: ${answer.error?.message || ""}` }),
+          );
+          return;
+        }
+        const done = T.outcome(answer, KIND, input);
+        const parts = [el("div", {
+          id: "applied",
+          textContent: `Set ${count(done.set, "setting", "settings")} on ${inputSaid(input)}.` +
+            (done.adjusted.length ? ` The board adjusted ${done.adjusted.length}.` : "") +
+            (done.refused.length ? ` ${done.refused.length} refused.` : ""),
+        })];
+        if (done.adjusted.length) {
+          parts.push(el(
+            "details",
+            { id: "appliedAdjusted" },
+            el("summary", { textContent: "What the board adjusted" }),
+            grouped(done.adjusted, (r) => `asked ${T.shown(r.asked)}, holds ${T.shown(r.holds)}`),
+          ));
+        }
+        if (done.refused.length) {
+          parts.push(el(
+            "details",
+            { open: true, id: "appliedRefused" },
+            el("summary", { textContent: "What was refused" }),
+            grouped(done.refused, (r) => r.why),
+          ));
+        }
+        // What each value was before is the way back. It is kept with the profile, so it is still there later.
+        if (Object.keys(done.before).length) {
+          const start = `${KIND}/input/${input}/`;
+          const undo = {
+            input,
+            at: new Date().toISOString(),
+            before: Object.fromEntries(Object.entries(done.before).map(([k, v]) => [k.slice(start.length), v])),
+          };
+          await save({ ...docs.get(open).doc, undo });
+          parts.push(undoRow(undo));
+        }
+        out.replaceChildren(...parts);
+      }
+
+      async function undoLast(undo) {
+        const out = $("previewOut");
+        $("undo").disabled = true;
+        const start = `${KIND}/input/${undo.input}/`;
+        const answer = await send(
+          Object.fromEntries(Object.entries(undo.before).map(([n, v]) => [start + n, v])),
+        );
+        if (!answer.ok) {
+          out.replaceChildren(
+            el("div", { className: "note stop", textContent: `Undo failed: ${answer.error?.message || ""}` }),
+          );
+          return;
+        }
+        const done = T.outcome(answer, KIND, undo.input);
+        const doc = { ...docs.get(open).doc };
+        delete doc.undo;
+        await save(doc);
+        out.replaceChildren(el("div", {
+          id: "undone",
+          textContent: `Put back ${count(done.set, "setting", "settings")} on ${inputSaid(undo.input)}.` +
+            (done.refused.length ? ` ${done.refused.length} refused.` : ""),
+        }));
+      }
+
+      // --- Reading again ---
+      $("againInput").onchange = () => ($("againOut").hidden = true);
+      $("again").onclick = () => {
+        const input = Number($("againInput").value), out = $("againOut");
+        out.replaceChildren(el("div", { className: "dim", textContent: "Reading…" }));
+        out.hidden = false;
+        withInput(input, () => {
+          const doc = docs.get(open)?.doc;
+          if (view !== "one" || !doc) return;
+          const v = doc.versions[0];
+          // The same groups as before, with whatever the board has in them now.
+          const groups = [...new Set(Object.keys(v.values).map((n) => T.groupOf(n).id))];
+          const now = T.capture(state, KIND, input, groups);
+          const diff = T.differences(v.values, now);
+          if (!diff.length) {
+            return out.replaceChildren(
+              el("div", { textContent: `Nothing differs: ${inputSaid(input)} holds what this profile holds.` }),
+            );
+          }
+          const label = el("input", { maxLength: 80, placeholder: "Christmas set", id: "againLabel" });
+          out.replaceChildren(
+            el("div", {
+              id: "againSummary",
+              textContent: `${count(diff.length, "setting differs", "settings differ")} on ${inputSaid(input)}.`,
+            }),
+            el(
+              "details",
+              { open: diff.length <= 40 },
+              el("summary", { textContent: "Saved → on the board now" }),
+              grouped(diff, (r) => `${T.shown(r.was)} → ${T.shown(r.now)}`),
+            ),
+            el("label", { className: "field" }, "Label, to tell this version from the others", label),
+            el(
+              "div",
+              { className: "row" },
+              el("button", {
+                className: "main",
+                id: "againSave",
+                textContent: "Save as new version",
+                onclick: async () => {
+                  // A setting that was not being put back stays that way, if the board still has it.
+                  const left = (v.left_out || []).filter((n) => n in now);
+                  const next = {
+                    at: new Date().toISOString(),
+                    ...(me ? { by: me.id } : {}),
+                    from: input,
+                    ...(label.value.trim() ? { label: label.value.trim() } : {}),
+                    values: now,
+                    ...(left.length ? { left_out: left } : {}),
+                  };
+                  if (await save(T.withVersion(doc, next))) {
+                    out.hidden = true;
+                    drawProfile();
+                  }
+                },
+              }),
+            ),
+          );
+        });
+      };
+
+      // --- Removing ---
+      $("remove").onclick = async () => {
+        if ($("remove").textContent !== "Confirm remove") {
+          return void ($("remove").textContent = "Confirm remove");
+        }
+        const done = await ask({ type: "doc-remove", id: open });
+        if (!done.ok) {
+          return void ($("oneSaid").textContent = `Remove failed: ${done.message || "the hub refused it."}`);
+        }
+        docs.delete(open);
+        show("list");
+      };
+
+      // --- From the hub ---
+      addEventListener("message", (ev) => {
+        if (ev.source !== parent) return;
+        const m = ev.data;
+        if (m.type === "link") {
+          $("led").classList.toggle("on", m.up);
+          $("linkText").textContent = m.up ? "Connected" : "Reconnecting";
+        }
+        if (m.type === "hello") {
+          me = m.me || null;
+          abilities = m.abilities || [];
+          toHub({ type: "docs", ref: ++ref });
+        }
+        if (m.type === "hello" || m.type === "plugins") {
+          plugins = m.plugins || [];
+          const first = !device || !board();
+          if (first) device = boards()[0]?.id || "";
+          if (first && device) watch(watching);
+          if (m.type === "hello" || first) show(view);
+        }
+        if (m.type === "state" && m.plugin === device) {
+          if (m.full) state.clear();
+          for (const [k, v] of Object.entries(m.values)) state.set(k, v);
+          if (m.full) {
+            owed = Math.max(0, owed - 1);
+            relabel();
+            if (owed === 0 && awaiting) {
+              const then = awaiting;
+              awaiting = null;
+              then();
+            }
+          }
+        }
+        if (m.type === "docs" && m.ok) {
+          docs.clear();
+          for (const d of m.docs || []) docs.set(d.id, { doc: d.doc, write: d.write });
+          if (view === "list") drawList();
+        }
+        if (m.type === "doc") {
+          if (m.gone) docs.delete(m.id);
+          else docs.set(m.id, { doc: m.doc, write: m.write });
+          if (view === "list") drawList();
+          else if (view === "one" && m.id === open && m.gone) show("list");
+        }
+        if (["doc-ack", "ack-many"].includes(m.type)) {
+          const answered = waiting.get(m.ref);
+          waiting.delete(m.ref);
+          if (answered) answered(m);
+        }
+      });
+      toHub({ type: "ready" });
+    })();
+    </script>
+  </body>
+</html>
