@@ -579,9 +579,14 @@ async def main():
         async def add_row(part, kind):
             await part.locator("button.rule-add").click()
             await part.locator(f".rule-menu button[data-kind='{kind}']").click()
+        async def seek(find):
+            # The list is drawn again a moment after typing stops. A row pressed before that is a row that is
+            # about to be thrown away, and under load the press can land on nothing.
+            await owner.fill("#pickFind", find)
+            await owner.wait_for_function("f => document.querySelector('#pickList')?.dataset.for === f", arg=find)
         async def pick(row, find, text, nth=0):
             await row.locator("button.rule-value").nth(nth).click()
-            await owner.fill("#pickFind", find)
+            await seek(find)
             await owner.locator("#pickList button", has_text=text).first.click()
             await owner.wait_for_selector("#dlg:not([open])", state="attached")
         parts = owner.locator("#ruleForm .rule-part")
@@ -593,7 +598,7 @@ async def main():
         await owner.locator("#pickList button").first.wait_for(timeout=8000)
         check("the list to choose from says how much there is and how to narrow it", "Search to narrow." in await owner.locator("#pickNote").inner_text() and await owner.locator("#dlgOk").is_hidden())
         if shots: await owner.screenshot(path=f"{shots}/9b-automation-pick.png")
-        await owner.fill("#pickFind", "phase"); await owner.locator("#pickList button", has_text="Phase").first.click()
+        await seek("phase"); await owner.locator("#pickList button", has_text="Phase").first.click()
         await owner.wait_for_selector("#dlg:not([open])", state="attached")
         offered = await trigger.locator("select").nth(1).locator("option").all_text_contents()
         check("a value chosen from the list shapes its row: a choice offers its own options, and no marks to pass", await trigger.locator("button.rule-value").inner_text() == "Phase" and "music" in offered and await trigger.locator("select").nth(0).locator("option").all_text_contents() == ["becomes", "changes"], str(offered))
@@ -604,7 +609,7 @@ async def main():
         await add_row(do, "change")
         change = do.locator(".rule-row").nth(1)
         await change.locator("button.rule-value").click(); await owner.wait_for_selector("#pickFind")
-        await owner.fill("#pickFind", LEVEL); await owner.locator("#pickList button", has_text=LEVEL).first.click()
+        await seek(LEVEL); await owner.locator("#pickList button", has_text=LEVEL).first.click()
         await owner.wait_for_selector("#dlg:not([open])", state="attached")
         check("a device's value is named by what it is and which one", await change.locator("button.rule-value").inner_text() == "Send level (input 1, bus 1)", await change.locator("button.rule-value").inner_text())
         await change.get_by_label("Amount").fill("2"); await change.get_by_label("Max").fill("0")
@@ -657,7 +662,7 @@ async def main():
         await add_row(do, "wait"); await do.locator(".rule-row").nth(0).get_by_label("Seconds").fill("2")
         await add_row(do, "run")
         await do.locator(".rule-row").nth(1).locator("button.rule-value").click()
-        await owner.fill("#pickFind", "go live"); await owner.locator("#pickList button", has_text="Run Go live").click()
+        await seek("go live"); await owner.locator("#pickList button", has_text="Run Go live").click()
         await owner.wait_for_selector("#dlg:not([open])", state="attached")
         await add_row(do, "set")
         fade = do.locator(".rule-row").nth(2)
@@ -691,7 +696,7 @@ async def main():
         stop = owner.locator("#ruleForm .rule-more")
         await add_row(stop, "value"); await pick(stop.locator(".rule-row").nth(0), "service live", "Service live")
         await stop.locator(".rule-row").nth(0).get_by_role("button", name="Use a value").click()
-        await owner.fill("#pickFind", "pause all"); await owner.locator("#pickList button", has_text="Pause all automations").click()
+        await seek("pause all"); await owner.locator("#pickList button", has_text="Pause all automations").click()
         await owner.wait_for_selector("#dlg:not([open])", state="attached")
         await owner.locator("#ruleSentence", has_text="It stops if").wait_for(timeout=8000)
         clean = await owner.locator("#ruleProblems .msg").count() == 0
@@ -732,7 +737,7 @@ async def main():
         await pick(linked.locator(".rule-row").nth(0), "console/input/1/bus/1/pan", "console/input/1/bus/1/pan")
         await pick(linked.locator(".rule-row").nth(1), "console/input/2/bus/1/pan", "console/input/2/bus/1/pan")
         await linked.locator("button.rule-add").click()
-        await owner.fill("#pickFind", "console/input/3/bus/1/pan"); await owner.locator("#pickList button", has_text="console/input/3/bus/1/pan").first.click()
+        await seek("console/input/3/bus/1/pan"); await owner.locator("#pickList button", has_text="console/input/3/bus/1/pan").first.click()
         await owner.wait_for_selector("#dlg:not([open])", state="attached")
         # The summary is asked for again after each change: wait for the one that has all three in it.
         await owner.locator("#ruleSentence", has_text="input 3").wait_for(timeout=8000)

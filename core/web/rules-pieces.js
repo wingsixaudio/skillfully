@@ -33,9 +33,12 @@ function pickValue(use, picked) {
     const note = el("p", { className: "help", id: "pickNote" });
     b.append(find, device, list, note);
     const draw = async () => {
-      const mine = ++asked;
-      const r = await call("/admin/api/automation/values", { find: find.value, device: device.value, use });
+      const mine = ++asked, sought = find.value;
+      const r = await call("/admin/api/automation/values", { find: sought, device: device.value, use });
       if (mine !== asked || !list.isConnected || !r.ok) return;
+      // What the list is showing the answer to, so that anything driving the page can tell when it has
+      // caught up with what was typed.
+      list.dataset.for = sought;
       if (!device.options.length) {
         device.append(el("option", { value: "", textContent: "All devices" }));
         for (const d of r.devices) device.append(el("option", { value: d.id, textContent: d.name }));
