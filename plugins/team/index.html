@@ -274,6 +274,41 @@
     .wheres:empty {
       display: none;
     }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chips:empty {
+      display: none;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 4px 4px 12px;
+      background: var(--well);
+      border-radius: 999px;
+    }
+    .chip button {
+      min-height: 32px;
+      padding: 0 10px;
+      border-radius: 999px;
+    }
+    /* Who the plan has on, a row each: the person and position, then what was found for them. */
+    .planned {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+    .planned > div {
+      padding: 8px 10px;
+      background: var(--well);
+      border-radius: 10px;
+    }
+    .planned .miss {
+      color: var(--dim);
+    }
     h3.place,
     .changes .place {
       grid-column: 1 / -1;
@@ -443,6 +478,14 @@
         <section class="card" id="partView" hidden>
           <label class="field">Part <input id="partName" maxlength="80"></label>
           <div class="dim" id="partPath"></div>
+          <div class="stack" id="partPlan" hidden>
+            <div class="dim">
+              On the plan as. Someone down for one of these is put on with their profile for this part. With
+              none, a position of the same name as the part is taken to be it.
+            </div>
+            <div class="chips" id="partPositions"></div>
+            <label class="field">Add a position from the plan <select id="partPosition"></select></label>
+          </div>
           <div class="row">
             <button id="partAdd">Add part inside</button>
             <button id="partProfile" class="main">New profile</button>
@@ -453,6 +496,10 @@
 
         <section class="card" id="personView" hidden>
           <label class="field">Person <input id="personName" maxlength="80"></label>
+          <label class="field" id="personPlanBox" hidden>
+            On the plan as
+            <select id="personPlan"></select>
+          </label>
           <div class="dim">Profiles</div>
           <div class="profiles" id="personProfiles"></div>
           <div class="row">
@@ -563,6 +610,13 @@
 
       <section class="card" id="lineupCard" hidden>
         <h2>Lineup</h2>
+        <div class="row" id="planRow" hidden>
+          <span class="dim grow" id="planSaid"></span>
+          <button id="fromPlan" title="Who the plan has on, as a lineup to look over. Nothing is changed.">
+            Fill from the plan
+          </button>
+        </div>
+        <div id="planOut" hidden class="stack"></div>
         <div class="dim" id="lineupNone">
           Nobody is on. Check a person or a profile on the left to queue it for the board.
         </div>

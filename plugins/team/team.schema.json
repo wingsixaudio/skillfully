@@ -221,6 +221,16 @@
           "items": {
             "$ref": "#/$defs/part"
           }
+        },
+        "positions": {
+          "description": "The positions on a plan this part stands for, as the plan words them. With none, a position of the same name as the part is taken to be it.",
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
         }
       }
     },
@@ -273,6 +283,12 @@
                   "type": "string",
                   "maxLength": 64
                 }
+              },
+              "plan": {
+                "description": "Who this person is on a plan: what the plan's keeper knows them by, which is not a name. With none, someone of the same name on the plan is taken to be them.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
               }
             }
           }

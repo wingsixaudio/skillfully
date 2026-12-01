@@ -1040,3 +1040,119 @@ Deno.test("the team is parts in a tree and people, and a profile is a save slot 
   ]);
   assertEquals(T.partName(T.renamed(team, electric, "   "), electric), "Electric", "a name is not emptied");
 });
+
+Deno.test("a plan says who is down for what, and that becomes a lineup of their usual profiles", () => {
+  let team = T.emptyTeam();
+  const add = (made: { team: unknown; id: string }) => ((team = made.team), made.id);
+  const guitars = add(T.withPart(team, "Guitars"));
+  const electric = add(T.withPart(team, "Electric", guitars));
+  const vocals = add(T.withPart(team, "Vocals"));
+  const keys = add(T.withPart(team, "Keys"));
+  const sam = add(T.withPerson(team, "Sam")), alex = add(T.withPerson(team, "Alex"));
+  const profile = (id: string, name: string, person: string, part: string, from: number) => ({
+    id,
+    doc: {
+      kind: "profile",
+      name,
+      person,
+      part,
+      device: "board",
+      versions: [{ at: "x", inputs: [from], ears: [], sections: [], values: {} }],
+    },
+  });
+  const profiles = [
+    profile("profile-white", "White Schecter", sam, electric, 7),
+    profile("profile-black", "Black G&L", sam, electric, 7),
+    profile("profile-vox", "Lead vocal", sam, vocals, 14),
+    profile("profile-keys", "Keys", alex, keys, 11),
+  ];
+  team = T.withUsual(team, sam, electric, "profile-white");
+
+  // The plan's own words for people and for what they do. Its keeper knows each person by a number.
+  const plan = [
+    { name: "Sam Okafor", team: "Band", position: "Vocals", status: "confirmed", person: "101" },
+    { name: "Sam Okafor", team: "Band", position: "Electric guitar", status: "confirmed", person: "101" },
+    { name: "alex", team: "Band", position: "Keys", status: "unconfirmed", person: "103" },
+    { name: "Ben Ruiz", team: "Band", position: "Drums", status: "confirmed", person: "102" },
+    { name: "Alex", team: "Production", position: "Sound", status: "confirmed", person: "103" },
+    { name: "Eli Stone", team: "Production", position: "Vocals", status: "declined", person: "105" },
+  ];
+  type Row = { name: string; position: string; profile?: string; why?: string };
+  const found = (t: unknown) =>
+    T.fromPlan(t, profiles, plan).rows.map((r: Row) => `${r.name}/${r.position}=${r.profile || r.why}`);
+
+  // With nothing said, the same name is taken to mean the same thing: Alex is alex, and Keys is Keys.
+  assertEquals(found(team), [
+    "Sam Okafor/Vocals=nobody",
+    "Sam Okafor/Electric guitar=nobody",
+    "alex/Keys=profile-keys",
+    "Ben Ruiz/Drums=nobody",
+    "Alex/Sound=no-part",
+    "Eli Stone/Vocals=declined",
+  ]);
+  assertEquals([T.partFor(team, " vocals "), T.partFor(team, "Electric guitar"), T.partFor(team, "")], [
+    vocals,
+    "",
+    "",
+  ]);
+
+  // Sam is said to be who the plan knows as 101, and Electric to stand for the plan's "Electric guitar".
+  team = T.withPlanPerson(team, sam, "101");
+  team = T.withPositions(team, electric, [" Electric guitar ", "Lead guitar", "Electric guitar", ""]);
+  assertEquals(T.positionsOf(team, electric), ["Electric guitar", "Lead guitar"]);
+  assert(valid(team), JSON.stringify(valid.errors));
+  const filled = T.fromPlan(team, profiles, plan);
+  // Two positions are two profiles: the usual one for each part.
+  assertEquals(found(team).slice(0, 3), [
+    "Sam Okafor/Vocals=profile-vox",
+    "Sam Okafor/Electric guitar=profile-white",
+    "alex/Keys=profile-keys",
+  ]);
+  assertEquals(filled.rows[0], {
+    name: "Sam Okafor",
+    position: "Vocals",
+    status: "confirmed",
+    person: sam,
+    part: vocals,
+    profile: "profile-vox",
+  });
+  assertEquals(filled.team.queue.map((q: { profile: string; inputs: number[] }) => [q.profile, q.inputs]), [
+    ["profile-vox", [14]],
+    ["profile-white", [7]],
+    ["profile-keys", [11]],
+  ]);
+  assertEquals([filled.on, filled.off], [["profile-vox", "profile-white", "profile-keys"], []]);
+  assert(valid(filled.team), JSON.stringify(valid.errors));
+
+  // What is already on stays as it was chosen: another guitar of Sam's that was swapped in, and where each
+  // is headed. What the plan does not have comes off.
+  let chosen = T.queued(team, profiles, "profile-black", true);
+  chosen = T.headedFor(chosen, "profile-black", { inputs: [9], ears: [], sections: [] });
+  const stray = profile("profile-stray", "Somebody's bass", alex, electric, 20);
+  chosen = T.queued(chosen, [...profiles, stray], "profile-stray", true);
+  const again = T.fromPlan(chosen, [...profiles, stray], plan);
+  assertEquals(again.team.queue.map((q: { profile: string; inputs: number[] }) => [q.profile, q.inputs]), [
+    ["profile-black", [9]],
+    ["profile-vox", [14]],
+    ["profile-keys", [11]],
+  ]);
+  assertEquals([again.on, again.off], [["profile-vox", "profile-keys"], ["profile-stray"]]);
+
+  // A person linked to somebody else on the plan is not also whoever shares their name.
+  const other = T.withPlanPerson(team, alex, "999");
+  assertEquals(found(other)[2], "alex/Keys=nobody");
+  // Someone with no profile for the part they are down for is said so. A plan with nobody on it empties the lineup.
+  assertEquals(found(T.withPositions(team, keys, ["Drums"])).slice(2, 4), [
+    "alex/Keys=profile-keys",
+    "Ben Ruiz/Drums=nobody",
+  ]);
+  assertEquals(found(T.withPlanPerson(team, alex, "102"))[3], "Ben Ruiz/Drums=no-part");
+  assertEquals(
+    found(T.withPositions(T.withPlanPerson(team, alex, "102"), vocals, ["Drums"]))[3],
+    "Ben Ruiz/Drums=no-profile",
+  );
+  assertEquals(T.fromPlan(chosen, profiles, []).team.queue, []);
+  // Unsaying both goes back to names.
+  assertEquals(T.positionsOf(T.withPositions(team, electric, []), electric), []);
+  assert(!("plan" in T.withPlanPerson(team, sam, "").people[0]));
+});

@@ -2149,6 +2149,45 @@ async def main():
             await tf.locator("#remove").click(); await tf.locator("#remove", has_text="Confirm remove").click()
             await tf.locator("#tree .node.profile", has_text="Vocal chain").wait_for(state="detached")
             await tf.locator("#queue .item", has_text="Vocal chain").wait_for(state="detached")
+            # A plan says who is down for what. Given one, the screen offers the lineup that would make.
+            check("with no plan given to the screen, the lineup says nothing of one", await tf.locator("#planRow").is_hidden())
+            await admin("/admin/api/screen/connections", {"id": "team", "drivers": ["sim-console", "sim-plan"], "confirm": OWNER_PIN})
+            await owner.goto(base + "/s/team"); await owner.wait_for_timeout(1200)
+            tf = next((f for f in owner.frames if "/screens/team/" in f.url), None)
+            await tf.locator("#planRow").wait_for()
+            check("given a plan, the lineup says what the next occasion is and how many positions are filled", (await tf.locator("#planSaid").inner_text()).startswith("Sunday morning, ") and (await tf.locator("#planSaid").inner_text()).endswith(": 5 positions filled."), await tf.locator("#planSaid").inner_text())
+            before = await tf.locator("#queue .item b").all_inner_texts()
+            await tf.locator("#fromPlan").click(); await tf.locator("#planSummary").wait_for()
+            rows = [" ".join(t.split()) for t in await tf.locator("#planRows > div").all_inner_texts()]
+            check("nobody on the plan is anybody here yet, and it says what to do about each", await tf.locator("#planSummary").inner_text() == "The plan has 6 positions. 0 have a profile to put on." and rows[0].startswith("Ada Okafor, Vocals Not put on: nobody here is Ada Okafor.") and rows[5] == "Eli Stone, Slides Not put on: declined", str(rows))
+            check("looking is not changing: the lineup is as it was", await tf.locator("#queue .item b").all_inner_texts() == before and "taken off: " in await tf.locator("#planOff").inner_text())
+            # Sam is who the plan calls Ada Okafor, and Electric is what the plan calls Acoustic guitar. Vocals
+            # is called the same in both, so nothing has to be said about it.
+            await tf.locator("#byPerson").click()
+            await tf.locator("#tree .node.person button", has_text="Sam").click()
+            names = await tf.locator("#personPlan option").all_inner_texts()
+            check("a person is linked to someone on the plan, chosen by name", names == ["Whoever has this name", "Ada Okafor", "Ben Ruiz", "Chloe Tan", "Dev Patel", "Eli Stone"], str(names))
+            await tf.locator("#personPlan").select_option(label="Ada Okafor"); await tf.locator("#personPlan").evaluate("e => e.blur()")
+            await tf.locator("#byPart").click()
+            await tf.locator("#tree .node.part button", has_text="Electric").click()
+            await tf.locator("#partPosition").select_option("Acoustic guitar"); await tf.locator("#partPosition").evaluate("e => e.blur()")
+            await tf.locator("#partPositions .chip", has_text="Acoustic guitar").wait_for()
+            check("a part is said to stand for a position on the plan, and that position is no longer offered", "Acoustic guitar" not in await tf.locator("#partPosition option").all_inner_texts())
+            await tf.locator("#fromPlan").click(); await tf.locator("#planSummary").wait_for()
+            rows = [" ".join(t.split()) for t in await tf.locator("#planRows > div").all_inner_texts()]
+            check("two positions on the plan are two profiles: the usual one for each part", await tf.locator("#planSummary").inner_text() == "The plan has 6 positions. 2 have a profile to put on." and rows[:2] == ["Ada Okafor, Vocals Lead vocal (Sam, Vocals)", "Ada Okafor, Acoustic guitar White Schecter (Sam, Electric)"], str(rows))
+            check("and what the plan does not have would come off", await tf.locator("#planOff").inner_text() == "Not on the plan, so taken off: Keys.")
+            if shots: await owner.screenshot(path=f"{shots}/38-team-from-plan.png", full_page=True)
+            await tf.locator("#usePlan").click()
+            await tf.locator("#queue .item", has_text="Keys").wait_for(state="detached")
+            now = await tf.locator("#queue .item").evaluate_all("els => els.map(e => [e.querySelector('b').textContent, e.querySelector('select').value])")
+            check("Use this lineup makes it the lineup, and what was already on stays headed where it was", now == [["White Schecter", "7"], ["Lead vocal", "8"]], str(now))
+            # The other guitar is swapped in by hand. Filling from the plan again keeps it.
+            await tf.locator("#tree .node.profile", has_text="Black G&L").locator("input").check()
+            await tf.locator("#queue .item", has_text="Black G&L").wait_for()
+            await tf.locator("#fromPlan").click(); await tf.locator("#planSame").wait_for()
+            rows = [" ".join(t.split()) for t in await tf.locator("#planRows > div").all_inner_texts()]
+            check("a profile swapped in by hand for the same part is the one the plan keeps", rows[1] == "Ada Okafor, Acoustic guitar Black G&L (Sam, Electric)" and await tf.locator("#usePlan").count() == 0, str(rows))
             await tf.locator("#byPart").click()
             # A part with profiles tagged with it, or a person who has some, is not removed from under them.
             await tf.locator("#tree .node.part button", has_text="Electric").click()
