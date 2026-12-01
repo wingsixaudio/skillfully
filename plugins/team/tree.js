@@ -220,6 +220,97 @@
     return next;
   }
 
+  // --- A plan: who is scheduled, and for what ---
+  // A plan says a person is down for a position. Here a person has profiles for parts. So a part says which
+  // positions it stands for, and a person says who on the plan they are. Where neither has been said, the
+  // same name is taken to mean the same thing, which is right more often than not and is shown before it is
+  // used.
+  const same = (a, b) => {
+    const [x, y] = [a, b].map((v) => String(v ?? "").trim().toLowerCase());
+    return x !== "" && x === y;
+  };
+
+  /** Say which positions on a plan a part stands for. */
+  function withPositions(team, part, positions) {
+    const next = copy(whole(team));
+    const found = findPart(next.parts, part);
+    if (!found) return next;
+    const said = [...new Set((positions || []).map((p) => String(p).trim()).filter(Boolean))];
+    if (said.length) found.part.positions = said;
+    else delete found.part.positions;
+    return next;
+  }
+  /** The positions a part has been said to stand for. */
+  const positionsOf = (team, part) => [...(findPart(whole(team).parts, part)?.part.positions || [])];
+
+  /** Say who on a plan a person is, by what the plan's keeper knows them by. Nothing unlinks them. */
+  function withPlanPerson(team, person, id) {
+    const next = copy(whole(team));
+    const p = next.people.find((x) => x.id === person);
+    if (!p) return next;
+    if (id) p.plan = String(id);
+    else delete p.plan;
+    return next;
+  }
+
+  /** The part a position stands for: one that says so, or failing that one of the same name. */
+  function partFor(team, position) {
+    const all = [];
+    const walk = (list) => {
+      for (const p of list || []) (all.push(p), walk(p.parts));
+    };
+    walk(whole(team).parts);
+    return (all.find((p) => (p.positions || []).some((x) => same(x, position))) ||
+      all.find((p) => same(p.name, position)))?.id || "";
+  }
+  /**
+   * The person here that a row of a plan is about: the one linked to who the plan says, or failing that one
+   * of the same name who is not linked to somebody else.
+   */
+  function personFor(team, row) {
+    const people = whole(team).people;
+    return (people.find((p) => row.person && p.plan === String(row.person)) ||
+      people.find((p) => !p.plan && same(p.name, row.name)))?.id || "";
+  }
+
+  /**
+   * What a plan would make the lineup. `rows` is who is scheduled, as a plan lists them: a name, a
+   * position, a status and, when it is known, who the plan's keeper says they are.
+   *
+   * Each row comes back with what was found for it, or `why` nothing was: `declined`, `nobody` (no person
+   * here is them), `no-part` (no part stands for that position) or `no-profile` (they have none for that
+   * part). A profile of theirs for that part that is already on is the one kept, and otherwise it is their
+   * usual. `team` is the team with that lineup: what stays on is headed where it was, and what the plan
+   * does not have comes off. `on` and `off` are the profiles that would be added and taken off.
+   */
+  function fromPlan(team, profiles, rows) {
+    const t = whole(team);
+    const out = [], want = [];
+    for (const row of rows || []) {
+      const said = { name: row.name || "", position: row.position || "", status: row.status || "" };
+      if (same(row.status, "declined")) {
+        out.push({ ...said, why: "declined" });
+        continue;
+      }
+      const person = personFor(t, row), part = partFor(t, row.position);
+      const theirs = person && part ? slots(profiles, person, part) : [];
+      const profile = (theirs.find((p) => t.queue.some((q) => q.profile === p.id)) ||
+        theirs.find((p) => p.id === usual(t, profiles, person, part)))?.id || "";
+      const why = !person ? "nobody" : !part ? "no-part" : !profile ? "no-profile" : "";
+      out.push({ ...said, person, part, profile, ...(why ? { why } : {}) });
+      if (profile && !want.includes(profile)) want.push(profile);
+    }
+    let next = { ...t, queue: t.queue.filter((q) => want.includes(q.profile)) };
+    const before = t.queue.map((q) => q.profile);
+    for (const id of want) if (!before.includes(id)) next = queued(next, profiles, id, true);
+    return {
+      rows: out,
+      team: next,
+      on: want.filter((id) => !before.includes(id)),
+      off: before.filter((id) => !want.includes(id)),
+    };
+  }
+
   /**
    * Who is on each input, as the lineup has it: input number to the person and part of the profile headed
    * for it, and which of that profile's inputs it is. `but` is a profile to leave out: its inputs are its own.
@@ -311,5 +402,11 @@
     lineup,
     seats,
     known,
+    withPositions,
+    positionsOf,
+    withPlanPerson,
+    partFor,
+    personFor,
+    fromPlan,
   });
 })();

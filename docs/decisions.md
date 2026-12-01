@@ -817,6 +817,24 @@ was kept with its profile so the whole of it can be undone.
 People are names in the team document for now. They become the hub's accounts, and positions on a plan become
 parts, when the lineup is proposed from a plan.
 
+**A plan proposes the lineup, and a person accepts it.** A plan says someone is down for a position. The Team
+screen has people with profiles for parts. So a part says which positions it stands for, and a person says who
+on the plan they are, and then each position that is filled is that person's usual profile for that part.
+Someone down for two positions gets two profiles. Where nothing has been said, the same name is taken to mean
+the same thing, which is right for most teams on the first day and is shown before anything is done with it.
+
+The screen reads a plan through the hub's definition of one, so it works with any device that follows a plan,
+and what it keeps for a person is whatever that plan's keeper knows them by, never a name. It is told who is
+scheduled only when the person looking has been given that, which is an ability of its own.
+
+Filling from the plan shows the lineup it would make and changes nothing. A press makes it the lineup. A
+profile already on for the same person and part is kept, because swapping one guitar for another by hand is
+the kind of choice a plan knows nothing about. Nothing here sets anything on the board: that is still Preview
+and Apply.
+
+People are still names in the team document. Tying them to the hub's accounts, so that someone sees their own
+mix, is separate from this and not built.
+
 **A profile holds what is one person's for a part, by its place in the profile and not by its number on the
 board.** A profile was one input. It is now any number of inputs and any number of buses that person hears: a
 keyboard on two inputs, a guitar and the mix in its player's ears, or a mix alone. Each setting is kept under

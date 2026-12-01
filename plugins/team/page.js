@@ -102,6 +102,12 @@
       toHub({ ...m, ref });
     });
   const boards = () => plugins.filter((p) => p.capabilities && p.capabilities[KIND]);
+  // A plan, if this screen has been given one: who is scheduled for the next occasion, and for what.
+  const planDevice = () => plugins.find((p) => p.capabilities && p.capabilities.plan)?.id || "";
+  const plan = new Map();
+  const planned = () => (Array.isArray(plan.get("plan/people")) ? plan.get("plan/people") : []);
+  const PLAN_KEYS = ["plan/people", "plan/next/title", "plan/next/starts"];
+  let planAsked = "";
   const board = () => boards().find((p) => p.id === device);
   const inputs = () => (board() ? board().capabilities[KIND].inputs : 0);
   const buses = () => (board() ? board().capabilities[KIND].buses || 0 : 0);
@@ -224,7 +230,8 @@
     for (const s of watching.sections) keys.push(`${KIND}/section/${s.sort}/${s.which}/*/*`);
     if (wide) keys.push(`${KIND}/section/*/*/*/*`);
     owed++;
-    toHub({ type: "watch", keys: { [device]: keys } });
+    const from = planDevice();
+    toHub({ type: "watch", keys: { [device]: keys, ...(from ? { [from]: PLAN_KEYS } : {}) } });
   }
   /** Wait until the board's values for some inputs, buses and sections have arrived, then carry on. */
   function withPlaces(at, then) {
@@ -470,7 +477,35 @@
     $("partPath").textContent = part.path.length > 1 ? part.path.join(" / ") : "";
     for (const id of ["partAdd", "partProfile", "partRemove"]) $(id).hidden = !editable;
     $("partSaid").textContent = "";
+    // Which of the plan's positions this part stands for. Shown once there is a plan, or something was said.
+    const stands = T.positionsOf(team(), part.id);
+    const seen = [...new Set(planned().map((r) => String(r.position || "").trim()).filter(Boolean))].sort();
+    $("partPlan").hidden = !stands.length && !seen.length;
+    $("partPositions").replaceChildren(...stands.map((position) =>
+      el(
+        "span",
+        { className: "chip" },
+        el("span", { textContent: position }),
+        editable
+          ? el("button", {
+            textContent: "Remove",
+            title: `${part.name} no longer stands for ${position}`,
+            onclick: () => saveTeam(T.withPositions(team(), part.id, stands.filter((x) => x !== position))),
+          })
+          : null,
+      )
+    ));
+    const more = seen.filter((x) => !stands.some((y) => y.toLowerCase() === x.toLowerCase()));
+    $("partPosition").parentElement.hidden = !editable || !more.length;
+    $("partPosition").replaceChildren(
+      el("option", { value: "", textContent: "Choose…" }),
+      ...more.map((x) => el("option", { value: x, textContent: x })),
+    );
   }
+  $("partPosition").onchange = () => {
+    const position = $("partPosition").value;
+    if (position) saveTeam(T.withPositions(team(), sel.id, [...T.positionsOf(team(), sel.id), position]));
+  };
   $("partName").onchange = () => saveTeam(T.renamed(team(), sel.id, $("partName").value));
   $("partAdd").onclick = () => {
     const made = T.withPart(team(), "New part", sel.id);
@@ -479,6 +514,7 @@
     $("partName").select();
   };
   $("partProfile").onclick = () => startProfile("", sel.id);
+  $("personPlan").onchange = () => saveTeam(T.withPlanPerson(team(), sel.id, $("personPlan").value));
   $("partRemove").onclick = () => {
     const why = T.inUse(team(), sel.id, T.profilesOf(docs));
     if (why) return void ($("partSaid").textContent = `Not removed: ${why}`);
@@ -494,6 +530,19 @@
     const editable = can("keep");
     if (document.activeElement !== $("personName")) $("personName").value = person.name;
     $("personName").disabled = !editable;
+    // Who on the plan this is. The plan's keeper knows each person by something that is not a name, and that
+    // is what is kept. Someone the plan gives no such thing for can only be matched by name.
+    const known = new Map();
+    for (const r of planned()) if (r.person && r.name) known.set(String(r.person), r.name);
+    if (person.plan && !known.has(person.plan)) known.set(person.plan, "Someone not on this plan");
+    $("personPlanBox").hidden = !known.size;
+    $("personPlan").disabled = !editable;
+    $("personPlan").replaceChildren(
+      el("option", { value: "", textContent: "Whoever has this name", selected: !person.plan }),
+      ...[...known].sort((a, b) => a[1].localeCompare(b[1])).map(([id, name]) =>
+        el("option", { value: id, textContent: name, selected: id === person.plan })
+      ),
+    );
     const mine = profiles().filter((p) => p.doc.person === person.id).sort((a, b) =>
       a.doc.name.localeCompare(b.doc.name)
     );
@@ -1207,6 +1256,7 @@
   // --- The lineup: who is on, and putting all of them on the board ---
   function drawLineup() {
     const { rows, clashes } = T.lineup(team(), profiles());
+    drawPlan();
     // What was said about a lineup is about that lineup. Once it changes, it is gone.
     if ($("lineupOut").dataset.for !== JSON.stringify(team().queue)) {
       $("lineupOut").hidden = true;
@@ -1332,6 +1382,94 @@
         }),
       ));
     }
+    out.replaceChildren(...parts);
+    out.dataset.for = JSON.stringify(team().queue);
+    out.hidden = false;
+  };
+
+  // --- The lineup from a plan: who is scheduled, as profiles to put on ---
+  function drawPlan() {
+    const rows = planned();
+    $("planRow").hidden = !rows.length;
+    if (!rows.length) return void ($("planOut").hidden = true);
+    const title = plan.get("plan/next/title"), starts = plan.get("plan/next/starts");
+    const on = rows.filter((r) => String(r.status).toLowerCase() !== "declined").length;
+    $("planSaid").textContent = `${
+      [title, starts ? when(starts) : ""].filter(Boolean).join(", ") || "The plan"
+    }: ${count(on, "position", "positions")} filled.`;
+    $("fromPlan").hidden = !can("keep");
+    // What the plan would make of a lineup is about that lineup. Once it changes, it is out of date.
+    if ($("planOut").dataset.for !== JSON.stringify(team().queue)) $("planOut").hidden = true;
+  }
+  const WHY = {
+    declined: () => "declined",
+    nobody: (r) =>
+      `nobody here is ${r.name}. Name a person the same, or say who they are on that person's page.`,
+    "no-part": (r) =>
+      `no part stands for ${r.position}. Name a part the same, or add the position on a part's page.`,
+    "no-profile": (r) =>
+      `${T.personName(team(), r.person)} has no profile for ${T.partName(team(), r.part)}.`,
+  };
+  $("fromPlan").onclick = () => {
+    const out = $("planOut"), all = profiles();
+    const filled = T.fromPlan(team(), all, planned());
+    const name = (id) => all.find((p) => p.id === id)?.doc.name || "";
+    const hits = filled.rows.filter((r) => r.profile).length;
+    const parts = [
+      el("div", {
+        id: "planSummary",
+        textContent: `The plan has ${count(filled.rows.length, "position", "positions")}. ${
+          hits === filled.rows.length ? "Each has" : `${hits} ${hits === 1 ? "has" : "have"}`
+        } a profile to put on.`,
+      }),
+      el(
+        "div",
+        { className: "planned", id: "planRows" },
+        ...filled.rows.map((r) =>
+          el(
+            "div",
+            { className: r.profile ? "" : "miss" },
+            el("b", { textContent: `${r.name}, ${r.position}` }),
+            el("div", {
+              textContent: r.profile
+                ? `${name(r.profile)} (${
+                  [T.personName(team(), r.person), T.partName(team(), r.part)].join(", ")
+                })`
+                : `Not put on: ${WHY[r.why](r)}`,
+            }),
+          )
+        ),
+      ),
+    ];
+    if (filled.off.length) {
+      parts.push(el("div", {
+        className: "dim",
+        id: "planOff",
+        textContent: `Not on the plan, so taken off: ${listed(filled.off.map(name))}.`,
+      }));
+    }
+    const changes = filled.on.length + filled.off.length;
+    parts.push(
+      changes
+        ? el(
+          "div",
+          { className: "row" },
+          el("button", {
+            className: "main",
+            id: "usePlan",
+            textContent: "Use this lineup",
+            onclick: () => {
+              out.hidden = true;
+              saveTeam(filled.team);
+            },
+          }),
+          el("span", {
+            className: "dim grow",
+            textContent: "Changes who is on. Nothing is sent to the board.",
+          }),
+        )
+        : el("div", { className: "dim", id: "planSame", textContent: "The lineup is already this." }),
+    );
     out.replaceChildren(...parts);
     out.dataset.for = JSON.stringify(team().queue);
     out.hidden = false;
@@ -1495,8 +1633,20 @@
       plugins = m.plugins || [];
       const first = !device || !board();
       if (first) device = boards()[0]?.id || "";
-      if (first && device) watch(watching, true);
+      // A plan given to this screen later is asked for then.
+      const planNow = planDevice();
+      if (device && (first || planNow !== planAsked)) watch(watching, first || wide);
+      planAsked = planNow;
       if (m.type === "hello" || first) draw();
+    }
+    if (m.type === "state" && m.plugin && m.plugin === planDevice()) {
+      const was = JSON.stringify([...plan]);
+      if (m.full) plan.clear();
+      for (const [k, v] of Object.entries(m.values)) plan.set(k, v);
+      // Who is scheduled is shown on the lineup, and on whichever part or person is open. Every watch is
+      // answered with the plan again, so it is drawn only when it says something new.
+      const changed = JSON.stringify([...plan]) !== was;
+      if (changed && !["INPUT", "SELECT"].includes(document.activeElement?.tagName)) draw();
     }
     if (m.type === "state" && m.plugin === device) {
       if (m.full) state.clear();

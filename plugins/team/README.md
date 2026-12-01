@@ -48,16 +48,31 @@ rehearsal's changes are kept. It changes nothing on the board.
 
 The screen does not know what any setting means. It shows them under the names the board gives them.
 
+## Filling the lineup from a plan
+
+Give the screen a device that follows a plan, and the lineup shows the next occasion with **Fill from the
+plan**. That shows, for each position the plan has someone down for, the profile that would be put on: that
+person's usual profile for the part the position stands for. Someone down for two positions gets two. Nothing
+changes until **Use this lineup** is pressed, and nothing is sent to the board by either.
+
+- A part stands for the positions listed on its page, **On the plan as**. With none listed, a position with
+  the same name as the part is taken to be it.
+- A person is who the plan says once that is chosen on their page. Until then, someone on the plan with the
+  same name is taken to be them.
+- A profile already on for that person and part is kept, so a guitar swapped in by hand stays. So does where
+  each profile is headed. What the plan does not have comes off.
+- Someone who has declined is left out. Anyone the screen could not place is listed with what is missing.
+
 ## How the team is written
 
 The team is one document, named `team`.
 
-| Field    | What it holds                                                                                                                     |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `kind`   | Always `team`.                                                                                                                    |
-| `parts`  | The tree: each part has an `id`, a `name`, and `parts` inside it.                                                                 |
-| `people` | Each has an `id` and a `name`, and may have `usual`: part id to the name of the profile document.                                 |
-| `queue`  | Who is on: each entry is a `profile` (its document's name) and the `inputs` and `ears` it is headed for, as two lists of numbers. |
+| Field    | What it holds                                                                                                                                                    |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`   | Always `team`.                                                                                                                                                   |
+| `parts`  | The tree: each part has an `id`, a `name`, and `parts` inside it. It may have `positions`: the positions on a plan it stands for.                                |
+| `people` | Each has an `id` and a `name`, and may have `usual`: part id to the name of the profile document. It may have `plan`: what a plan's keeper knows this person by. |
+| `queue`  | Who is on: each entry is a `profile` (its document's name) and the `inputs` and `ears` it is headed for, as two lists of numbers.                                |
 
 Ids are made by the screen and never change. Renaming a part or a person changes nothing else.
 
