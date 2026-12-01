@@ -69,6 +69,10 @@
           "type": "string",
           "maxLength": 80
         },
+        "edited": {
+          "description": "True when this version was made by changing values by hand, or by copying them from somewhere else, and was not read from the board as it is.",
+          "type": "boolean"
+        },
         "values": {
           "$ref": "#/$defs/values"
         },

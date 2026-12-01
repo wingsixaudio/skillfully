@@ -31,6 +31,10 @@
   // With room, every group of a profile's settings is open to begin with.
   const desk = matchMedia("(min-width: 1100px)");
   const opened = new Map();
+  // What has been changed by hand in a profile and not kept yet: profile -> setting's name -> its new value.
+  const edits = new Map();
+  // Settings copied from one input, bus or section, to be put down on another of the same kind.
+  let clip = null;
   let me = null, abilities = [], plugins = [], device = "";
   // What is selected: nothing, a part, a person, a profile, or a profile being made.
   let sel = { type: "none", id: "" };
@@ -693,6 +697,14 @@
       $("makeRead").disabled = !groups.length;
     });
   }
+  for (const [button, on] of [["makeAll", true], ["makeNone", false]]) {
+    $(button).onclick = () => {
+      for (const box of $("makeGroups").querySelectorAll("input")) {
+        box.checked = on;
+        choice.set(box.value, on);
+      }
+    };
+  }
   $("makeRead").onclick = async () => {
     const at = makingAt();
     const name = $("makeName").value.trim();
@@ -746,9 +758,9 @@
     $("usualBox").hidden = !editable || !placed;
     $("usual").checked = placed && T.usual(team(), profiles(), doc.person, doc.part) === id;
     $("oneRead").textContent =
-      `Read ${when(v.at)} from ${numbersSaid(from)}${v.label ? `, ${v.label}` : ""}. ${
-        count(total, "setting", "settings")
-      }` +
+      `${v.edited ? "Changed by hand" : "Read"} ${when(v.at)}${v.edited ? ", after being read" : ""} from ${
+        numbersSaid(from)
+      }${v.label ? `, ${v.label}` : ""}. ${count(total, "setting", "settings")}` +
       (out.size ? `, ${out.size} not put back.` : ".") +
       (v.missing ? " Part of what it kept could not be found, so this is not all of it." : "");
     $("againBox").hidden = !editable;
@@ -771,8 +783,97 @@
       ($("remove").textContent = "Remove profile"), ($("remove").dataset.for = id);
     }
 
+    // What it holds, with whatever has been changed by hand and not kept yet.
+    const pending = editable ? T.changed(v.values, Object.fromEntries(edits.get(id) || [])) : {};
+    const holds = { ...v.values, ...pending };
+    const changes = Object.keys(pending).length;
+    $("editsBar").hidden = !changes;
+    $("editsSaid").textContent = `${
+      count(changes, "value", "values")
+    } changed here and not kept yet. Preview and Apply go by what was last saved.`;
+    $("editsSave").onclick = async () => {
+      const label = $("editsLabel").value.trim();
+      edits.delete(id);
+      $("editsLabel").value = "";
+      await saveProfile(nextVersion(doc, from, holds, label, true));
+    };
+    $("editsDrop").onclick = () => (edits.delete(id), drawProfile());
+    // Where each setting would go on the board, with the profile headed where the pickers say.
+    const headedTo = picked($("places"));
+    const keys = new Map();
+    const there = T.changesFor({ ...v, values: holds, left_out: [] }, KIND, headedTo, seats(id)).names;
+    for (const [key, name] of Object.entries(there)) keys.set(name, [...(keys.get(name) || []), key]);
+    const change = (name, value) => {
+      const mine = edits.get(id) || new Map();
+      mine.set(name, value);
+      edits.set(id, mine);
+      drawProfile();
+    };
+    /** A value, as something to press and change. A switch turns over. Anything else is typed. */
+    const valueCell = (s) => {
+      const cell = el("button", {
+        className: `value${s.name in pending ? " edited" : ""}`,
+        textContent: T.shown(s.value),
+        title: s.name in pending
+          ? `Changed here. Saved as ${T.shown(v.values[s.name])}.`
+          : "Press to change what the profile holds",
+        onclick: () => {
+          if (typeof s.value === "boolean") return change(s.name, !s.value);
+          const box = el("input", { className: "value", value: String(s.value) });
+          if (typeof s.value === "number") box.inputMode = "decimal";
+          box.setAttribute("aria-label", rowLabel(s));
+          let done = false;
+          const finish = (keep) => {
+            if (done) return;
+            done = true;
+            const value = keep ? T.typed(box.value, s.value) : undefined;
+            if (value === undefined || value === s.value) return void box.replaceWith(cell);
+            change(s.name, value);
+          };
+          box.onkeydown = (e) => {
+            if (e.key === "Enter") finish(true);
+            if (e.key === "Escape") finish(false);
+          };
+          box.onblur = () => finish(true);
+          cell.replaceWith(box);
+          box.select();
+        },
+      });
+      cell.dataset.name = s.name;
+      return cell;
+    };
+    /** Copy one group of an input, bus or section, or all of it, to be put down on another of its kind. */
+    const copy = (place, g = null) => {
+      clip = {
+        from: doc.name,
+        where: place.where,
+        sort: place.where === "sec" ? place.from.sort : "",
+        what: `${g ? g.title : "everything"} of ${placeTitle(place.where, place.from)}`,
+        values: T.lifted(holds, place.where, place.at, g ? g.id : null),
+      };
+      drawProfile();
+    };
+    const fits = (place) =>
+      clip && clip.where === place.where && (place.where !== "sec" || clip.sort === place.from.sort);
+    const paste = (place) => {
+      const mine = edits.get(id) || new Map();
+      for (const [name, value] of Object.entries(T.putDown(clip.values, place.where, place.at, from))) {
+        mine.set(name, value);
+      }
+      edits.set(id, mine);
+      drawProfile();
+    };
+    $("clipNote").hidden = !clip || !editable;
+    if (clip) {
+      const kind = clip.where === "in" ? "an input" : clip.where === "ear" ? "a bus" : `another ${clip.sort}`;
+      $("clipSaid").textContent = `Copied ${clip.what}, from ${clip.from}: ${
+        count(Object.keys(clip.values).length, "setting", "settings")
+      }. Paste puts them on ${kind} of this profile or any other.`;
+    }
+    $("clipDrop").onclick = () => ((clip = null), drawProfile());
+
     // Each input and bus it holds, and inside each the groups its settings came in, from their names alone.
-    const groupBox = (g) => {
+    const groupBox = (place) => (g) => {
       const left = g.settings.filter((s) => out.has(s.name)).length;
       const all = el("input", {
         type: "checkbox",
@@ -792,11 +893,15 @@
           disabled: !editable,
           onchange: () => leave([s.name], !box.checked),
         });
-        const label = rowLabel(s);
         return [
           box,
-          el("label", { htmlFor: box.id, textContent: label }),
-          el("span", { className: "value", textContent: T.shown(s.value) }),
+          el("label", {
+            htmlFor: box.id,
+            textContent: rowLabel(s),
+            // Where it lives on the board, by the hub's name for it.
+            title: (keys.get(s.name) || []).join(", ") || "Headed nowhere on the board as things are",
+          }),
+          editable ? valueCell(s) : el("span", { className: "value", textContent: T.shown(s.value) }),
         ];
       });
       const d = el(
@@ -817,20 +922,44 @@
               ? `${g.settings.length - left} of ${g.settings.length}`
               : String(g.settings.length),
           }),
+          editable
+            ? el("button", {
+              className: "small",
+              textContent: "Copy",
+              title: `Copy ${g.title} to put on another of its kind`,
+              onclick: (e) => (e.preventDefault(), copy(place, g)),
+            })
+            : null,
         ),
         el("div", { className: "settings" }, ...rows),
       );
       d.dataset.group = g.id;
       return d;
     };
+    const shown = T.sections(holds, from);
     $("groups").replaceChildren(
-      ...T.sections(v.values, from).flatMap((place) => {
-        const title = el("h3", { className: "place", textContent: placeTitle(place.where, place.from) });
+      ...shown.flatMap((place) => {
+        const title = el("h3", { className: "place grow", textContent: placeTitle(place.where, place.from) });
         if (place.where === "in") title.dataset.inputTitle = String(place.from);
         if (place.where === "ear") title.dataset.busTitle = String(place.from);
-        return [title, ...place.groups.map(groupBox)];
+        const head = el(
+          "div",
+          { className: "row placeRow" },
+          title,
+          editable
+            ? el("button", { className: "small", textContent: "Copy all", onclick: () => copy(place) })
+            : null,
+          editable && fits(place)
+            ? el("button", { className: "small paste", textContent: "Paste", onclick: () => paste(place) })
+            : null,
+        );
+        head.dataset.place = place.id;
+        return [head, ...place.groups.map(groupBox(place))];
       }),
     );
+    const every = shown.flatMap((place) => place.groups.map((g) => g.id));
+    $("openAll").onclick = () => (every.forEach((g) => opened.set(g, true)), drawProfile());
+    $("closeAll").onclick = () => (every.forEach((g) => opened.set(g, false)), drawProfile());
 
     const older = doc.versions.slice(1);
     $("olderCard").hidden = !older.length;
@@ -840,7 +969,9 @@
         { className: "row" },
         el("span", {
           className: "grow",
-          textContent: `${when(old.at)}, ${numbersSaid(T.places(old))}${old.label ? `, ${old.label}` : ""}`,
+          textContent: `${when(old.at)}, ${numbersSaid(T.places(old))}${old.edited ? ", by hand" : ""}${
+            old.label ? `, ${old.label}` : ""
+          }`,
         }),
         editable
           ? el("button", {
@@ -1166,13 +1297,15 @@
     return Object.keys(read).length ? T.withRemembered(read, v.values, at, T.known(team())) : null;
   }
   /** A profile with what was read as its newest version. What was not being put back stays that way. */
-  function nextVersion(doc, at, now, label) {
+  function nextVersion(doc, at, now, label, byHand = false) {
     const left = (doc.versions[0].left_out || []).filter((n) => n in now);
     return T.withVersion(doc, {
       at: new Date().toISOString(),
       ...(me ? { by: me.id } : {}),
       ...at,
       ...(label ? { label } : {}),
+      // One made by changing values here says so: it is not what the board had.
+      ...(byHand ? { edited: true } : {}),
       values: now,
       ...(left.length ? { left_out: left } : {}),
     });

@@ -505,6 +505,66 @@ Deno.test("a profile holds the bus they hear itself, and other sections of the b
   assert(!valid(doc({ ...only, sections: [{ sort: "f x", which: "3" }] })));
 });
 
+Deno.test("what a profile holds can be changed by hand, and copied from one place to another of its kind", () => {
+  const kept = {
+    "in/1/mute": false,
+    "in/1/own/eq/1g": "2.0",
+    "in/1/own/eq/2g": "-3.5",
+    "in/1/own/dyn/thr": "-12",
+    "in/1/ear/1/level": -6,
+    "in/1/ear/2/level": -8,
+    "in/2/own/eq/1g": "0.0",
+    "ear/1/strip/fader": -3,
+    "ear/1/own/eq/1g": "1.0",
+    "ear/1/of/person_a/part_b/1/level": -10,
+    "sec/1/par/time": "1.5",
+  };
+  // One group of one input, by names that leave out which input it is.
+  assertEquals(T.lifted(kept, "in", 1, "in/1/own/eq"), { "own/eq/1g": "2.0", "own/eq/2g": "-3.5" });
+  // The whole of an input, a bus and a section.
+  assertEquals(Object.keys(T.lifted(kept, "in", 1)), [
+    "mute",
+    "own/eq/1g",
+    "own/eq/2g",
+    "own/dyn/thr",
+    "ear/1/level",
+    "ear/2/level",
+  ]);
+  assertEquals(T.lifted(kept, "ear", 1), {
+    "strip/fader": -3,
+    "own/eq/1g": "1.0",
+    "of/person_a/part_b/1/level": -10,
+  });
+  assertEquals(T.lifted(kept, "sec", 1), { "par/time": "1.5" });
+  assertEquals(T.lifted(kept, "in", 3), {});
+
+  // Put down on the second input of a profile that has one bus: the send into a second bus has nowhere to go.
+  const places = { inputs: [7, 8], ears: [5], sections: [] };
+  assertEquals(T.putDown(T.lifted(kept, "in", 1), "in", 2, places), {
+    "in/2/mute": false,
+    "in/2/own/eq/1g": "2.0",
+    "in/2/own/eq/2g": "-3.5",
+    "in/2/own/dyn/thr": "-12",
+    "in/2/ear/1/level": -6,
+  });
+  assertEquals(T.putDown(T.lifted(kept, "ear", 1), "ear", 2, places)["ear/2/own/eq/1g"], "1.0");
+  assertEquals(T.putDown(T.lifted(kept, "sec", 1), "sec", 3, places), { "sec/3/par/time": "1.5" });
+  // Only what differs from what is held is a change. What it does not hold yet is new to it.
+  const wanted = T.putDown(T.lifted(kept, "in", 1, "in/1/own/eq"), "in", 2, places);
+  assertEquals(T.changed(kept, wanted), { "in/2/own/eq/1g": "2.0", "in/2/own/eq/2g": "-3.5" });
+  assertEquals(T.changed(kept, { "in/1/mute": false, "in/1/own/eq/1g": "2.0" }), {});
+
+  // A value typed in is the kind of thing the setting holds.
+  assertEquals([T.typed("-4.5", -3), T.typed(" 7 ", 0), T.typed("", 0), T.typed("loud", 0)], [
+    -4.5,
+    7,
+    undefined,
+    undefined,
+  ]);
+  assertEquals([T.typed(true, false), T.typed("true", false)], [true, undefined]);
+  assertEquals([T.typed("2.50", "2.0"), T.typed(3, "x"), T.typed("", "x")], ["2.50", "3", ""]);
+});
+
 Deno.test("a profile written when it held one input is read as one input and no buses", () => {
   const old = {
     kind: "profile",
