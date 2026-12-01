@@ -62,7 +62,8 @@ Ids are made by the screen and never change. Renaming a part or a person changes
 
 ## How a profile is written
 
-A profile is one document. Its name starts with `profile-`.
+A profile is one document, with a name that starts with `profile-`, and the pages of any version too big to be
+kept inside it.
 
 | Field      | What it holds                                                                         |
 | ---------- | ------------------------------------------------------------------------------------- |
@@ -74,7 +75,11 @@ A profile is one document. Its name starts with `profile-`.
 | `versions` | What was read, newest first, five at most. The first is the one in use.               |
 
 A version has `at` (when), `by` (who, as an ID), `inputs` and `ears` (the inputs and the buses it was read
-from, by number), an optional `label`, `values` and `left_out`.
+from, by number), an optional `label`, `left_out`, and either `values` or `pages`.
+
+`pages` is there in place of `values` when the profile would otherwise be more than one document can hold. It
+lists, in order, the names of documents that each have `kind` (always `values`), `profile` (the document they
+belong to) and `values`. Put together, they are the version's values. A page is written once and not changed.
 
 In `values` each setting is under a name that says which of the profile's inputs or buses it belongs to, by
 its place in those two lists and not by its number on the board:
@@ -100,7 +105,7 @@ by number.
 ## How the way back is written
 
 What the last recall of a profile changed is one document, named `undo-` and then the profile's document name.
-It has `kind` (always `undo`), `profile`, `at`, and `before`: each value that changed, by its full name on the
-board, and what it was. It is removed once it is undone.
+It has `kind` (always `undo`), `profile`, `at`, and `before` (or `pages`, in the same way as a version): each
+value that changed, by its full name on the board, and what it was. It is removed once it is undone.
 
 A profile holds only what a board reported. Do not write a setting into one that the board does not have.

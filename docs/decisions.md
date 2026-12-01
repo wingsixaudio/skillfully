@@ -839,8 +839,8 @@ large recall could push the profile past what a document holds, and where every 
 profile written before this is read as one input and no buses, and is written the new way the next time it is
 saved.
 
-A profile is one document, so one version of it is about sixty kilobytes at most: several whole channels of a
-large board and a mix, not ten channels of a drum kit. Reading more than fits is refused, and says so.
+A profile was one document, so one version of it was about sixty kilobytes at most: several whole channels of
+a large board and a mix, not ten channels of a drum kit. That limit is gone: see the pages below.
 
 **A level in somebody's ears is kept against the person it is a level of.** The send from another input into
 the bus a person hears was kept by that input's number, which is right only while the same thing is on that
@@ -865,6 +865,28 @@ and says which differ from what is saved, and one button keeps each of those as 
 against people only pays off if mixes are saved, and opening each profile to save it is the step that would be
 skipped after a rehearsal. A profile the board reports nothing for is not offered: nothing read is the board
 not answering, not every setting being gone, and saving that would keep an empty version.
+
+**A version too big for its profile's document is kept in pages.** A document is 64 KB at most, one channel of
+a large board is about eight, and a profile with a mix kept against people is more again. A drum kit did not
+fit at all, and a keyboard with a stereo mix kept two versions and not five. Now, while a profile is too big
+for one document, its biggest version is moved out into documents of its own, its pages, and the profile names
+them. A profile that fits is still one document. The way back from a large recall is kept the same way, so the
+largest recalls are no longer the ones with no undo.
+
+The other ways were to let documents be bigger, or to make every version a document of its own. Bigger
+documents make every save of a profile, such as unchecking one setting, send all of its versions again to
+everyone looking. A document for every version would use up the two hundred a screen may keep on small
+profiles that do not need it. Pages are written once and never changed, so only the small document that names
+them is sent again.
+
+Pages are kept before the document that names them, and let go only after a document that no longer names them
+has been kept, so the hub never holds a profile that names a page it does not have. If a page is missing all
+the same, the version is shown as it is with a note that part of it could not be found, and keeping the
+profile again leaves its pages named as they were.
+
+What this does not fix: every document of the screen is still sent to a page when it opens. A team with many
+large profiles would be better served by a page that asks for pages when it needs them, which the hub has no
+way to do yet.
 
 **Saves of one document are kept in the order they were asked for.** Keeping a document takes several steps on
 the disk. Two saves of the same document asked for one straight after the other could finish the wrong way

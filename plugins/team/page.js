@@ -40,7 +40,53 @@
   // A profile being made: the inputs and buses picked so far, and the groups checked or unchecked by hand.
   let making = { inputs: [], ears: [] };
   const choice = new Map();
+  // `docs` is each document as this page works with it: a profile has every version's values in it. As the
+  // hub keeps them, a version too big for its profile's document has its values in pages, documents of
+  // their own. `stored` is every document as kept, pages among them, and `held` is the pages the hub's
+  // copy of each document names.
   const docs = new Map(); // document id -> { doc, write }
+  const stored = new Map(); // document id -> { doc, write }
+  const held = new Map(); // document id -> names of its pages
+  const unsent = new Map(); // page name -> a page not yet kept by the hub
+  const isPage = (doc) => doc?.kind === "values";
+  const freshPage = () => {
+    const some = () => Math.random().toString(36).slice(2, 10);
+    return `page-${some()}${some()}`;
+  };
+  /** Work out again how a document looks to this page, from how it is kept. */
+  function show(id) {
+    const k = stored.get(id);
+    if (!k) return void docs.delete(id);
+    if (isPage(k.doc)) return;
+    docs.set(id, { doc: T.unpacked(T.current(k.doc), (name) => stored.get(name)?.doc), write: k.write });
+  }
+  /** Take in what the hub says a document is now, or that it is gone. */
+  function heard(id, doc, write) {
+    if (!doc) {
+      stored.delete(id);
+      held.delete(id);
+      return show(id);
+    }
+    stored.set(id, { doc, write });
+    // A page that arrives completes whatever names it, unless a newer change of that is on its way.
+    if (isPage(doc)) return void (sending.has(doc.profile) || show(doc.profile));
+    held.set(id, T.pageIds(doc));
+    show(id);
+  }
+  /** Stop keeping a page. */
+  function dropPage(name) {
+    stored.delete(name);
+    unsent.delete(name);
+    toHub({ type: "doc-remove", id: name, ref: ++ref });
+  }
+  /** Remove a document, and the pages it names with it. */
+  async function removeDoc(id) {
+    const done = await ask({ type: "doc-remove", id });
+    if (!done.ok) return done;
+    for (const name of held.get(id) || []) dropPage(name);
+    heard(id, null);
+    return done;
+  }
   const state = new Map(); // value name -> value, for the board in use
   const waiting = new Map(); // ref -> what to do with the answer
   let ref = 0;
@@ -81,17 +127,23 @@
    */
   const sending = new Map(); // document id -> { latest, done }
   function saveDoc(id, doc) {
-    docs.set(id, { doc, write: true });
+    const packed = T.packed(id, doc, freshPage);
+    docs.set(id, { doc: packed.whole, write: true });
+    stored.set(id, { doc: packed.kept, write: true });
+    for (const p of packed.pages) {
+      stored.set(p.id, { doc: p.doc, write: true });
+      unsent.set(p.id, p.doc);
+    }
     const busy = sending.get(id);
     if (busy) {
-      busy.latest = doc;
+      busy.latest = packed.kept;
       return busy.done;
     }
     const entry = { latest: undefined, done: null };
     entry.done = (async () => {
-      let now = doc, last;
+      let now = packed.kept, last;
       for (;;) {
-        last = await ask({ type: "doc-put", id, doc: now });
+        last = await put(id, now);
         if (!last.ok || entry.latest === undefined) break;
         now = entry.latest;
         entry.latest = undefined;
@@ -102,6 +154,25 @@
     })();
     sending.set(id, entry);
     return entry.done;
+  }
+  /**
+   * Send one document to be kept. Its new pages go first, so that the hub never holds a document that names
+   * a page it does not have, and the pages it no longer names are let go after.
+   */
+  async function put(id, doc) {
+    const names = T.pageIds(doc);
+    for (const name of names) {
+      if (!unsent.has(name)) continue;
+      const done = await ask({ type: "doc-put", id: name, doc: unsent.get(name) });
+      if (!done.ok) return done;
+      unsent.delete(name);
+    }
+    const last = await ask({ type: "doc-put", id, doc });
+    if (last.ok) {
+      for (const name of held.get(id) || []) if (!names.includes(name)) dropPage(name);
+      held.set(id, names);
+    }
+    return last;
   }
   /** Keep the team, and draw what depends on it again. */
   function saveTeam(next) {
@@ -489,14 +560,7 @@
         values: T.capture(state, KIND, at, kinds, seats()),
       }],
     };
-    if (!T.fits(doc)) {
-      return say(
-        `Not saved: ${
-          count(Object.keys(doc.versions[0].values).length, "setting is", "settings are")
-        } more than one profile can keep. Read fewer inputs, or uncheck a group.`,
-      );
-    }
-    const id = T.slug(name, [...docs.keys()]);
+    const id = T.slug(name, [...stored.keys()]);
     const done = await saveDoc(id, doc);
     if (!done.ok) return say(`Save failed: ${done.message || "the hub refused it."}`);
     select("profile", id);
@@ -532,7 +596,8 @@
       `Read ${when(v.at)} from ${numbersSaid(from)}${v.label ? `, ${v.label}` : ""}. ${
         count(total, "setting", "settings")
       }` +
-      (out.size ? `, ${out.size} not put back.` : ".");
+      (out.size ? `, ${out.size} not put back.` : ".") +
+      (v.missing ? " Part of what it kept could not be found, so this is not all of it." : "");
     $("againBox").hidden = !editable;
     $("removeRow").hidden = !editable;
     $("settingsHelp").hidden = !editable;
@@ -753,12 +818,11 @@
     const done = T.outcome(answer, Object.fromEntries(changes.map((c) => [c.key, c.name])), at);
     if (Object.keys(done.before).length) {
       const undo = { kind: "undo", profile: id, at: new Date().toISOString(), before: done.before };
-      const kept = T.fits(undo) && (await saveDoc(undoId(id), undo)).ok;
-      if (kept) done.undo = undo;
+      if ((await saveDoc(undoId(id), undo)).ok) done.undo = undo;
       else {
         // An earlier way back would put the wrong things back now.
         done.lost = true;
-        if (docs.delete(undoId(id))) ask({ type: "doc-remove", id: undoId(id) });
+        if (stored.has(undoId(id))) removeDoc(undoId(id));
       }
     }
     return { done };
@@ -768,8 +832,7 @@
     if (!undo) return { done: { set: 0, refused: [] } };
     const answer = await send(undo.before);
     if (!answer.ok) return { failed: refusal(answer) };
-    docs.delete(undoId(id));
-    await ask({ type: "doc-remove", id: undoId(id) });
+    await removeDoc(undoId(id));
     return { done: T.outcome(answer) };
   }
   const heldNote = (held, id) =>
@@ -887,7 +950,7 @@
       className: "note warn",
       id: "undoLost",
       textContent:
-        "No undo for this one: more changed than can be kept as a way back. Earlier versions of the profile are still here.",
+        "No undo for this one: the way back could not be kept. Earlier versions of the profile are still here.",
     });
   async function applyOne(id, at, changes) {
     const out = $("previewOut");
@@ -985,7 +1048,6 @@
         );
       }
       const label = el("input", { maxLength: 80, placeholder: "Christmas set", id: "againLabel" });
-      const said = el("span", { className: "dim grow" });
       out.replaceChildren(
         el("div", {
           id: "againSummary",
@@ -1007,15 +1069,10 @@
             textContent: "Save as new version",
             onclick: async () => {
               const next = nextVersion(doc, at, now, label.value.trim());
-              if (!T.fits(next)) {
-                return void (said.textContent =
-                  "Not saved: this is more than one profile can keep. Uncheck a group and read again.");
-              }
               out.hidden = true;
               await saveProfile(next);
             },
           }),
-          said,
         ),
       );
     });
@@ -1027,13 +1084,12 @@
       return void ($("remove").textContent = "Confirm remove");
     }
     const id = sel.id;
-    const done = await ask({ type: "doc-remove", id });
+    const done = await removeDoc(id);
     if (!done.ok) {
       return void ($("oneSaid").textContent = `Remove failed: ${done.message || "the hub refused it."}`);
     }
-    docs.delete(id);
     // Its way back goes with it.
-    if (docs.delete(undoId(id))) ask({ type: "doc-remove", id: undoId(id) });
+    if (docs.has(undoId(id))) removeDoc(undoId(id));
     sel = { type: "none", id: "" };
     // It is taken off the lineup with it.
     if (team().queue.some((q) => q.profile === id)) {
@@ -1237,10 +1293,6 @@
       const doc = docs.get(d.profile)?.doc;
       if (!doc) continue;
       const next = nextVersion(doc, d.at, d.now, label);
-      if (!T.fits(next)) {
-        result(d.profile, "Not saved: this is more than one profile can keep.");
-        continue;
-      }
       const done = await saveDoc(d.profile, next);
       if (done.ok) saved++;
       result(
@@ -1279,7 +1331,7 @@
         r.profile,
         `Set ${count(done.done.set, "setting", "settings")}` +
           (done.done.refused.length ? `, ${done.done.refused.length} refused.` : ".") +
-          (done.done.lost ? " No undo: too much changed to keep a way back." : ""),
+          (done.done.lost ? " No undo: the way back could not be kept." : ""),
       );
     }
     out.replaceChildren(
@@ -1348,15 +1400,26 @@
       }
     }
     if (m.type === "docs" && m.ok) {
+      // What this page is in the middle of keeping is newer here than at the hub, so it stays as it is here.
+      const mine = [...sending.keys()].map((id) => [id, stored.get(id), docs.get(id)]);
       docs.clear();
-      for (const d of m.docs || []) docs.set(d.id, { doc: T.current(d.doc), write: d.write });
+      stored.clear();
+      held.clear();
+      // Pages first, so that each document that names some finds them there.
+      const all = m.docs || [];
+      for (const d of all) if (isPage(d.doc)) heard(d.id, d.doc, d.write);
+      for (const [name, doc] of unsent) stored.set(name, { doc, write: true });
+      for (const d of all) if (!isPage(d.doc)) heard(d.id, d.doc, d.write);
+      for (const [id, kept, shown] of mine) {
+        if (kept) stored.set(id, kept);
+        if (shown) docs.set(id, shown);
+      }
       draw();
     }
     if (m.type === "doc") {
       // A document as this page last changed it is newer than an echo of an earlier save still on its way.
       if (sending.has(m.id)) return;
-      if (m.gone) docs.delete(m.id);
-      else docs.set(m.id, { doc: T.current(m.doc), write: m.write });
+      heard(m.id, m.gone ? null : m.doc, m.write);
       // Someone else changed it. What this person is in the middle of typing is left alone.
       if (!["INPUT", "SELECT"].includes(document.activeElement?.tagName)) draw();
     }

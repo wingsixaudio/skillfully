@@ -431,7 +431,7 @@ Deno.test("a profile written when it held one input is read as one input and no 
   assertEquals(T.current({ kind: "team", parts: [] }), { kind: "team", parts: [] });
 });
 
-Deno.test("reading again shows what differs, and a profile keeps five versions that fit in a document", () => {
+Deno.test("reading again shows what differs, and a profile keeps its five newest versions", () => {
   const was = {
     "in/1/mute": false,
     "in/1/fader": -5,
@@ -454,27 +454,115 @@ Deno.test("reading again shows what differs, and a profile keeps five versions t
     profile = T.withVersion(profile, { at: `v${i}`, inputs: [1], ears: [], values: {} });
   }
   assertEquals(profile.versions.map((v) => v.at), ["v7", "v6", "v5", "v4", "v3"]);
-  // A whole channel is a few kilobytes. Ones too big to keep five of are kept as many as fit, newest first.
-  const big = Object.fromEntries(
-    Array.from({ length: 900 }, (_, i) => [`in/1/own/group/setting-${i}`, "x".repeat(20)]),
-  );
-  let heavy: { versions: { at: string }[] } = { versions: [] };
-  for (let i = 1; i <= 4; i++) {
-    heavy = T.withVersion(heavy, { at: `v${i}`, inputs: [1], ears: [], values: big });
-  }
-  assert(heavy.versions.length < 4 && heavy.versions[0].at === "v4");
-  assert(new TextEncoder().encode(JSON.stringify(heavy)).length < 64 * 1024);
-  // One version that is too big by itself is not something a profile can keep, and the page is told so.
-  assert(T.fits(heavy));
-  const huge = Object.fromEntries(
-    Array.from({ length: 2500 }, (_, i) => [`in/1/own/group/setting-${i}`, "x".repeat(20)]),
-  );
-  assert(!T.fits(T.withVersion({ versions: [] }, { at: "v", inputs: [1], ears: [], values: huge })));
 
   assertEquals(T.slug("Sam's Telecaster!"), "profile-sam-s-telecaster");
   assertEquals(T.slug("Kit", ["profile-kit", "profile-kit-2"]), "profile-kit-3");
   assertEquals(T.slug("???"), "profile-unnamed");
   assert(/^[a-z0-9-]{1,59}$/.test(T.slug("x".repeat(200))), "and there is room for undo- before it");
+});
+
+Deno.test("a version too big for one document is kept in pages, and read back whole", () => {
+  const bytes = (doc: unknown) => new TextEncoder().encode(JSON.stringify(doc)).length;
+  const names = (() => {
+    let n = 0;
+    return () => `page-${++n}`;
+  })();
+  type Version = { at: string; values?: Record<string, unknown>; pages?: string[]; missing?: boolean };
+  type Kept = {
+    kept: { versions: Version[] };
+    whole: { versions: Version[] };
+    pages: { id: string; doc: { kind: string; profile: string; values: Record<string, unknown> } }[];
+  };
+  // One channel of a large board is a few hundred settings. Ten of them are far more than a document holds.
+  const channels = (count: number, text: string) =>
+    Object.fromEntries(
+      Array.from({ length: count * 300 }, (_, i) => [`in/${1 + (i % count)}/own/group/setting-${i}`, text]),
+    );
+  const version = (at: string, values: Record<string, unknown>) => ({ at, inputs: [1], ears: [], values });
+  const small = {
+    kind: "profile",
+    name: "Vocal",
+    device: "board",
+    versions: [version("v1", channels(1, "-3.5"))],
+  };
+  // A profile that fits is one document, as it always was.
+  const one: Kept = T.packed("profile-vocal", small, names);
+  assertEquals([one.kept, one.whole, one.pages], [small, small, []]);
+  assertEquals(T.pageIds(one.kept), []);
+
+  const kit = {
+    kind: "profile",
+    name: "Kit",
+    device: "board",
+    versions: [version("v2", channels(10, "-12.5")), version("v1", channels(1, "0.0"))],
+  };
+  assert(bytes(kit) > 64 * 1024);
+  const big: Kept = T.packed("profile-kit", kit, names);
+  // The big version is moved out, in as many pages as it takes. The small one stays where it was.
+  assert(big.pages.length >= 2, String(big.pages.length));
+  assertEquals(big.kept.versions.map((v) => [v.at, "values" in v, v.pages?.length ?? 0]), [
+    ["v2", false, big.pages.length],
+    ["v1", true, 0],
+  ]);
+  assertEquals(T.pageIds(big.kept), big.pages.map((p) => p.id));
+  // Every document it writes is one the hub takes, and one the schema takes.
+  for (const doc of [big.kept, ...big.pages.map((p) => p.doc)]) {
+    assert(bytes(doc) < 64 * 1024, String(bytes(doc)));
+    assert(valid(doc), JSON.stringify(valid.errors));
+  }
+  assertEquals(big.pages[0].doc, { kind: "values", profile: "profile-kit", values: big.pages[0].doc.values });
+  // The page goes on with every value in it, and the names of the pages they are kept in.
+  assertEquals(big.whole.versions[0].values, kit.versions[0].values);
+  assertEquals(big.whole.versions[0].pages, T.pageIds(big.kept));
+
+  // Read back, it is whole again.
+  const shelf = new Map(big.pages.map((p) => [p.id, p.doc]));
+  const back = T.unpacked(big.kept, (id: string) => shelf.get(id));
+  assertEquals(back, big.whole);
+  assertEquals(Object.keys(back.versions[0].values).length, 3000);
+  // Kept again with a version added, what is already in pages is not written again.
+  const more = T.withVersion(back, version("v3", channels(1, "1.0")));
+  const again: Kept = T.packed("profile-kit", more, names);
+  assertEquals(again.pages, []);
+  assertEquals(again.kept.versions.map((v) => [v.at, "values" in v]), [["v3", true], ["v2", false], [
+    "v1",
+    true,
+  ]]);
+  // Five big versions are five sets of pages, and the profile's own document stays small.
+  let grown = back;
+  for (let i = 3; i <= 9; i++) {
+    grown = T.packed("profile-kit", T.withVersion(grown, version(`v${i}`, channels(10, "x"))), names).whole;
+  }
+  const full: Kept = T.packed("profile-kit", grown, names);
+  assertEquals(full.kept.versions.map((v) => "values" in v), [false, false, false, false, false]);
+  assert(bytes(full.kept) < 4096 && valid(full.kept), JSON.stringify(valid.errors));
+
+  // A page that is not there leaves a version short, and it says so. Kept again, it still names its pages:
+  // what is missing is not written over with less.
+  shelf.delete(big.pages[1].id);
+  const short = T.unpacked(big.kept, (id: string) => shelf.get(id));
+  assert(short.versions[0].missing === true && Object.keys(short.versions[0].values).length < 3000);
+  assert(!("missing" in short.versions[1]));
+  assertEquals(T.packed("profile-kit", short, names).kept, big.kept);
+
+  // The way back from a big recall is kept the same way.
+  const before = Object.fromEntries(
+    Array.from({ length: 2500 }, (_, i) => [`console/input/${i}/own/group/setting`, "x".repeat(12)]),
+  );
+  const undo = { kind: "undo", profile: "profile-kit", at: "x", before };
+  const way = T.packed("undo-profile-kit", undo, names);
+  assert(way.pages.length >= 2 && !("before" in way.kept) && valid(way.kept), JSON.stringify(valid.errors));
+  assertEquals(way.pages[0].doc.profile, "undo-profile-kit");
+  const ways = new Map<string, unknown>(way.pages.map((p: { id: string; doc: unknown }) => [p.id, p.doc]));
+  assertEquals(T.unpacked(way.kept, (id: string) => ways.get(id)).before, before);
+  const little = { kind: "undo", profile: "profile-kit", at: "x", before: { "console/input/1/mute": true } };
+  assertEquals(T.packed("undo-profile-kit", little, names), { kept: little, whole: little, pages: [] });
+  // The team's document, and anything that is not one of these, is kept as it is.
+  assertEquals(T.packed("team", { kind: "team", parts: [] }, names).kept, { kind: "team", parts: [] });
+  assertEquals(T.unpacked({ kind: "team", parts: [] }, () => undefined), { kind: "team", parts: [] });
+  // A version says where its values are one way or the other, never both and never neither.
+  assert(!valid({ ...small, versions: [{ at: "x", inputs: [1], ears: [] }] }));
+  assert(!valid({ ...small, versions: [{ at: "x", inputs: [1], ears: [], values: {}, pages: ["page-1"] }] }));
 });
 
 Deno.test("what the hub answers is sorted for a person: before anything is sent, and after", () => {

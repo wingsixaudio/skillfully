@@ -18,10 +18,12 @@
 //
 // This file does not know what any setting means. It groups them the way their names already do.
 (() => {
-  /** How many saved versions a profile keeps. A document can be 64 KB, and a whole channel is about 7. */
+  /** How many saved versions a profile keeps. */
   const MOST_VERSIONS = 5;
-  /** Room left for the rest of a document after its versions. */
+  /** How big a document this file writes can be. The hub takes 64 KB. */
   const DOCUMENT_ROOM = 60_000;
+  /** How much of a version goes in one page, when the version is too big for its profile's document. */
+  const PAGE_ROOM = 48_000;
   /** The groups with shared names, in the order they are shown. The board's own come after, by name. */
   const SHARED = ["strip", "bus", "ears", "preamp"];
   const TITLES = { strip: "Mute and fader", bus: "Sends", ears: "Sends into the ears", preamp: "Preamp" };
@@ -323,14 +325,111 @@
     return id;
   }
 
-  /** Whether a profile is small enough to be kept as one document. */
+  /** Whether a document is small enough to be kept. */
   const fits = (doc) => size(doc) <= DOCUMENT_ROOM;
 
-  /** A profile with one more version, newest first. The oldest go when there are too many or it is too big. */
+  /** A profile with one more version, newest first. The oldest go when there are too many. */
   function withVersion(profile, version) {
-    const next = { ...profile, versions: [version, ...(profile.versions || [])].slice(0, MOST_VERSIONS) };
-    while (next.versions.length > 1 && !fits(next)) next.versions = next.versions.slice(0, -1);
-    return next;
+    return { ...profile, versions: [version, ...(profile.versions || [])].slice(0, MOST_VERSIONS) };
+  }
+
+  // --- Pages ---
+  // A document can be 64 KB, and one channel of a large board is about 8. So a version that is too big to be
+  // kept inside its profile's document has its values in documents of their own, its pages, and the profile
+  // names them. The rest of this file, and the page, only ever see a profile with every value in it:
+  // `unpacked` is how one is read, and `packed` is how one is kept.
+
+  /** The names of the pages a profile, or the way back from a recall, keeps its values in. */
+  function pageIds(doc) {
+    if (!doc) return [];
+    if (doc.kind === "undo") return [...(doc.pages || [])];
+    return doc.kind === "profile" ? (doc.versions || []).flatMap((v) => v.pages || []) : [];
+  }
+
+  /**
+   * A profile, or a way back, as it is worked with: every value in it. `page(name)` finds a page. What has
+   * pages keeps their names, so that keeping it again does not write them again. If a page is not there,
+   * what should have been in it is not, and `missing` says so.
+   */
+  function unpacked(doc, page) {
+    const gather = (ids) => {
+      const values = {};
+      let missing = false;
+      for (const id of ids) {
+        const found = page(id);
+        if (found && found.kind === "values" && found.values) Object.assign(values, found.values);
+        else missing = true;
+      }
+      return [values, missing ? { missing: true } : {}];
+    };
+    if (doc && doc.kind === "undo" && doc.pages) {
+      const [before, missing] = gather(doc.pages);
+      return { ...doc, before, ...missing };
+    }
+    if (!doc || doc.kind !== "profile") return doc;
+    return {
+      ...doc,
+      versions: (doc.versions || []).map((v) => {
+        if (!v.pages) return v;
+        const [values, missing] = gather(v.pages);
+        return { ...v, values, ...missing };
+      }),
+    };
+  }
+
+  /**
+   * A profile, or a way back, as it is kept. While it is too big for one document, its biggest version
+   * that still has its values inside is moved out into pages. A version that already has pages is left in
+   * them. `fresh()` gives a name for a new page.
+   *
+   * `kept` is the document to keep. `pages` is the new pages, `{ id, doc }` each, which are to be kept
+   * before it, so that nothing ever names a page that is not there. `whole` is the same document with
+   * every value in it and its pages named, for the page to go on working with.
+   */
+  function packed(id, doc, fresh) {
+    const pages = [];
+    const split = (values) => {
+      const ids = [];
+      let part = {}, used = 0;
+      const turn = () => {
+        if (!used) return;
+        const name = fresh();
+        pages.push({ id: name, doc: { kind: "values", profile: id, values: part } });
+        ids.push(name);
+        [part, used] = [{}, 0];
+      };
+      for (const [name, value] of Object.entries(values)) {
+        const cost = size({ [name]: value });
+        if (used + cost > PAGE_ROOM) turn();
+        part[name] = value;
+        used += cost;
+      }
+      turn();
+      return ids;
+    };
+    if (doc && doc.kind === "undo") {
+      const { missing: _, ...whole } = doc;
+      const { before, ...rest } = whole;
+      if (whole.pages) return { kept: rest, whole, pages };
+      if (fits(whole)) return { kept: whole, whole, pages };
+      const ids = split(before);
+      return { kept: { ...rest, pages: ids }, whole: { ...whole, pages: ids }, pages };
+    }
+    if (!doc || doc.kind !== "profile") return { kept: doc, whole: doc, pages };
+    const all = (doc.versions || []).map(({ missing: _, ...v }) => v);
+    const bare = ({ values: _, ...v }) => v;
+    const out = all.map((v) => (v.pages ? bare(v) : v));
+    while (!fits({ ...doc, versions: out })) {
+      let at = -1, most = -1;
+      out.forEach((v, i) => {
+        if (v.values && size(v.values) > most) [at, most] = [i, size(v.values)];
+      });
+      if (at < 0) break;
+      const ids = split(out[at].values);
+      all[at] = { ...all[at], pages: ids };
+      out[at] = { ...bare(out[at]), pages: ids };
+    }
+    return { kept: { ...doc, versions: out }, whole: { ...doc, versions: all }, pages };
   }
 
   /**
@@ -424,8 +523,10 @@
     changesFor,
     differences,
     slug,
-    fits,
     withVersion,
+    pageIds,
+    unpacked,
+    packed,
     current,
     preview,
     outcome,
