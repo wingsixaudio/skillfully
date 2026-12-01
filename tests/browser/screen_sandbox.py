@@ -2055,7 +2055,7 @@ async def main():
                     addEventListener('message', function on(e) {
                         if (e.data?.type !== 'docs' || e.data.ref !== ref) return;
                         removeEventListener('message', on);
-                        done(e.data.docs.map((d) => [d.id, d.doc.kind, d.doc.profile || '', new TextEncoder().encode(JSON.stringify(d.doc)).length]));
+                        done(e.data.docs.map((d) => [d.id, d.doc.kind, d.doc.profile || '', new TextEncoder().encode(JSON.stringify(d.doc)).length, (d.doc.versions || []).length]));
                     });
                     parent.postMessage({ type: 'docs', ref }, '*');
                 })""")
@@ -2075,11 +2075,19 @@ async def main():
             await tf.locator("#againLabel").fill("Second"); await tf.locator("#againSave").click()
             await tf.locator("#oneRead", has_text="Second").wait_for()
             await tf.locator("#older .row").wait_for()
+            # The page shows the new version at once and the hub is told behind it. Asking the hub for
+            # everything makes the page read it all again, which may be before the hub has the new version.
             held = await kept()
+            read = await tf.locator("#oneRead").inner_text()
+            check("reading everything again while a save is on its way does not put the page back to what the hub had", "Second" in read and await tf.locator("#older .row").count() == 1, read)
+            for _ in range(100):
+                if any(d[0] == "profile-everything" and d[4] == 2 for d in held): break
+                await owner.wait_for_timeout(100); held = await kept()
             mine = [d for d in held if d[0] == "profile-everything" or d[2] == "profile-everything"]
             pages = [d for d in mine if d[1] == "values"]
-            check("two versions of it are more than one document holds, so the hub keeps it in pages, each within what a document can be", len(pages) >= 1 and sum(d[3] for d in mine) > 64 * 1024 and all(d[3] < 64 * 1024 for d in held), str(mine))
-            # Asking the hub for the documents made the page read all of them again, pages and all.
+            check("two versions of it are more than one document holds, so the hub keeps it in pages, each within what a document can be", len(pages) >= 1 and sum(d[3] for d in mine) > 64 * 1024 and all(d[3] < 64 * 1024 for d in held) and any(d[0] == "profile-everything" and d[4] == 2 for d in mine), str(mine))
+            # Read again now that the hub has all of it: this time the page shows the hub's own copy.
+            await kept()
             await tf.locator("#oneRead", has_text="1768 settings").wait_for()
             read = await tf.locator("#oneRead").inner_text()
             check("read back from the hub, the profile is whole", "Second" in read and "could not be found" not in read and await tf.locator("#older .row").count() == 1, read)

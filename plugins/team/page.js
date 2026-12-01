@@ -1400,13 +1400,20 @@
       }
     }
     if (m.type === "docs" && m.ok) {
+      // What this page is in the middle of keeping is newer here than at the hub, so it stays as it is here.
+      const mine = [...sending.keys()].map((id) => [id, stored.get(id), docs.get(id)]);
       docs.clear();
       stored.clear();
       held.clear();
       // Pages first, so that each document that names some finds them there.
       const all = m.docs || [];
       for (const d of all) if (isPage(d.doc)) heard(d.id, d.doc, d.write);
+      for (const [name, doc] of unsent) stored.set(name, { doc, write: true });
       for (const d of all) if (!isPage(d.doc)) heard(d.id, d.doc, d.write);
+      for (const [id, kept, shown] of mine) {
+        if (kept) stored.set(id, kept);
+        if (shown) docs.set(id, shown);
+      }
       draw();
     }
     if (m.type === "doc") {
