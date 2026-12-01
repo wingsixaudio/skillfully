@@ -817,6 +817,20 @@ was kept with its profile so the whole of it can be undone.
 People are names in the team document for now. They become the hub's accounts, and positions on a plan become
 parts, when the lineup is proposed from a plan.
 
+**What a profile holds can be changed by hand, and that is a version like any other.** A value is typed over
+or a switch turned, or settings are copied from an input, a bus or a section and pasted on another of the same
+kind. Either way the changes wait, marked, until they are kept as a new version or dropped. So the version
+before is still there to go back to, one version is spent however many values were changed, and Preview and
+Apply only ever go by something that was saved. A version made this way says so, because everything else a
+profile holds is what a board really had.
+
+The screen does not know what a setting means, so it holds a typed value to the kind of thing that was there:
+a number stays a number, and the board's own settings stay words written the board's way. Whether the board
+will take it is found out where it always is, in the preview.
+
+There is no button to send one value to the board. Preview already shows exactly what differs, and Apply sends
+exactly that, with the same checks and the same way back.
+
 **A plan proposes the lineup, and a person accepts it.** A plan says someone is down for a position. The Team
 screen has people with profiles for parts. So a part says which positions it stands for, and a person says who
 on the plan they are, and then each position that is filled is that person's usual profile for that part.

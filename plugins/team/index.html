@@ -309,16 +309,48 @@
     .planned .miss {
       color: var(--dim);
     }
-    h3.place,
+    .placeRow,
     .changes .place {
       grid-column: 1 / -1;
-      font-size: 13px;
-      font-weight: 600;
       margin: 8px 0 0;
     }
-    h3.place:first-child,
+    h3.place,
+    .changes .place {
+      font-size: 13px;
+      font-weight: 600;
+    }
+    h3.place {
+      margin: 0;
+    }
+    .placeRow:first-child,
     .changes .place:first-child {
       margin-top: 0;
+    }
+    button.small {
+      min-height: 30px;
+      padding: 2px 10px;
+      font-size: 13px;
+    }
+    /* A value that can be changed by hand: it looks like the value, and is pressed to change it. */
+    button.value {
+      background: none;
+      color: inherit;
+      padding: 2px 6px;
+      min-height: 30px;
+      justify-self: end;
+    }
+    button.value:hover {
+      background: var(--rail);
+    }
+    .settings .edited {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .settings input.value {
+      width: 9em;
+      min-height: 30px;
+      padding: 2px 6px;
+      justify-self: end;
     }
 
     #middle {
@@ -543,7 +575,11 @@
             ></div>
           </div>
           <div class="stack">
-            <div class="dim">Keep these groups of settings</div>
+            <div class="row">
+              <span class="dim grow">Keep these groups of settings</span>
+              <button class="small" id="makeAll">Check all</button>
+              <button class="small" id="makeNone">Uncheck all</button>
+            </div>
             <div id="makeGroups"></div>
           </div>
           <div class="row">
@@ -589,9 +625,30 @@
           </div>
 
           <div class="card" id="settingsCard">
-            <h2>Settings</h2>
+            <div class="row">
+              <h2 class="grow">Settings</h2>
+              <button class="small" id="openAll">Open all</button>
+              <button class="small" id="closeAll">Close all</button>
+            </div>
             <div class="dim" id="settingsHelp">
-              A setting that is unchecked is kept and shown here, and is not put back on the board.
+              A setting that is unchecked is kept and shown here, and is not put back on the board. Press a
+              value to change what the profile holds.
+            </div>
+            <div class="note" id="editsBar" hidden>
+              <div id="editsSaid"></div>
+              <label class="field">Label, to tell this version from the others
+                <input id="editsLabel" maxlength="80" placeholder="Brighter top end">
+              </label>
+              <div class="row">
+                <button class="main" id="editsSave">Save as new version</button>
+                <button id="editsDrop">Discard</button>
+              </div>
+            </div>
+            <div class="note" id="clipNote" hidden>
+              <div class="row">
+                <span class="grow" id="clipSaid"></span>
+                <button class="small" id="clipDrop">Forget</button>
+              </div>
             </div>
             <div id="groups"></div>
           </div>
