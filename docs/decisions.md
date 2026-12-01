@@ -941,9 +941,19 @@ has been kept, so the hub never holds a profile that names a page it does not ha
 the same, the version is shown as it is with a note that part of it could not be found, and keeping the
 profile again leaves its pages named as they were.
 
-What this does not fix: every document of the screen is still sent to a page when it opens. A team with many
-large profiles would be better served by a page that asks for pages when it needs them, which the hub has no
-way to do yet.
+**The Team screen asks for a profile's pages when it is about to use them.** Opening the screen used to bring
+every document it keeps, pages and all. It now takes the names, then every document that is not a page, a few
+at a time, and a profile's pages when that profile is opened, previewed, compared or undone. The tree and the
+lineup need only what a profile's own document says: its name, whose it is, and what each version was read
+from. A page is written once under a name of its own, so one that has arrived is never asked for again. Until
+every page a profile names is here, the profile shows as loading and nothing on it can be pressed, and nothing
+is sent to the board from part of a profile. Saving one is safe either way, because a version that is in pages
+is kept by their names and not written again. A profile small enough to be one document is unchanged: it
+arrives whole with the rest.
+
+What this does not change: every profile's own document still arrives when the screen opens, and one of those
+can be most of 64 KB when its versions fit inside it. Moving every version's values out would make them light,
+at the cost of several documents for each small profile out of the two hundred a screen may keep.
 
 **Saves of one document are kept in the order they were asked for.** Keeping a document takes several steps on
 the disk. Two saves of the same document asked for one straight after the other could finish the wrong way

@@ -4,6 +4,8 @@
   const T = globalThis.SkillfullyTeam;
   const KIND = "console";
   const TEAM = "team";
+  // How many documents are asked for in one message: pages when a profile is opened, and the rest at the start.
+  const PAGES_AT_ONCE = 16, DOCS_AT_ONCE = 25;
   const $ = (id) => document.getElementById(id);
   const toHub = (m) => parent.postMessage(m, "*");
   const el = (tag, props = {}, ...kids) => {
@@ -52,11 +54,20 @@
   // hub keeps them, a version too big for its profile's document has its values in pages, documents of
   // their own. `stored` is every document as kept, pages among them, and `held` is the pages the hub's
   // copy of each document names.
+  //
+  // Pages are not asked for when the screen opens. They are most of what is kept and are wanted for one
+  // profile at a time, so each is asked for when what names it is about to be used. `asked` is every page
+  // name the hub has answered about, found or not, and `fetching` is the asks still out.
   const docs = new Map(); // document id -> { doc, write }
   const stored = new Map(); // document id -> { doc, write }
   const held = new Map(); // document id -> names of its pages
   const unsent = new Map(); // page name -> a page not yet kept by the hub
+  const asked = new Set(); // page names the hub has answered about
+  const fetching = new Map(); // page name -> the ask that will bring it
+  const loads = new Map(); // ref -> what to do with documents asked for by name
   const isPage = (doc) => doc?.kind === "values";
+  /** Pages are told from everything else by name before any of them has been read. */
+  const namedPage = (id) => id.startsWith("page-");
   const freshPage = () => {
     const some = () => Math.random().toString(36).slice(2, 10);
     return `page-${some()}${some()}`;
@@ -80,6 +91,87 @@
     if (isPage(doc)) return void (sending.has(doc.profile) || show(doc.profile));
     held.set(id, T.pageIds(doc));
     show(id);
+  }
+  /** Whether every page a document names is here, or is known not to be anywhere. */
+  const ready = (id) => T.pageIds(stored.get(id)?.doc).every((name) => stored.has(name) || asked.has(name));
+  /** Ask the hub for documents by name. Answered with `{ ok, docs }`, or `{ ok: false }` if the link drops. */
+  const byName = (ids) =>
+    new Promise((answered) => {
+      loads.set(++ref, answered);
+      toHub({ type: "docs", ids, ref });
+    });
+  /**
+   * Have every page these documents name, asking the hub for the ones not here yet. True once they are all
+   * here or known to be missing, and false when the hub could not be asked. A page is written once under
+   * a name of its own and never changed, so one that is here is never asked for again.
+   */
+  async function ensure(ids) {
+    const want = [...new Set(ids.flatMap((id) => T.pageIds(stored.get(id)?.doc)))].filter((name) =>
+      !stored.has(name) && !asked.has(name)
+    );
+    const fresh = want.filter((name) => !fetching.has(name));
+    for (let i = 0; i < fresh.length; i += PAGES_AT_ONCE) {
+      const some = fresh.slice(i, i + PAGES_AT_ONCE);
+      const going = byName(some).then((answer) => {
+        for (const name of some) if (fetching.get(name) === going) fetching.delete(name);
+        if (!answer.ok) return false;
+        for (const d of answer.docs || []) {
+          if (!stored.has(d.id)) stored.set(d.id, { doc: d.doc, write: d.write });
+        }
+        for (const name of some) asked.add(name);
+        return true;
+      });
+      for (const name of some) fetching.set(name, going);
+    }
+    const all = await Promise.all([...new Set(want.map((name) => fetching.get(name)).filter(Boolean))]);
+    for (const id of ids) show(id);
+    return all.every(Boolean);
+  }
+  /**
+   * Ask for what is kept, from the top: the names, then every document but the pages. What arrives while
+   * that is going on is newer than the answer, and so is what this page is in the middle of keeping, so
+   * both stay as they are here.
+   */
+  let loadings = 0;
+  const since = new Set(); // documents heard about while the last reload was going on
+  function reload() {
+    toHub({ type: "docs", names: true, ref: ++ref });
+  }
+  async function loadNamed(names) {
+    const mine = ++loadings;
+    since.clear();
+    const first = names.filter((id) => !namedPage(id)), all = [];
+    for (let i = 0; i < first.length; i += DOCS_AT_ONCE) {
+      const answer = await byName(first.slice(i, i + DOCS_AT_ONCE));
+      // A newer reload has begun, or the link dropped: the next hello starts over.
+      if (mine !== loadings || !answer.ok) return;
+      all.push(...(answer.docs || []));
+    }
+    const keep = [...new Set([...sending.keys(), ...since])].map((id) => [id, stored.get(id), docs.get(id)]);
+    docs.clear();
+    stored.clear();
+    held.clear();
+    asked.clear();
+    fetching.clear();
+    for (const [name, doc] of unsent) stored.set(name, { doc, write: true });
+    for (const d of all) heard(d.id, d.doc, d.write);
+    for (const [id, kept, shown] of keep) {
+      if (!kept) {
+        stored.delete(id);
+        held.delete(id);
+        docs.delete(id);
+        continue;
+      }
+      stored.set(id, kept);
+      if (isPage(kept.doc)) continue;
+      if (!sending.has(id)) held.set(id, T.pageIds(kept.doc));
+      if (shown) docs.set(id, shown);
+    }
+    // A page that arrived meanwhile completes whatever names it.
+    for (const [, kept] of keep) {
+      if (kept && isPage(kept.doc) && !sending.has(kept.doc.profile)) show(kept.doc.profile);
+    }
+    draw();
   }
   /** Stop keeping a page. */
   function dropPage(name) {
@@ -182,7 +274,7 @@
         entry.latest = undefined;
       }
       sending.delete(id);
-      if (!last.ok) toHub({ type: "docs", ref: ++ref });
+      if (!last.ok) reload();
       return last;
     })();
     sending.set(id, entry);
@@ -376,18 +468,41 @@
     drawTree();
     drawLineup();
     if (sel.type === "profile" && !docs.get(sel.id)) sel = { type: "none", id: "" };
+    // A profile is shown once every setting it keeps is here. Until then nothing on it can be pressed.
+    const waits = sel.type === "profile" && !ready(sel.id);
     for (
       const [view, type] of [["empty", "none"], ["partView", "part"], ["personView", "person"], [
         "make",
         "make",
       ], ["one", "profile"]]
     ) {
-      $(view).hidden = sel.type !== type;
+      $(view).hidden = sel.type !== type || waits;
     }
+    $("loading").hidden = !waits;
     if (sel.type === "part") drawPart();
     if (sel.type === "person") drawPerson();
-    if (sel.type === "profile") drawProfile();
+    if (waits) drawLoading();
+    else if (sel.type === "profile") drawProfile();
   }
+  /** A profile whose settings are still on their way from the hub. */
+  let opening = "";
+  function drawLoading(again = false) {
+    const id = sel.id;
+    $("loadingName").textContent = docs.get(id).doc.name;
+    if (opening === id && !again) return;
+    opening = id;
+    $("loadingSaid").textContent = "Loading its settings…";
+    $("loadingRetry").hidden = true;
+    ensure([id]).then((ok) => {
+      if (opening === id) opening = "";
+      if (sel.type !== "profile" || sel.id !== id) return;
+      if (ok) return draw();
+      $("loadingSaid").textContent =
+        "Load failed: the hub did not send this profile's settings. Check the connection, then try again.";
+      $("loadingRetry").hidden = false;
+    });
+  }
+  $("loadAgain").onclick = () => sel.type === "profile" && !ready(sel.id) ? drawLoading(true) : draw();
 
   // --- The tree ---
   function drawTree() {
@@ -1063,6 +1178,11 @@
   const refusal = (answer) => answer.error?.message || answer.message || "the hub refused it.";
   /** What putting a profile on some inputs and buses would change. Nothing is sent. */
   async function tryOn(doc, at, id) {
+    // Every setting it keeps has to be here first. Part of a profile is never put on the board as all of it.
+    if (!ready(id)) {
+      if (!(await ensure([id]))) return { failed: "the hub did not send this profile's settings." };
+      doc = docs.get(id)?.doc || doc;
+    }
     const wanted = T.changesFor(doc.versions[0], KIND, at, seats(id));
     const keys = Object.keys(wanted.values);
     if (!keys.length) return { nothing: true };
@@ -1114,6 +1234,7 @@
     return { done };
   }
   async function undoOf(id) {
+    if (!(await ensure([undoId(id)]))) return { failed: "the hub did not send what to put back." };
     const undo = undoFor(id);
     if (!undo) return { done: { set: 0, refused: [] } };
     const answer = await send(undo.before);
@@ -1317,7 +1438,8 @@
     out.hidden = false;
     withPlaces(at, () => {
       const doc = docs.get(id)?.doc;
-      if (sel.type !== "profile" || sel.id !== id || !doc) return;
+      // If what is kept was asked for again meanwhile, the profile is drawn afresh and this is not shown.
+      if (sel.type !== "profile" || sel.id !== id || !doc || !ready(id)) return void (out.hidden = true);
       const v = doc.versions[0];
       const now = readAgain(id, v, at);
       if (!now) {
@@ -1609,13 +1731,24 @@
   };
 
   // --- Keeping everyone who is on: what the board has now, against what is saved ---
-  $("compareAll").onclick = () => {
-    const { rows } = T.lineup(team(), profiles()), out = $("lineupOut");
+  $("compareAll").onclick = async () => {
+    const out = $("lineupOut");
     const queue = JSON.stringify(team().queue);
     const all = (lists) => [...new Set(lists.flat())].sort((a, b) => a - b);
     out.replaceChildren(dim("Reading…"));
     out.dataset.for = queue;
     out.hidden = false;
+    // Comparing needs every setting each profile keeps, so those are had first.
+    const whole = await ensure(T.lineup(team(), profiles()).rows.map((r) => r.profile));
+    if (JSON.stringify(team().queue) !== queue) return;
+    if (!whole) {
+      return out.replaceChildren(
+        stopNote(
+          "Compare failed: the hub did not send every profile's settings. Check the connection, then try again.",
+        ),
+      );
+    }
+    const { rows } = T.lineup(team(), profiles());
     const everywhere = {
       inputs: all(rows.map((r) => r.inputs)),
       ears: all(rows.map((r) => r.ears)),
@@ -1760,7 +1893,12 @@
     if (m.type === "hello") {
       me = m.me || null;
       abilities = m.abilities || [];
-      toHub({ type: "docs", ref: ++ref });
+      // Anything asked for by name over a link that has since dropped is not coming.
+      for (const [r, answered] of loads) {
+        loads.delete(r);
+        answered({ ok: false });
+      }
+      reload();
     }
     if (m.type === "hello" || m.type === "plugins") {
       plugins = m.plugins || [];
@@ -1802,26 +1940,17 @@
         }
       }
     }
-    if (m.type === "docs" && m.ok) {
-      // What this page is in the middle of keeping is newer here than at the hub, so it stays as it is here.
-      const mine = [...sending.keys()].map((id) => [id, stored.get(id), docs.get(id)]);
-      docs.clear();
-      stored.clear();
-      held.clear();
-      // Pages first, so that each document that names some finds them there.
-      const all = m.docs || [];
-      for (const d of all) if (isPage(d.doc)) heard(d.id, d.doc, d.write);
-      for (const [name, doc] of unsent) stored.set(name, { doc, write: true });
-      for (const d of all) if (!isPage(d.doc)) heard(d.id, d.doc, d.write);
-      for (const [id, kept, shown] of mine) {
-        if (kept) stored.set(id, kept);
-        if (shown) docs.set(id, shown);
-      }
-      draw();
+    if (m.type === "docs" && loads.has(m.ref)) {
+      const answered = loads.get(m.ref);
+      loads.delete(m.ref);
+      answered(m);
+    } else if (m.type === "docs" && m.ok && m.names) {
+      loadNamed((m.docs || []).map((d) => d.id));
     }
     if (m.type === "doc") {
       // A document as this page last changed it is newer than an echo of an earlier save still on its way.
       if (sending.has(m.id)) return;
+      since.add(m.id);
       heard(m.id, m.gone ? null : m.doc, m.write);
       // Someone else changed it. What this person is in the middle of typing is left alone.
       if (!["INPUT", "SELECT"].includes(document.activeElement?.tagName)) draw();
