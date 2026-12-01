@@ -152,6 +152,97 @@ Deno.test("a screen's documents are read and changed only by those its abilities
   await Deno.remove(notes, { recursive: true });
 });
 
+Deno.test("a screen can ask for its documents' names alone, and for some of them by name", async () => {
+  const notes = await notesScreen();
+  const dataDir = await Deno.makeTempDir({ prefix: "skillfully-names-" });
+  const hub = await hubWith([{ dir: SIM }, { dir: notes }], ":memory:", { dataDir });
+  const role = (name: string, abilities: string[]) => {
+    const r = hub.accounts.saveRole(hub.owner.id, { name, grants: { notes: abilities } }, () => true);
+    assert(r.ok);
+    return r.role.id;
+  };
+  const arranger = await Phone.connect(
+    hub,
+    await hub.member("Ari", { roles: [role("Arranger", ["arrange"])] }),
+    "notes",
+  );
+  const own = await Phone.connect(hub, await hub.member("Mo", { roles: [role("Own", ["mine"])] }), "notes");
+  const looker = await Phone.connect(
+    hub,
+    await hub.member("Lou", { roles: [role("Looker", ["devices"])] }),
+    "notes",
+  );
+  for (const id of ["main", "mine", "spare"]) {
+    assertEquals((await arranger.putDoc(id, { title: id, body: "x".repeat(20_000) })).ok, true);
+  }
+
+  // The names alone: which there are and whether this person may change each, with none of what is in them.
+  const names = await arranger.docs({ names: true });
+  assertEquals([names.ok, names.names, names.create], [true, true, true]);
+  assertEquals(names.docs, [{ id: "main", write: true }, { id: "mine", write: true }, {
+    id: "spare",
+    write: true,
+  }]);
+  assert(JSON.stringify(names).length < 300, "an answer of names stays small whatever is kept");
+
+  // Some of them by name. The answer says which names it is an answer about.
+  const some = await arranger.docs({ ids: ["spare", "main", "never-kept", "spare"] });
+  assertEquals([some.ok, some.ids], [true, ["spare", "main", "never-kept"]]);
+  assertEquals(
+    some.docs.map((d: { id: string; write: boolean; doc: { title: string } }) => [
+      d.id,
+      d.write,
+      d.doc.title,
+    ]),
+    [["main", true, "main"], ["spare", true, "spare"]],
+  );
+  assertEquals((await arranger.docs({ ids: [] })).docs, []);
+
+  // Asking by name reaches nothing a plain ask would not. A name this person may not read is answered
+  // exactly as a name nothing is kept under.
+  assertEquals((await own.docs({ names: true })).docs, [{ id: "mine", write: true }]);
+  const tried = await own.docs({ ids: ["main", "mine", "never-kept"] });
+  assertEquals(tried.docs.map((d: { id: string }) => d.id), ["mine"]);
+  assertEquals((await looker.docs({ names: true })).ok, false);
+  assertEquals((await looker.docs({ ids: ["main"] })).docs, []);
+
+  // A file put there by hand that is not a document has a name and nothing to give. Asking does not touch it.
+  const dir = `${dataDir}/config/screens/notes`;
+  await Deno.writeTextFile(`${dir}/broken.json`, "{ not json");
+  await Deno.writeTextFile(`${dir}/Bad Name.json`, "{}");
+  assertEquals((await arranger.docs({ names: true })).docs.map((d: { id: string }) => d.id), [
+    "broken",
+    "main",
+    "mine",
+    "spare",
+  ]);
+  assertEquals((await arranger.docs({ ids: ["broken", "main"] })).docs.map((d: { id: string }) => d.id), [
+    "main",
+  ]);
+  assertEquals((await arranger.docs()).docs.map((d: { id: string }) => d.id), ["main", "mine", "spare"]);
+  assertEquals(await Deno.readTextFile(`${dir}/broken.json`), "{ not json");
+
+  // A name cannot climb out of the screen's folder, and an ask that is not a list of names is refused.
+  await Deno.writeTextFile(`${dataDir}/config/outside.json`, '{"secret":true}');
+  assertEquals((await arranger.docs({ ids: ["../outside", "..", "/etc/hosts", "MAIN"] })).docs, []);
+  for (const ids of ["main", { 0: "main" }, [7], [null], Array.from({ length: 201 }, (_, n) => `n${n}`)]) {
+    const no = await arranger.docs({ ids });
+    assertEquals([no.ok, no.docs], [false, []], JSON.stringify(ids).slice(0, 40));
+    assert(no.message.startsWith("Could not read those documents:"));
+  }
+  // Anything but true for `names` is the plain ask.
+  assertEquals((await arranger.docs({ names: "yes" })).docs[0].doc.title, "main");
+
+  // Reading is not on the record: only keeping, removing and being refused are.
+  assertEquals(ofType(hub, "skillfully.document.saved").length, 3);
+  assertEquals(ofType(hub, "skillfully.document.refused").length, 0);
+
+  for (const p of [arranger, own, looker]) await p.close();
+  await hub.stop();
+  await Deno.remove(notes, { recursive: true });
+  await Deno.remove(dataDir, { recursive: true });
+});
+
 Deno.test("documents are files a person or an agent can write, and a broken one never breaks the screen", async () => {
   const dataDir = await Deno.makeTempDir({ prefix: "skillfully-docs-" });
   const docs = new Documents(dataDir);
@@ -171,6 +262,17 @@ Deno.test("documents are files a person or an agent can write, and a broken one 
   await Deno.writeTextFile(`${dir}/Bad Name.json`, "{}");
   await Deno.writeTextFile(`${dir}/notes.txt`, "{}");
   assertEquals((await docs.list("notes")).map((d) => d.id), ["by-hand", "main"]);
+  // The names are given without opening anything, so the ones that will not read are among them.
+  assertEquals(await docs.names("notes"), ["broken", "by-hand", "list", "main"]);
+  assertEquals(await docs.get("notes", "by-hand"), { made: "by an agent" });
+  assertEquals([await docs.get("notes", "broken"), await docs.get("notes", "list")], [null, null]);
+  // A link is not a document, wherever it points.
+  await Deno.symlink(path, `${dir}/linked.json`);
+  assertEquals([(await docs.names("notes")).includes("linked"), await docs.get("notes", "linked")], [
+    false,
+    null,
+  ]);
+  assertEquals(await docs.get("notes", "../../../config/screens/notes/main"), null);
   assertEquals(await Deno.readTextFile(`${dir}/broken.json`), "{ not json", "left exactly as it was");
   // One screen's documents are not another's, and a name cannot climb out of its folder.
   assertEquals(await docs.list("other"), []);
@@ -183,6 +285,11 @@ Deno.test("documents are files a person or an agent can write, and a broken one 
   const held = new Documents(undefined);
   await held.put("notes", "main", { a: 1 });
   assertEquals(await held.list("notes"), [{ id: "main", doc: { a: 1 } }]);
+  assertEquals([await held.names("notes"), await held.get("notes", "main"), await held.get("notes", "no")], [
+    ["main"],
+    { a: 1 },
+    null,
+  ]);
 });
 
 Deno.test("saves of one document land in the order they were asked for, so the last one is the one kept", async () => {

@@ -457,6 +457,15 @@ what its abilities allow, so there is no second set of rules. "any" never covers
 the log. Saving one is not handing out power: a document can only ever ask the screen to do what that screen
 and that person may already do.
 
+**A screen need not be sent every document it keeps.** Asking for a screen's documents used to mean being sent
+all of them, which is 200 documents of 64 KB at the most, each time the screen opened. A screen can now ask
+for the names alone, or for some documents by name (`docs` with `names: true` or with `ids`). The hub answers
+the names without opening a file. It is the same question with less in the answer, not a second way in: the
+same abilities decide it, and a name a person may not read is answered exactly as a name nothing is kept
+under, so asking by name cannot be used to find out what exists. A change to a document is still sent whole to
+everyone on the screen who may read it. That is one document at the moment it changes, and a screen that has
+no use for it yet can let it go by.
+
 **Canvas is a screen like any other, and a canvas is one of its documents.** Canvas draws screens from JSON:
 pages of pieces on a grid, each tied to a value or an action of any device. It got nothing the contract does
 not give every screen. What a canvas is, is the Canvas plugin's business: its checker, its schema and its
@@ -932,9 +941,19 @@ has been kept, so the hub never holds a profile that names a page it does not ha
 the same, the version is shown as it is with a note that part of it could not be found, and keeping the
 profile again leaves its pages named as they were.
 
-What this does not fix: every document of the screen is still sent to a page when it opens. A team with many
-large profiles would be better served by a page that asks for pages when it needs them, which the hub has no
-way to do yet.
+**The Team screen asks for a profile's pages when it is about to use them.** Opening the screen used to bring
+every document it keeps, pages and all. It now takes the names, then every document that is not a page, a few
+at a time, and a profile's pages when that profile is opened, previewed, compared or undone. The tree and the
+lineup need only what a profile's own document says: its name, whose it is, and what each version was read
+from. A page is written once under a name of its own, so one that has arrived is never asked for again. Until
+every page a profile names is here, the profile shows as loading and nothing on it can be pressed, and nothing
+is sent to the board from part of a profile. Saving one is safe either way, because a version that is in pages
+is kept by their names and not written again. A profile small enough to be one document is unchanged: it
+arrives whole with the rest.
+
+What this does not change: every profile's own document still arrives when the screen opens, and one of those
+can be most of 64 KB when its versions fit inside it. Moving every version's values out would make them light,
+at the cost of several documents for each small profile out of the two hundred a screen may keep.
 
 **Saves of one document are kept in the order they were asked for.** Keeping a document takes several steps on
 the disk. Two saves of the same document asked for one straight after the other could finish the wrong way

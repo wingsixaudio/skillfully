@@ -108,6 +108,10 @@ names them), an optional `label`, `edited` (true when it was changed by hand and
 lists, in order, the names of documents that each have `kind` (always `values`), `profile` (the document they
 belong to) and `values`. Put together, they are the version's values. A page is written once and not changed.
 
+The screen does not ask for pages when it opens. It asks the hub for the names of its documents, then for
+every one whose name does not start with `page-`, and for a profile's pages when that profile is opened or put
+on the board. So a page's name must start with `page-`, and nothing else's may.
+
 In `values` each setting is under a name that says which of the profile's inputs, buses or sections it belongs
 to, by its place in those lists and not by its number on the board:
 

@@ -369,8 +369,9 @@ export class Phone {
   }
 
   /** The documents the hub keeps for this screen, as this person is given them. */
-  docs(): Promise<Msg> {
-    return this.#ask({ type: "docs" });
+  /** Ask for this screen's documents: all of them, their names alone, or the ones named. */
+  docs(only: { names?: unknown; ids?: unknown } = {}): Promise<Msg> {
+    return this.#ask({ type: "docs", ...only });
   }
 
   putDoc(id: unknown, doc: unknown): Promise<Msg> {

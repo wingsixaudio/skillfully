@@ -19,7 +19,7 @@ export interface Doc {
 
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const MAX_BYTES = 64 * 1024;
-const MAX_DOCS = 200;
+export const MAX_DOCS = 200;
 
 export class Documents {
   #dir: string | undefined;
@@ -47,14 +47,13 @@ export class Documents {
     return new TextEncoder().encode(text).length > MAX_BYTES ? "that is larger than a document can be" : null;
   }
 
-  /** Every document a screen has. One that cannot be read is left out, and is never changed or removed. */
-  async list(screen: string): Promise<Doc[]> {
+  /**
+   * The names a screen has documents under. Nothing is opened to answer this, so a name is here for every
+   * file that could be a document, including one that turns out not to be readable.
+   */
+  async names(screen: string): Promise<string[]> {
     if (!ID.test(screen)) return [];
-    if (!this.#dir) {
-      return [...(this.#held.get(screen) ?? [])].map(([id, doc]) => ({ id, doc })).sort((a, b) =>
-        a.id.localeCompare(b.id)
-      );
-    }
+    if (!this.#dir) return [...(this.#held.get(screen)?.keys() ?? [])].sort((a, b) => a.localeCompare(b));
     const names: string[] = [];
     try {
       for await (const f of Deno.readDir(`${this.#dir}/${screen}`)) {
@@ -63,14 +62,30 @@ export class Documents {
         }
       }
     } catch { /* nothing kept yet */ }
+    return names.sort().slice(0, MAX_DOCS).map((name) => name.slice(0, -5));
+  }
+
+  /** One document by name, or null when nothing readable is kept under it. It is never changed or removed. */
+  async get(screen: string, id: string): Promise<Record<string, unknown> | null> {
+    if (!ID.test(screen) || !ID.test(id)) return null;
+    if (!this.#dir) return this.#held.get(screen)?.get(id) ?? null;
+    try {
+      const path = `${this.#dir}/${screen}/${id}.json`;
+      const there = await Deno.lstat(path);
+      if (!there.isFile || there.size > MAX_BYTES) return null;
+      const doc = JSON.parse(await Deno.readTextFile(path));
+      return doc && typeof doc === "object" && !Array.isArray(doc) ? doc : null;
+    } catch {
+      return null; // not JSON, or gone in the meantime
+    }
+  }
+
+  /** Every document a screen has. One that cannot be read is left out, and is never changed or removed. */
+  async list(screen: string): Promise<Doc[]> {
     const out: Doc[] = [];
-    for (const name of names.sort().slice(0, MAX_DOCS)) {
-      try {
-        const path = `${this.#dir}/${screen}/${name}`;
-        if ((await Deno.stat(path)).size > MAX_BYTES) continue;
-        const doc = JSON.parse(await Deno.readTextFile(path));
-        if (doc && typeof doc === "object" && !Array.isArray(doc)) out.push({ id: name.slice(0, -5), doc });
-      } catch { /* not JSON, or gone in the meantime */ }
+    for (const id of await this.names(screen)) {
+      const doc = await this.get(screen, id);
+      if (doc) out.push({ id, doc });
     }
     return out;
   }

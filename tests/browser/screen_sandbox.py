@@ -2137,22 +2137,75 @@ async def main():
             await tf.locator("#againLabel").fill("Second"); await tf.locator("#againSave").click()
             await tf.locator("#oneRead", has_text="Second").wait_for()
             await tf.locator("#older .row").wait_for()
-            # The page shows the new version at once and the hub is told behind it. Asking the hub for
-            # everything makes the page read it all again, which may be before the hub has the new version.
-            held = await kept()
+            # What the hub sends this page about its documents is written down, to see what it asks for and when.
+            await tf.evaluate("""() => {
+                window.__sent = [];
+                addEventListener('message', (e) => {
+                    if (e.data?.type === 'docs') window.__sent.push({ names: !!e.data.names, ids: e.data.ids || null, got: (e.data.docs || []).map((d) => d.id) });
+                });
+            }""")
+            async def again():
+                # The page asks for what is kept from the top, as it does when its link to the hub comes back:
+                # the names, then every document that is not a page. Done when all of those have been answered.
+                start = await tf.evaluate("() => window.__sent.length")
+                await tf.evaluate("() => parent.postMessage({ type: 'docs', names: true, ref: 98000 + Math.floor(Math.random() * 900) }, '*')")
+                await tf.wait_for_function("""(start) => {
+                    const since = window.__sent.slice(start), names = since.find((m) => m.names);
+                    if (!names) return false;
+                    const had = new Set(since.filter((m) => m.ids).flatMap((m) => m.ids));
+                    return names.got.filter((id) => !id.startsWith('page-')).every((id) => had.has(id));
+                }""", arg=start)
+                return start
+            sent_since = lambda start: tf.evaluate("(start) => window.__sent.slice(start)", start)
+            pages_in = lambda sent: sorted(i for m in sent if m["ids"] is not None for i in m["got"] if i.startswith("page-"))
+            # The page shows the new version at once and the hub is told behind it. Asking the hub for everything
+            # again makes the page read it all again, which may be before the hub has the new version.
+            await again()
+            await tf.locator("#oneRead", has_text="1832 settings").wait_for()
             read = await tf.locator("#oneRead").inner_text()
             check("reading everything again while a save is on its way does not put the page back to what the hub had", "Second" in read and await tf.locator("#older .row").count() == 1, read)
+            held = await kept()
             for _ in range(100):
                 if any(d[0] == "profile-everything" and d[4] == 2 for d in held): break
                 await owner.wait_for_timeout(100); held = await kept()
             mine = [d for d in held if d[0] == "profile-everything" or d[2] == "profile-everything"]
             pages = [d for d in mine if d[1] == "values"]
             check("two versions of it are more than one document holds, so the hub keeps it in pages, each within what a document can be", len(pages) >= 1 and sum(d[3] for d in mine) > 64 * 1024 and all(d[3] < 64 * 1024 for d in held) and any(d[0] == "profile-everything" and d[4] == 2 for d in mine), str(mine))
-            # Read again now that the hub has all of it: this time the page shows the hub's own copy.
-            await kept()
+            # Read again now that the hub has all of it: this time the page shows the hub's own copy. It is not
+            # sent everything. It takes the names, then every document but the pages, then the pages of the one
+            # profile that is open.
+            start = await again()
             await tf.locator("#oneRead", has_text="1832 settings").wait_for()
             read = await tf.locator("#oneRead").inner_text()
-            check("read back from the hub, the profile is whole", "Second" in read and "could not be found" not in read and await tf.locator("#older .row").count() == 1, read)
+            check("read back from the hub, the profile is whole", "Second" in read and "could not be found" not in read and await tf.locator("#older .row").count() == 1 and await tf.locator("#loading").is_hidden(), read)
+            sent = await sent_since(start)
+            listed = [m for m in sent if m["names"]]; named = [m for m in sent if m["ids"] is not None]
+            rest = sorted(i for i in listed[0]["got"] if not i.startswith("page-"))
+            its = sorted(d[0] for d in held if d[1] == "values" and d[2] == "profile-everything")
+            check("opening, the page is sent the names and then every document but the pages, a few at a time", len(listed) == 1 and "team" in rest and "profile-everything" in rest and sorted(i for m in named for i in m["ids"] if not i.startswith("page-")) == rest and all(len(m["ids"]) <= 25 for m in named), str([[m["names"], len(m["ids"] or [])] for m in sent]))
+            check("then the pages of the profile that is open, and nothing else", len(its) >= 1 and pages_in(sent) == its, f"{its} | {[m['got'] for m in named]}")
+            # With another profile open, its pages stay at the hub until something wants them.
+            await tf.locator("#tree .node.profile button", has_text="White Schecter").click()
+            await tf.locator("#oneName", has_text="White Schecter").wait_for()
+            start = await again()
+            await tf.locator("#oneName", has_text="White Schecter").wait_for()
+            await owner.wait_for_timeout(300)
+            check("with another profile open, none of the big one's pages are sent", pages_in(await sent_since(start)) == [], str(await sent_since(start)))
+            # Put on the lineup and previewed with everyone, they are sent then, and the preview is of all of it.
+            await tf.locator("#tree .node.profile", has_text="Everything").locator("input").check()
+            await tf.locator("#queue .item", has_text="Everything").wait_for()
+            # The board is made to differ in one setting that is kept in a page, so a preview of part of it would miss it.
+            await tf.evaluate("(values) => parent.postMessage({ type: 'set-many', plugin: 'sim-console', values, ref: 90031 }, '*')", {"console/input/17/own/eq/low-gain": "0"})
+            await board_has({"console/input/17/own/eq/low-gain": "0"})
+            await tf.locator("#previewAll").click(); await tf.locator("#allSummary").wait_for()
+            said = await tf.locator("#queue .item", has_text="Everything").locator(".result").inner_text()
+            check("previewed with the lineup, its pages are sent then and all of it is compared with the board", pages_in(await sent_since(start)) == its and "would change" in said and "failed" not in said, said)
+            await tf.evaluate("(values) => parent.postMessage({ type: 'set-many', plugin: 'sim-console', values, ref: 90032 }, '*')", {"console/input/17/own/eq/low-gain": "2"})
+            await board_has({"console/input/17/own/eq/low-gain": "2"})
+            await tf.locator("#tree .node.profile", has_text="Everything").locator("input").uncheck()
+            await tf.locator("#queue .item", has_text="Everything").wait_for(state="detached")
+            await tf.locator("#tree .node.profile button", has_text="Everything").click()
+            await tf.locator("#oneRead", has_text="1832 settings").wait_for()
             await tf.locator("#older .row button", has_text="Use this one").click()
             await tf.locator("#oneRead:not(:has-text('Second'))").wait_for()
             await tf.locator("#preview").click(); await tf.locator("#previewSummary").wait_for()
