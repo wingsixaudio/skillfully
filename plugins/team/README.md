@@ -40,6 +40,15 @@ rehearsal's changes are kept. It changes nothing on the board.
   in the new version, for when they are next on.
 - **One setting at a time.** Any single setting a profile holds can be unchecked. It is still kept and shown,
   and is not put back.
+- **Changing a value by hand.** Press a value to type over it, or press a switch to turn it over. Changes
+  wait, marked, until **Save as new version** keeps them or **Discard** drops them. Preview and Apply go by
+  what was last saved. A version made this way says it was changed by hand.
+- **Copying.** **Copy** on a group, or **Copy all** on an input, a bus or another section, holds those
+  settings. **Paste** then appears on every place of the same kind, in this profile and any other: an input's
+  settings go on an input, an effect's on an effect of the same sort. What is pasted waits to be kept like any
+  other change by hand.
+- **Where a setting lives.** Hover over a setting's name for the hub's name for where it would go on the
+  board.
 - **Preview.** Before anything is sent, the screen shows each setting that would change, what it is now and
   what it would become, which cannot be set and why, and which the board says need care, such as phantom
   power. This works on a board that is read-only, which is the way to try a profile against a real board.
@@ -92,7 +101,8 @@ kept inside it.
 
 A version has `at` (when), `by` (who, as an ID), `inputs` and `ears` (the inputs and the buses it was read
 from, by number), `sections` (the other sections it was read from, each a `sort` and a `which` as the board
-names them), an optional `label`, `left_out`, and either `values` or `pages`.
+names them), an optional `label`, `edited` (true when it was changed by hand and not read as it is),
+`left_out`, and either `values` or `pages`.
 
 `pages` is there in place of `values` when the profile would otherwise be more than one document can hold. It
 lists, in order, the names of documents that each have `kind` (always `values`), `profile` (the document they

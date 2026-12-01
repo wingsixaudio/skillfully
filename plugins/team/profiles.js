@@ -376,6 +376,60 @@
     return { values, names, passed: [...bare].sort((a, b) => a - b) };
   }
 
+  // --- Changing what a profile holds by hand: a value typed in, or settings copied from somewhere else ---
+
+  /**
+   * What one input, bus or section of a profile holds, under names that leave out which one it is:
+   * in/2/own/eq/1g is own/eq/1g. That is what can be put down on another of the same kind. `group` is the
+   * one group to take, by its id, or nothing for all of them.
+   */
+  function lifted(kept, where, at, group = null) {
+    const out = {};
+    for (const [name, value] of Object.entries(kept)) {
+      const n = parse(name);
+      if (n.where !== where || n.at !== at || (group && groupOf(name).id !== group)) continue;
+      out[name.split("/").slice(2).join("/")] = value;
+    }
+    return out;
+  }
+
+  /**
+   * What was lifted, put down on an input, bus or section of a profile whose inputs, buses and sections are
+   * `places`: the names it would be kept under there. A send into a bus that profile does not have has
+   * nowhere to be kept, and is left behind.
+   */
+  function putDown(taken, where, at, places) {
+    const out = {};
+    for (const [rest, value] of Object.entries(taken)) {
+      const name = `${where}/${at}/${rest}`;
+      const n = parse(name);
+      if (where === "in" && n.kind === "ears" && !(n.ear >= 1 && n.ear <= places.ears.length)) continue;
+      out[name] = value;
+    }
+    return out;
+  }
+
+  /**
+   * The changes that are changes: of some values wanted for a profile, the ones that differ from what it
+   * holds. A value the same as what is held is no change, and one for a name it does not hold is new to it.
+   */
+  function changed(kept, wanted) {
+    return Object.fromEntries(Object.entries(wanted).filter(([name, value]) => kept[name] !== value));
+  }
+
+  /**
+   * A value as typed, as the kind of thing the setting holds: a number stays a number and a switch a
+   * switch, and anything else is kept as the words typed. Undefined when it cannot be that kind of thing.
+   */
+  function typed(text, like) {
+    if (typeof like === "boolean") return typeof text === "boolean" ? text : undefined;
+    if (typeof like === "number") {
+      const n = Number(String(text).trim());
+      return String(text).trim() !== "" && Number.isFinite(n) ? n : undefined;
+    }
+    return String(text);
+  }
+
   /** Where two sets of kept settings differ: in one and not the other, or holding something else. */
   function differences(was, now, at = null) {
     const out = [];
@@ -595,6 +649,10 @@
     offered,
     capture,
     withRemembered,
+    lifted,
+    putDown,
+    changed,
+    typed,
     sourceOf,
     changesFor,
     differences,
