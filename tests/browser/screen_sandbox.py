@@ -2030,6 +2030,23 @@ async def main():
             await board_has({IN9 + "bus/5/level": -90})
             await tf.locator("#queue .item", has_text="Lead vocal").locator("select").select_option("8")
             await tf.locator("#queue .item", has_text="Lead vocal").locator("select").evaluate("e => e.blur()")
+            # After a rehearsal: everyone who is on is compared with the board in one go, and kept in one go.
+            # The keys were brightened, and Sam's vocal was turned up in the ears of whoever plays them.
+            await tf.evaluate("(values) => parent.postMessage({ type: 'set-many', plugin: 'sim-console', values, ref: 90006 }, '*')", {IN11 + "own/eq/low-gain": "5", IN8 + "bus/5/level": -9})
+            await board_has({IN11 + "own/eq/low-gain": "5", IN8 + "bus/5/level": -9})
+            await tf.locator("#compareAll").click(); await tf.locator("#compareSummary").wait_for()
+            summary = await tf.locator("#compareSummary").inner_text()
+            keys_said = await tf.locator("#queue .item", has_text="Keys").locator(".result").inner_text()
+            differing = await tf.locator("#queue .item .result", has_text="from what is saved").count()
+            check("Compare all says for each profile that is on how far the board is from what is saved", keys_said == "3 settings differ from what is saved." and summary.startswith(f"{differing} of 3 profiles differ") and differing >= 1, f"{summary} | {keys_said}")
+            await tf.locator("#allLabel").fill("After rehearsal")
+            check("and offers to keep every one that differs", await tf.locator("#saveAll").inner_text() == f"Save {differing} new version{'s' if differing != 1 else ''}")
+            await tf.locator("#saveAll").click(); await tf.locator("#allSaved").wait_for()
+            check("each is saved as a new version, and says so", f"Saved {differing} new version" in await tf.locator("#allSaved").inner_text() and await tf.locator("#queue .item", has_text="Keys").locator(".result").inner_text() == "Saved as a new version.")
+            check("the profile that is open shows its new version, with the one before it kept", "After rehearsal" in await tf.locator("#oneRead").inner_text() and await tf.locator("#older .row").count() == 1, await tf.locator("#oneRead").inner_text())
+            await tf.locator("#compareAll").click(); await tf.locator("#compareSummary", has_text="Nothing differs").wait_for()
+            check("compared again, the board has everyone as they are saved", await tf.locator("#queue .item .result", has_text="The board has it as saved.").count() == 3)
+            if shots: await owner.screenshot(path=f"{shots}/36-team-compare-all.png", full_page=True)
             await tf.locator("#byPart").click()
             # A part with profiles tagged with it, or a person who has some, is not removed from under them.
             await tf.locator("#tree .node.part button", has_text="Electric").click()
