@@ -6,7 +6,7 @@
 
 import type { Ability, ScreenManifest, Value, Values } from "../contract/mod.ts";
 import { Access, AGENT, ANY, DOCUMENTS } from "./access.ts";
-import { Documents } from "./documents.ts";
+import { Documents, MAX_DOCS } from "./documents.ts";
 import type { Accounts, Person } from "./accounts.ts";
 import type { Approvals } from "./approvals.ts";
 import type { Capabilities } from "./capabilities.ts";
@@ -319,26 +319,55 @@ export class Screens {
    * of whose abilities reach them, is told so and given nothing. Whatever the screen sends, a document is
    * changed only by someone allowed to change that document, and the change is on the record with who made
    * it. Never what was in it.
+   *
+   * A screen that keeps many need not be sent them all. It can ask for their names alone, and for some of
+   * them by name. Either way it is given what this person may read and nothing else, and a name this person
+   * may not read looks exactly like a name nothing is kept under.
    */
   async #documents(
     c: Connection,
-    m: { type?: string; id?: unknown; doc?: unknown; ref?: unknown },
+    m: { type?: string; id?: unknown; doc?: unknown; ref?: unknown; names?: unknown; ids?: unknown },
     via: string,
   ): Promise<void> {
     const { documents, log } = this.deps;
     const ref = m.ref ?? null;
     const mayWrite = (id: string) => c.access.canWrite(`${DOCUMENTS}/${id}`);
-    const given = async () =>
-      (await documents.list(c.screen.id)).filter((d) => c.access.canRead(`${DOCUMENTS}/${d.id}`)).map((
-        d,
-      ) => ({
-        ...d,
-        write: mayWrite(d.id),
-      }));
     if (m.type === "docs") {
       if (!c.access.sees(DOCUMENTS)) return tell(c.socket, { type: "docs", ref, ok: false, docs: [] });
+      const readable = (await documents.names(c.screen.id)).filter((id) =>
+        c.access.canRead(`${DOCUMENTS}/${id}`)
+      );
+      const whole = async (ids: string[]) => {
+        const docs = [];
+        for (const id of ids) {
+          const doc = await documents.get(c.screen.id, id);
+          if (doc) docs.push({ id, doc, write: mayWrite(id) });
+        }
+        return docs;
+      };
       // Whether this person could make a new one: asked of a name nothing has yet.
-      tell(c.socket, { type: "docs", ref, ok: true, docs: await given(), create: mayWrite("new") });
+      const create = mayWrite("new");
+      if (m.ids !== undefined) {
+        const ids = m.ids;
+        if (!Array.isArray(ids) || ids.length > MAX_DOCS || !ids.every((id) => typeof id === "string")) {
+          return tell(c.socket, {
+            type: "docs",
+            ref,
+            ok: false,
+            docs: [],
+            message: `Could not read those documents: ids is a list of at most ${MAX_DOCS} names.`,
+          });
+        }
+        const asked = new Set<string>(ids);
+        const docs = await whole(readable.filter((id) => asked.has(id)));
+        return tell(c.socket, { type: "docs", ref, ok: true, ids: [...asked], docs, create });
+      }
+      if (m.names === true) {
+        const docs = readable.map((id) => ({ id, write: mayWrite(id) }));
+        tell(c.socket, { type: "docs", ref, ok: true, names: true, docs, create });
+      } else {
+        tell(c.socket, { type: "docs", ref, ok: true, docs: await whole(readable), create });
+      }
       // Anything waiting on this person's yes for this screen is shown again, to a screen opened since.
       for (const [id, doc] of this.#proposed.get(c.person.id)?.get(c.screen.id) ?? []) {
         tell(c.socket, { type: "doc-proposed", id, doc });

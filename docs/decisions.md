@@ -457,6 +457,15 @@ what its abilities allow, so there is no second set of rules. "any" never covers
 the log. Saving one is not handing out power: a document can only ever ask the screen to do what that screen
 and that person may already do.
 
+**A screen need not be sent every document it keeps.** Asking for a screen's documents used to mean being sent
+all of them, which is 200 documents of 64 KB at the most, each time the screen opened. A screen can now ask
+for the names alone, or for some documents by name (`docs` with `names: true` or with `ids`). The hub answers
+the names without opening a file. It is the same question with less in the answer, not a second way in: the
+same abilities decide it, and a name a person may not read is answered exactly as a name nothing is kept
+under, so asking by name cannot be used to find out what exists. A change to a document is still sent whole to
+everyone on the screen who may read it. That is one document at the moment it changes, and a screen that has
+no use for it yet can let it go by.
+
 **Canvas is a screen like any other, and a canvas is one of its documents.** Canvas draws screens from JSON:
 pages of pieces on a grid, each tied to a value or an action of any device. It got nothing the contract does
 not give every screen. What a canvas is, is the Canvas plugin's business: its checker, its schema and its

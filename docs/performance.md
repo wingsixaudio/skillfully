@@ -76,6 +76,10 @@ Seven changes did that:
 Saving a document also told every phone on the screen about every document the screen keeps. It now tells them
 about the one that changed (`doc`, see the contract).
 
+Opening a screen that keeps documents sent it all of them. A screen can now ask for the names alone and then
+for the documents it is about to show (`docs` with `names` or `ids`, see the contract). The names are read
+from the folder's listing, with no file opened.
+
 ## Automations
 
 The rules engine listens to every change on every device, so it must cost a change almost nothing. It looks up
