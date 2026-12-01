@@ -2047,6 +2047,54 @@ async def main():
             await tf.locator("#compareAll").click(); await tf.locator("#compareSummary", has_text="Nothing differs").wait_for()
             check("compared again, the board has everyone as they are saved", await tf.locator("#queue .item .result", has_text="The board has it as saved.").count() == 3)
             if shots: await owner.screenshot(path=f"{shots}/36-team-compare-all.png", full_page=True)
+            # A profile can be far more than one document holds: sixteen inputs with everything about them, and
+            # eight buses with every input's send into each. Two versions of that are kept in pages.
+            async def kept():
+                return await tf.evaluate("""() => new Promise((done) => {
+                    const ref = 99000 + Math.floor(Math.random() * 900);
+                    addEventListener('message', function on(e) {
+                        if (e.data?.type !== 'docs' || e.data.ref !== ref) return;
+                        removeEventListener('message', on);
+                        done(e.data.docs.map((d) => [d.id, d.doc.kind, d.doc.profile || '', new TextEncoder().encode(JSON.stringify(d.doc)).length]));
+                    });
+                    parent.postMessage({ type: 'docs', ref }, '*');
+                })""")
+            await tf.locator("#tree .node.person button", has_text="Alex").click()
+            await tf.locator("#personProfile").click(); await tf.locator("#makeName").fill("Everything")
+            for n in range(17, 33): await tf.locator(f"#makeInputs button[data-n='{n}']").click()
+            for n in range(9, 17): await tf.locator(f"#makeEars button[data-n='{n}']").click()
+            await tf.locator("#makeRead", has_text="Read 16 inputs and 8 buses").wait_for()
+            await tf.locator("#makeGroups label", has_text="Sends into the ears").wait_for()
+            for box in await tf.locator("#makeGroups input").all(): await box.check()
+            await tf.locator("#makeRead").click(); await tf.locator("#oneName", has_text="Everything").wait_for()
+            read = await tf.locator("#oneRead").inner_text()
+            check("sixteen inputs and eight buses are read into one profile", "1768 settings" in read, read)
+            await tf.evaluate("(values) => parent.postMessage({ type: 'set-many', plugin: 'sim-console', values, ref: 90007 }, '*')", {"console/input/17/own/eq/low-gain": "2"})
+            await board_has({"console/input/17/own/eq/low-gain": "2"})
+            await tf.locator("#again").click(); await tf.locator("#againSummary", has_text="1 setting differs").wait_for()
+            await tf.locator("#againLabel").fill("Second"); await tf.locator("#againSave").click()
+            await tf.locator("#oneRead", has_text="Second").wait_for()
+            await tf.locator("#older .row").wait_for()
+            held = await kept()
+            mine = [d for d in held if d[0] == "profile-everything" or d[2] == "profile-everything"]
+            pages = [d for d in mine if d[1] == "values"]
+            check("two versions of it are more than one document holds, so the hub keeps it in pages, each within what a document can be", len(pages) >= 1 and sum(d[3] for d in mine) > 64 * 1024 and all(d[3] < 64 * 1024 for d in held), str(mine))
+            # Asking the hub for the documents made the page read all of them again, pages and all.
+            await tf.locator("#oneRead", has_text="1768 settings").wait_for()
+            read = await tf.locator("#oneRead").inner_text()
+            check("read back from the hub, the profile is whole", "Second" in read and "could not be found" not in read and await tf.locator("#older .row").count() == 1, read)
+            await tf.locator("#older .row button", has_text="Use this one").click()
+            await tf.locator("#oneRead:not(:has-text('Second'))").wait_for()
+            await tf.locator("#preview").click(); await tf.locator("#previewSummary").wait_for()
+            said = await tf.locator("#previewSummary").inner_text()
+            check("the older version, whichever of them is in pages, previews as one setting to change among all of them", said.startswith("1 setting would change on input 17") and said.endswith("1695 already match."), said)
+            await tf.locator("#apply").click(); await tf.locator("#applied").wait_for()
+            check("and Apply puts it back", await board_has({"console/input/17/own/eq/low-gain": "0"}), await tf.locator("#applied").inner_text())
+            await tf.locator("#remove").click(); await tf.locator("#remove", has_text="Confirm remove").click()
+            await tf.locator("#tree .node.profile", has_text="Everything").wait_for(state="detached")
+            await owner.wait_for_timeout(300)
+            left = [d for d in await kept() if d[2] in ("profile-everything", "undo-profile-everything") or d[0] in ("profile-everything", "undo-profile-everything")]
+            check("removed, its pages and its way back go with it", left == [], str(left))
             await tf.locator("#byPart").click()
             # A part with profiles tagged with it, or a person who has some, is not removed from under them.
             await tf.locator("#tree .node.part button", has_text="Electric").click()
