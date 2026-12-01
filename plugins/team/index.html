@@ -478,10 +478,22 @@
           </div>
           <div class="stack" id="makeEarsBox">
             <div class="dim">
-              Ears: the bus or buses they hear, if their mix is kept with this profile. Each input's send into
-              them is read, and kept against whoever the lineup has on that input.
+              Ears: the bus or buses they hear, if their mix is kept with this profile. What the bus itself
+              is set to is read, and each input's send into it, kept against whoever the lineup has on that
+              input.
             </div>
             <div class="picks narrow" id="makeEars" role="group" aria-label="Buses they hear"></div>
+          </div>
+          <div class="stack" id="makeSectionsBox" hidden>
+            <div class="dim">
+              Other sections of the board that are theirs, such as an effect, as the board names them.
+            </div>
+            <div
+              class="picks"
+              id="makeSections"
+              role="group"
+              aria-label="Other sections of the board"
+            ></div>
           </div>
           <div class="stack">
             <div class="dim">Keep these groups of settings</div>

@@ -16,6 +16,7 @@
     profile: q.profile,
     inputs: Array.isArray(q.inputs) ? q.inputs : Number.isInteger(q.input) ? [q.input] : [],
     ears: Array.isArray(q.ears) ? q.ears : [],
+    sections: Array.isArray(q.sections) ? q.sections : [],
   });
   /** A team document as this file expects it, whatever was kept: every list there, nothing else assumed. */
   function whole(team) {
@@ -193,9 +194,11 @@
     });
     const from = T.places(it.doc.versions[0]);
     const alike = rival && rival.inputs.length === from.inputs.length &&
-      rival.ears.length === from.ears.length;
+      rival.ears.length === from.ears.length && rival.sections.length === from.sections.length &&
+      from.sections.every((s, i) => s.sort === rival.sections[i].sort);
     next.queue = next.queue.filter((q) => q !== rival);
-    next.queue.push({ profile: id, ...(alike ? { inputs: rival.inputs, ears: rival.ears } : from) });
+    const { profile: _, ...where } = rival || {};
+    next.queue.push({ profile: id, ...(alike ? where : from) });
     return next;
   }
 
@@ -235,17 +238,19 @@
   /** The ids of the people and the parts there are. */
   const known = (team) => new Set([...whole(team).people.map((p) => p.id), ...parts(team).map((p) => p.id)]);
 
-  /** Say where a queued profile is headed: `at` is its inputs and its buses. */
+  /** Say where a queued profile is headed: `at` is its inputs, its buses and its other sections. */
   function headedFor(team, id, at) {
     const next = copy(whole(team));
     const q = next.queue.find((x) => x.profile === id);
-    if (q) Object.assign(q, { inputs: [...at.inputs], ears: [...at.ears] });
+    if (q) {
+      Object.assign(q, { inputs: [...at.inputs], ears: [...at.ears], sections: [...(at.sections || [])] });
+    }
     return next;
   }
 
   /**
    * The queue as rows to show, in the order of the board, with profiles that are gone left out. `clashes`
-   * is the inputs and the buses that more than one thing is headed for.
+   * is the inputs, the buses and the other sections that more than one thing is headed for.
    */
   function lineup(team, profiles) {
     const t = whole(team);
@@ -262,17 +267,24 @@
         part: partName(t, p.doc.part),
         inputs: from.inputs.map((n, i) => q.inputs[i] ?? n),
         ears: from.ears.map((n, k) => q.ears[k] ?? n),
+        // A section goes only to one of its own sort.
+        sections: from.sections.map((s, i) => (q.sections[i]?.sort === s.sort ? q.sections[i] : s)),
         doc: p.doc,
       }];
     }).sort((a, b) => first(a) - first(b) || a.name.localeCompare(b.name));
     const twice = (lists) => {
       const count = new Map();
       for (const n of lists.flat()) count.set(n, (count.get(n) || 0) + 1);
-      return [...count].filter(([, n]) => n > 1).map(([n]) => n).sort((a, b) => a - b);
+      return [...count].filter(([, n]) => n > 1).map(([n]) => n);
     };
+    const numbers = (lists) => twice(lists).sort((a, b) => a - b);
     return {
       rows,
-      clashes: { inputs: twice(rows.map((r) => r.inputs)), ears: twice(rows.map((r) => r.ears)) },
+      clashes: {
+        inputs: numbers(rows.map((r) => r.inputs)),
+        ears: numbers(rows.map((r) => r.ears)),
+        sections: twice(rows.map((r) => r.sections.map((s) => `${s.sort} ${s.which}`))).sort(),
+      },
     };
   }
 

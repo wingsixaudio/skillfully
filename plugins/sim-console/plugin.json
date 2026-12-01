@@ -2,8 +2,8 @@
   "kind": "driver",
   "id": "sim-console",
   "name": "Simulated board",
-  "description": "A pretend soundboard held in memory. It behaves like a real one: it clamps values to its range, rounds levels to 0.1 dB and reports what it actually set. It has mutes, faders, a switch on each send, preamps on its first 32 inputs and a few settings of its own. Used for tests and for trying Skillfully without a board.",
-  "version": "0.2.0",
+  "description": "A pretend soundboard held in memory. It behaves like a real one: it clamps values to its range, rounds levels to 0.1 dB and reports what it actually set. It has mutes, faders, a switch on each send, preamps on its first 32 inputs, a name, mute and fader on each bus, four effects, two DCAs and a few settings of its own. Used for tests and for trying Skillfully without a board.",
+  "version": "0.3.0",
   "contract": "1",
   "runtime": "deno",
   "entry": "main.ts",
@@ -27,7 +27,17 @@
         "min": 0,
         "max": 60,
         "phantom": true
-      }
+      },
+      "bus": {
+        "name": true,
+        "mute": true,
+        "fader": {
+          "min": -90,
+          "max": 10
+        },
+        "own": true
+      },
+      "sections": true
     }
   },
   "permissions": {

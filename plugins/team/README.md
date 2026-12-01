@@ -6,21 +6,22 @@ A screen for the people of a team, the parts they play, and how each of their ch
 - **People** are whoever is ever on the team.
 - A **profile** is a save slot under a person, tagged with a part: "White Schecter" is one person's, tagged
   Electric. It holds what is theirs on the board for that part, read from the board: the settings of one input
-  or several, and, if their mix is kept with it, the send from every input into the bus or buses they hear. It
-  can be put back where it was read from or anywhere else. A person can have several for one part, and one of
-  them is their usual.
+  or several; if their mix is kept with it, the bus or buses they hear, with how each bus itself is set and
+  the send from every input into it; and any other section of the board that is theirs, such as an effect. It
+  can be put back where it was read from or anywhere else of the same kind. A person can have several for one
+  part, and one of them is their usual.
 
 The tree is shown two ways, from the same facts. **By part** has each part, then every person with a profile
 tagged with it, then those profiles. **By person** has each person and all of their profiles together.
 
 **Who is on** is a checkbox on a person or a profile. Checking a person under a part queues their usual
 profile for that part. One person has at most one profile on for a part, so checking another of theirs takes
-its place. Each queued profile is headed for as many inputs and buses as it holds: the ones it was read from,
-until someone chooses others.
+its place. Each queued profile is headed for as many inputs, buses and other sections as it holds: the ones it
+was read from, until someone chooses others.
 
 The **lineup** lists what is queued. **Preview all** asks the board what putting every one of them on would
 change, and sends nothing. **Apply** then sends it, one profile after another, and **Undo all** puts it back.
-An input or a bus that more than one thing is headed for is pointed out.
+An input, a bus or another section that more than one thing is headed for is pointed out.
 
 **Compare all** goes the other way: it reads what the board has now for everyone who is on, says which
 profiles differ from what is saved, and keeps each of those as a new version in one step. That is how a
@@ -75,14 +76,15 @@ kept inside it.
 | `versions` | What was read, newest first, five at most. The first is the one in use.               |
 
 A version has `at` (when), `by` (who, as an ID), `inputs` and `ears` (the inputs and the buses it was read
-from, by number), an optional `label`, `left_out`, and either `values` or `pages`.
+from, by number), `sections` (the other sections it was read from, each a `sort` and a `which` as the board
+names them), an optional `label`, `left_out`, and either `values` or `pages`.
 
 `pages` is there in place of `values` when the profile would otherwise be more than one document can hold. It
 lists, in order, the names of documents that each have `kind` (always `values`), `profile` (the document they
 belong to) and `values`. Put together, they are the version's values. A page is written once and not changed.
 
-In `values` each setting is under a name that says which of the profile's inputs or buses it belongs to, by
-its place in those two lists and not by its number on the board:
+In `values` each setting is under a name that says which of the profile's inputs, buses or sections it belongs
+to, by its place in those lists and not by its number on the board:
 
 | Name                               | What it is                                                                           |
 | ---------------------------------- | ------------------------------------------------------------------------------------ |
@@ -92,6 +94,9 @@ its place in those two lists and not by its number on the board:
 | `ear/1/of/<person>/<part>/1/level` | Into the first bus in `ears`, the send from that person's first input for that part. |
 | `ear/1/part/<part>/1/level`        | The same, as last kept for anyone on that part.                                      |
 | `ear/1/from/12/level`              | Input 12's send into the first bus in `ears`, kept by number: nobody was on it.      |
+| `ear/1/strip/fader`                | A setting of the first bus in `ears` itself: its `mute` or its `fader`.              |
+| `ear/1/own/eq/1g`                  | One of the board's own settings of that bus.                                         |
+| `sec/1/par/time`                   | One of the board's own settings of the first section in `sections`.                  |
 
 `left_out` lists the settings that are kept and not put back, by the same names.
 

@@ -2,8 +2,8 @@
   "kind": "screen",
   "id": "team",
   "name": "Team",
-  "description": "The people of a team, the parts they play and how each of their channels sounds. A profile is a save slot under a person, tagged with a part: it holds the settings of their inputs and the mix in the buses they hear, read from the board. Whoever is on is queued in a lineup, previewed against the board, and put on it together, with undo.",
-  "version": "0.6.0",
+  "description": "The people of a team, the parts they play and how each of their channels sounds. A profile is a save slot under a person, tagged with a part: it holds the settings of their inputs, the buses they hear with the mix in them, and other sections of the board such as an effect, read from the board. Whoever is on is queued in a lineup, previewed against the board, and put on it together, with undo.",
+  "version": "0.7.0",
   "contract": "1",
   "entry": "index.html",
   "values": "asked",
@@ -37,7 +37,7 @@
     {
       "id": "recall",
       "title": "Put profiles on the board",
-      "description": "Set the settings a profile holds on any inputs of the board, and the sends into any bus, for one profile or for everyone who is on, and undo that.",
+      "description": "Set the settings a profile holds on any inputs, buses and other sections of the board, for one profile or for everyone who is on, and undo that.",
       "caution": "This changes how channels sound for everyone listening, and what people hear in their own mixes, on any input of the board. Give it to whoever runs sound.",
       "allows": {
         "console": "write",

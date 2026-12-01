@@ -399,6 +399,112 @@ Deno.test("a mix is kept against who was on each input, and a person's level fol
   );
 });
 
+Deno.test("a profile holds the bus they hear itself, and other sections of the board such as an effect", () => {
+  const heard = new Map<string, unknown>([
+    ["console/bus/5/name", "Sam ears"],
+    ["console/bus/5/mute", false],
+    ["console/bus/5/fader", -3],
+    ["console/bus/5/own/eq/1g", "2.0"],
+    ["console/bus/5/own/dyn/thr", "-12.0"],
+    ["console/bus/6/fader", 0],
+    ["console/input/3/bus/5/level", -10],
+    ["console/input/3/mute", true],
+    ["console/section/fx/3/model/name", "REVERB"],
+    ["console/section/fx/3/par/time", "1.5"],
+    ["console/section/fx/4/par/time", "0.3"],
+    ["console/section/dca/1/strip/mute", "0"],
+    ["console/section/mtx/L/dyn/thr", "-6"],
+  ]);
+  const at = { inputs: [3], ears: [5], sections: [{ sort: "fx", which: "3" }, { sort: "mtx", which: "L" }] };
+  const kept = T.read(heard, "console", at);
+  // The bus's name is not a setting. Bus 6, effect 4 and the DCA are not this profile's.
+  assertEquals(kept, {
+    "ear/1/strip/mute": false,
+    "ear/1/strip/fader": -3,
+    "ear/1/own/eq/1g": "2.0",
+    "ear/1/own/dyn/thr": "-12.0",
+    "in/1/ear/1/level": -10,
+    "in/1/mute": true,
+    "sec/1/model/name": "REVERB",
+    "sec/1/par/time": "1.5",
+    "sec/2/dyn/thr": "-6",
+  });
+  assertEquals(T.read(heard, "console", { inputs: [], ears: [] }), {});
+  assertEquals(T.sourceOf("ear/1/strip/mute"), null);
+
+  type Place = {
+    where: string;
+    from: unknown;
+    groups: { id: string; title: string; settings: { label: string }[] }[];
+  };
+  const shown: Place[] = T.sections(kept, at);
+  // Each input, then each bus with what is its own before what is sent into it, then each other section.
+  assertEquals(shown.map((p) => [p.where, p.from, p.groups.map((g) => `${g.id}=${g.title}`).join(" ")]), [
+    ["in", 3, "in/1/strip=Mute and fader in/1/ears=Sends into the ears"],
+    ["ear", 5, "ear/1/bus-strip=Mute and fader ear/1/bus-own/dyn=dyn ear/1/bus-own/eq=eq"],
+    ["sec", { sort: "fx", which: "3" }, "sec/1/model=model sec/1/par=par"],
+    ["sec", { sort: "mtx", which: "L" }, "sec/2/dyn=dyn"],
+  ]);
+  assertEquals(shown[1].groups[0].settings.map((s) => s.label), ["fader", "mute"]);
+  assertEquals(shown[2].groups[1].settings.map((s) => s.label), ["time"]);
+  // To choose from when reading: the inputs' groups, the mix, what is the bus's own, and other sections whole.
+  assertEquals(
+    T.offered(kept).map((g: { kind: string; title: string; count: number }) => [g.kind, g.title, g.count]),
+    [
+      ["strip", "Mute and fader", 1],
+      ["ears", "Sends into the ears", 1],
+      ["bus-strip", "Bus mute and fader", 2],
+      ["bus-own/dyn", "Bus dyn", 1],
+      ["bus-own/eq", "Bus eq", 1],
+      ["sections", "Other sections", 3],
+    ],
+  );
+  assertEquals(Object.keys(T.capture(heard, "console", at, ["bus-own/eq", "sections"])), [
+    "ear/1/own/eq/1g",
+    "sec/1/model/name",
+    "sec/1/par/time",
+    "sec/2/dyn/thr",
+  ]);
+
+  const version = { at: "x", ...at, values: kept, left_out: ["ear/1/strip/mute"] };
+  // Put on another input, another bus and another effect, each goes where its own kind of thing is.
+  const to = { inputs: [9], ears: [7], sections: [{ sort: "fx", which: "4" }, { sort: "mtx", which: "L" }] };
+  const asked = T.changesFor(version, "console", to);
+  assertEquals(asked.values, {
+    "console/bus/7/fader": -3,
+    "console/bus/7/own/eq/1g": "2.0",
+    "console/bus/7/own/dyn/thr": "-12.0",
+    "console/input/9/bus/7/level": -10,
+    "console/input/9/mute": true,
+    "console/section/fx/4/model/name": "REVERB",
+    "console/section/fx/4/par/time": "1.5",
+    "console/section/mtx/L/dyn/thr": "-6",
+  });
+  assertEquals(asked.names["console/section/fx/4/par/time"], "sec/1/par/time");
+  // With nowhere said for a section, nothing of it is asked for.
+  assert(
+    !Object.keys(T.changesFor(version, "console", { inputs: [9], ears: [7] }).values).some((k) =>
+      k.includes("/section/")
+    ),
+  );
+  // Reading again does not carry a bus's own settings from before: they are what the board has, or nothing.
+  assertEquals(T.withRemembered({}, kept, at, new Set()), {});
+  // A profile can be an effect and nothing else, and the schema takes all of it.
+  const only = {
+    at: "x",
+    inputs: [],
+    ears: [],
+    sections: [{ sort: "fx", which: "3" }],
+    values: { "sec/1/par/time": "1.5" },
+  };
+  const doc = (v: unknown) => ({ kind: "profile", name: "Vocal reverb", device: "board", versions: [v] });
+  assert(valid(doc(only)), JSON.stringify(valid.errors));
+  assert(valid(doc(version)), JSON.stringify(valid.errors));
+  assert(!valid(doc({ ...only, sections: [] })), "read from nowhere");
+  assert(!valid(doc({ ...only, sections: [{ sort: "fx" }] })));
+  assert(!valid(doc({ ...only, sections: [{ sort: "f x", which: "3" }] })));
+});
+
 Deno.test("a profile written when it held one input is read as one input and no buses", () => {
   const old = {
     kind: "profile",
@@ -417,10 +523,11 @@ Deno.test("a profile written when it held one input is read as one input and no 
       at: "v2",
       inputs: [3],
       ears: [],
+      sections: [],
       values: { "in/1/mute": true, "in/1/own/eq/2g": "1.0" },
       left_out: ["in/1/mute"],
     },
-    { at: "v1", inputs: [4], ears: [], label: "First", values: { "in/1/fader": -5 } },
+    { at: "v1", inputs: [4], ears: [], sections: [], label: "First", values: { "in/1/fader": -5 } },
   ]);
   assert(valid(now), JSON.stringify(valid.errors));
   assertEquals(T.changesFor(now.versions[0], "console", T.places(now.versions[0])).values, {
@@ -776,21 +883,23 @@ Deno.test("the team is parts in a tree and people, and a profile is a save slot 
 
   // Who is on. Under a part it is the usual profile for that part, headed for where it was read from.
   team = T.personOn(team, profiles, sam, electric, true);
-  assertEquals(team.queue, [{ profile: "profile-white", inputs: [7], ears: [] }]);
+  assertEquals(team.queue, [{ profile: "profile-white", inputs: [7], ears: [], sections: [] }]);
   // With no part it is the usual for every part they have, and what is already on stays.
   team = T.personOn(team, profiles, sam, null, true);
-  assertEquals(team.queue, [{ profile: "profile-white", inputs: [7], ears: [] }, {
+  assertEquals(team.queue, [{ profile: "profile-white", inputs: [7], ears: [], sections: [] }, {
     profile: "profile-vox",
     inputs: [14],
     ears: [],
+    sections: [],
   }]);
   // Another of theirs for the same part takes the place of the first, and keeps where it was headed.
   team = T.headedFor(team, "profile-white", { inputs: [9], ears: [] });
   team = T.queued(team, profiles, "profile-black", true);
-  assertEquals(team.queue, [{ profile: "profile-vox", inputs: [14], ears: [] }, {
+  assertEquals(team.queue, [{ profile: "profile-vox", inputs: [14], ears: [], sections: [] }, {
     profile: "profile-black",
     inputs: [9],
     ears: [],
+    sections: [],
   }]);
   assertEquals(T.queued(team, profiles, "profile-black", true).queue.length, 2, "queuing twice is once");
   assertEquals(T.queued(team, profiles, "no-such", true).queue.length, 2);
@@ -807,8 +916,8 @@ Deno.test("the team is parts in a tree and people, and a profile is a save slot 
       ["Lead vocal", "Sam", "Vocals", [9]],
     ],
   );
-  assertEquals(lineup.clashes, { inputs: [9], ears: [] });
-  assertEquals(T.lineup(team, profiles).clashes, { inputs: [], ears: [] });
+  assertEquals(lineup.clashes, { inputs: [9], ears: [], sections: [] });
+  assertEquals(T.lineup(team, profiles).clashes, { inputs: [], ears: [], sections: [] });
   // A profile that has been removed is not in the lineup, whatever the queue still says.
   assertEquals(T.lineup(team, profiles.filter((p: { id: string }) => p.id !== "profile-vox")).rows.length, 1);
 
@@ -831,7 +940,7 @@ Deno.test("the team is parts in a tree and people, and a profile is a save slot 
   };
   const more = [...profiles, keys];
   let wide = T.queued(team, more, "profile-keys", true);
-  assertEquals(wide.queue[2], { profile: "profile-keys", inputs: [11, 12], ears: [5] });
+  assertEquals(wide.queue[2], { profile: "profile-keys", inputs: [11, 12], ears: [5], sections: [] });
   wide = T.headedFor(wide, "profile-keys", { inputs: [13, 14], ears: [6] });
   assert(valid(wide), JSON.stringify(valid.errors));
   assertEquals(
@@ -843,7 +952,7 @@ Deno.test("the team is parts in a tree and people, and a profile is a save slot 
     [["Black G&L", [9], []], ["Keys", [13, 14], [6]], ["Lead vocal", [14], []]],
   );
   // Any input or bus that two things are headed for is pointed out, whichever of a profile's it is.
-  assertEquals(T.lineup(wide, more).clashes, { inputs: [14], ears: [] });
+  assertEquals(T.lineup(wide, more).clashes, { inputs: [14], ears: [], sections: [] });
   // One with no inputs comes after those that have some. A queue that says less than the profile holds is
   // filled from where the profile was read.
   const mix = {
@@ -856,9 +965,12 @@ Deno.test("the team is parts in a tree and people, and a profile is a save slot 
     },
   };
   const all = [...more, mix];
-  const withMix = { ...wide, queue: [...wide.queue, { profile: "profile-mix", inputs: [], ears: [] }] };
+  const withMix = {
+    ...wide,
+    queue: [...wide.queue, { profile: "profile-mix", inputs: [], ears: [], sections: [] }],
+  };
   assertEquals(T.lineup(withMix, all).rows.map((r: { name: string }) => r.name).pop(), "Ears");
-  assertEquals(T.lineup(withMix, all).clashes, { inputs: [14], ears: [6] });
+  assertEquals(T.lineup(withMix, all).clashes, { inputs: [14], ears: [6], sections: [] });
   // Who is on each input, for a mix to be kept against: the person and part of the profile headed there, and
   // which of its inputs it is. One profile can be left out, because its own inputs are its own.
   assertEquals([...T.seats(wide, more)], [
@@ -868,6 +980,37 @@ Deno.test("the team is parts in a tree and people, and a profile is a save slot 
   ]);
   assertEquals([...T.seats(wide, more, "profile-keys").keys()], [9, 14]);
   assert(T.known(wide).has(sam) && T.known(wide).has(electric) && !T.known(wide).has("profile-keys"));
+  // An effect is headed for an effect. A queue that says some other sort of section is not believed.
+  const verb = {
+    id: "profile-verb",
+    doc: {
+      ...keys.doc,
+      name: "Vocal reverb",
+      versions: [{ at: "x", inputs: [], ears: [], sections: [{ sort: "fx", which: "3" }], values: {} }],
+    },
+  };
+  const fx = [...more, verb];
+  let wet = T.queued({ ...wide, queue: [] }, fx, "profile-verb", true);
+  assertEquals(wet.queue, [{
+    profile: "profile-verb",
+    inputs: [],
+    ears: [],
+    sections: [{ sort: "fx", which: "3" }],
+  }]);
+  wet = T.headedFor(wet, "profile-verb", { inputs: [], ears: [], sections: [{ sort: "fx", which: "4" }] });
+  assert(valid(wet), JSON.stringify(valid.errors));
+  assertEquals(T.lineup(wet, fx).rows[0].sections, [{ sort: "fx", which: "4" }]);
+  const wrong = { ...wet, queue: [{ ...wet.queue[0], sections: [{ sort: "dca", which: "1" }] }] };
+  assertEquals(T.lineup(wrong, fx).rows[0].sections, [{ sort: "fx", which: "3" }]);
+  // Two things headed for one effect are pointed out like two headed for one input.
+  const twin = { ...verb, id: "profile-verb-2", doc: { ...verb.doc, name: "Other reverb", person: sam } };
+  const both = T.queued(
+    T.queued({ ...wide, queue: [] }, [...fx, twin], "profile-verb", true),
+    [...fx, twin],
+    "profile-verb-2",
+    true,
+  );
+  assertEquals(T.lineup(both, [...fx, twin]).clashes, { inputs: [], ears: [], sections: ["fx 3"] });
   // A queue written when a profile held one input is read the same way.
   assertEquals(
     T.lineup({ ...team, queue: [{ profile: "profile-vox", input: 3 }] }, profiles).rows[0].inputs,
@@ -879,6 +1022,7 @@ Deno.test("the team is parts in a tree and people, and a profile is a save slot 
     profile: "profile-black",
     inputs: [9],
     ears: [],
+    sections: [],
   }]);
   assertEquals(T.personOn(team, profiles, sam, null, false).queue, []);
 
