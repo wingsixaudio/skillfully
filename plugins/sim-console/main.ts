@@ -6,8 +6,10 @@ import type { CommandError, Value, Values } from "../../contract/types.ts";
 
 // Value names come from capabilities/console.json.
 const levelKey = (input: number, bus: number) => `console/input/${input}/bus/${bus}/level`;
-const FIELD =
+const INPUT =
   /^console\/input\/\d+\/(?:(name|mute|fader|preamp\/gain|preamp\/phantom)|bus\/\d+\/(level|pan|on)|own\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+))$/;
+const BUS = /^console\/bus\/\d+\/(?:(name|mute|fader)|own\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+))$/;
+const SECTION = /^console\/section\/([A-Za-z0-9_.-]+)\/[A-Za-z0-9_.-]+\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)$/;
 /** The first inputs come in through preamps. The rest are fed by something that has none. */
 const PREAMPS = 32;
 
@@ -23,23 +25,57 @@ const tenths = (v: number) => String(Math.round(v * 10) / 10);
  * its way. Each says what it starts as and how the board would write a value it is given, or null for one it
  * would not take.
  */
-const OWN: Record<string, { starts: string; written(asked: string): string | null }> = {
+type Own = Record<string, { starts: string; written(asked: string): string | null }>;
+const number = (lo: number, hi: number) => (v: string) =>
+  v.trim() !== "" && Number.isFinite(Number(v)) ? tenths(clamp(Number(v), lo, hi)) : null;
+const OWN: Own = {
   "eq/on": { starts: "0", written: (v) => (v === "0" || v === "1" ? v : null) },
   "eq/model": { starts: "STD", written: (v) => (["STD", "VINTAGE"].includes(v) ? v : null) },
-  "eq/low-gain": {
-    starts: "0",
-    written: (
-      v,
-    ) => (v.trim() !== "" && Number.isFinite(Number(v)) ? tenths(clamp(Number(v), -15, 15)) : null),
-  },
+  "eq/low-gain": { starts: "0", written: number(-15, 15) },
   "dynamics/on": { starts: "0", written: (v) => (v === "0" || v === "1" ? v : null) },
-  "dynamics/threshold": {
-    starts: "0",
-    written: (v) => (v.trim() !== "" && Number.isFinite(Number(v)) ? tenths(clamp(Number(v), -60, 0)) : null),
-  },
+  "dynamics/threshold": { starts: "0", written: number(-60, 0) },
   "strip/color": { starts: "1", written: (v) => (/^([1-9]|1[0-2])$/.test(v) ? v : null) },
 };
 
+/**
+ * The sections of this board that are neither inputs nor buses: how many of each sort there are, and what
+ * each has. A real board names its own sorts. These are the two most have.
+ */
+const SECTIONS: Record<string, { count: number; own: Own }> = {
+  fx: {
+    count: 4,
+    own: {
+      "model/name": {
+        starts: "REVERB",
+        written: (v) => (["REVERB", "DELAY", "CHORUS"].includes(v) ? v : null),
+      },
+      "par/time": { starts: "1.5", written: number(0, 10) },
+      "par/mix": { starts: "30", written: number(0, 100) },
+    },
+  },
+  dca: {
+    count: 2,
+    own: {
+      "strip/mute": { starts: "0", written: (v) => (v === "0" || v === "1" ? v : null) },
+      "strip/fader": { starts: "0", written: number(-90, 10) },
+    },
+  },
+};
+
+for (let b = 1; b <= cap.buses; b++) {
+  const bus = `console/bus/${b}`;
+  board.set(`${bus}/name`, `Bus ${b}`);
+  board.set(`${bus}/mute`, false);
+  board.set(`${bus}/fader`, 0);
+  for (const [name, own] of Object.entries(OWN)) board.set(`${bus}/own/${name}`, own.starts);
+}
+for (const [sort, section] of Object.entries(SECTIONS)) {
+  for (let n = 1; n <= section.count; n++) {
+    for (const [name, own] of Object.entries(section.own)) {
+      board.set(`console/section/${sort}/${n}/${name}`, own.starts);
+    }
+  }
+}
 for (let i = 1; i <= cap.inputs; i++) {
   const input = `console/input/${i}`;
   board.set(`${input}/name`, `Input ${i}`);
@@ -58,15 +94,20 @@ for (let i = 1; i <= cap.inputs; i++) {
 }
 
 /** What the board would hold after being asked for this value, or why it would not take it. */
-function settle(field: string, wanted: Value): Value | CommandError {
-  if (field === "name") return { code: "read_only", message: "input names cannot be set" };
+function settle(
+  field: string,
+  wanted: Value,
+  table: Own = OWN,
+  fader: { min: number; max: number } = cap.fader,
+): Value | CommandError {
+  if (field === "name") return { code: "read_only", message: "names cannot be set" };
   if (field === "mute" || field === "on" || field === "preamp/phantom") {
     return typeof wanted === "boolean"
       ? wanted
       : { code: "invalid", message: `${field} must be true or false` };
   }
   if (field.startsWith("own/")) {
-    const own = OWN[field.slice(4)];
+    const own = table[field.slice(4)];
     if (!own) return { code: "unknown_key", message: "this board has no such setting" };
     const written = typeof wanted === "string" ? own.written(wanted) : null;
     return written ?? { code: "invalid", message: "the board would not take that for this setting" };
@@ -77,7 +118,7 @@ function settle(field: string, wanted: Value): Value | CommandError {
   if (field === "pan") return Math.round(clamp(wanted, -100, 100));
   // A preamp's gain moves in steps of 2.5 dB.
   if (field === "preamp/gain") return Math.round(clamp(wanted, cap.preamp.min, cap.preamp.max) / 2.5) * 2.5;
-  const range = field === "fader" ? cap.fader : cap.level;
+  const range = field === "fader" ? fader : cap.level;
   return Math.round(clamp(wanted, range.min, range.max) * 10) / 10;
 }
 
@@ -116,12 +157,16 @@ const link = runPlugin(manifest, {
     if (answerDelayMs) await sleep(answerDelayMs);
     const out: CommandOutcome = { values: {}, errors: {} };
     for (const [key, wanted] of Object.entries(set)) {
-      const m = FIELD.exec(key);
-      if (!m || !board.has(key)) {
+      const input = INPUT.exec(key), bus = BUS.exec(key), section = SECTION.exec(key);
+      if (!(input || bus || section) || !board.has(key)) {
         out.errors[key] = { code: "unknown_key", message: `${key} does not exist on this board` };
         continue;
       }
-      const held = settle(m[1] ?? m[2] ?? `own/${m[3]}`, wanted as Value);
+      const held = input
+        ? settle(input[1] ?? input[2] ?? `own/${input[3]}`, wanted as Value)
+        : bus
+        ? settle(bus[1] ?? `own/${bus[2]}`, wanted as Value, OWN, cap.bus.fader)
+        : settle(`own/${section![2]}`, wanted as Value, SECTIONS[section![1]].own);
       if (typeof held === "object") {
         out.errors[key] = held;
       } else {

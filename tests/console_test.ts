@@ -147,3 +147,71 @@ Deno.test("the conformance test welcomes a board's own settings and still refuse
     checks.some((c) => c.name === "it reports nothing its manifest does not promise or have a place for"),
   );
 });
+
+Deno.test("a board can report what each bus has of its own, and its other sections under its own names", async () => {
+  const caps = await Capabilities.load(CAPABILITIES_DIR);
+  const console = caps.get("console")!;
+  // A board that says nothing about its buses or its other sections has neither.
+  for (
+    const path of ["bus/1/name", "bus/1/mute", "bus/1/fader", "bus/1/own/eq/1g", "section/fx/1/par/time"]
+  ) {
+    assertEquals(console.resolve(full, path), null, path);
+  }
+  const more = {
+    ...full,
+    bus: { name: true, mute: true, fader: { min: -144, max: 10 }, own: true },
+    sections: true,
+  };
+  assertEquals(console.optionsProblem(more), null);
+  // A name, a mute and a fader for each bus are promised. Its own settings and other sections are reported.
+  assertEquals(console.promised(more).length, console.promised(full).length + 2 * 3);
+  const fader = console.resolve(more, "bus/2/fader")!;
+  assertEquals([fader.def.kind, fader.min, fader.max, fader.def.writable], ["number", -144, 10, true]);
+  assertEquals(console.resolve(more, "bus/2/name")!.def.writable, false);
+  assertEquals(console.resolve(more, "bus/3/fader"), null, "there is no third bus");
+  assertEquals(console.resolve(more, "bus/2/own/eq/1g")!.def.kind, "text");
+  // A section is of a sort the board names, and is one of however many the board has of that sort.
+  const time = console.resolve(more, "section/fx/3/par/time")!;
+  assertEquals([time.def.kind, time.def.writable, time.def.names], ["text", true, [
+    "sort",
+    "which",
+    "group",
+    "setting",
+  ]]);
+  assert(console.resolve(more, "section/mtx/L/dyn/thr"), "which one need not be a number");
+  assertEquals(console.resolve(more, "section/fx/3/par"), null, "a group alone is not a setting");
+  // Each part of what a bus offers is offered by itself.
+  const some = { ...full, bus: { mute: true } };
+  assert(console.resolve(some, "bus/1/mute"));
+  assertEquals([console.resolve(some, "bus/1/fader"), console.resolve(some, "bus/1/name")], [null, null]);
+  assertEquals(console.optionsProblem({ ...full, bus: { volume: true } }) === null, false);
+
+  const hub = await hubWith([{ dir: SIM, mode: "act" }]);
+  const desk = board(hub);
+  assertEquals(
+    [
+      desk.state.get("console/bus/5/name"),
+      desk.state.get("console/bus/5/mute"),
+      desk.state.get("console/bus/5/fader"),
+      desk.state.get("console/bus/5/own/eq/low-gain"),
+      desk.state.get("console/section/fx/4/model/name"),
+      desk.state.get("console/section/dca/2/strip/fader"),
+    ],
+    ["Bus 5", false, 0, "0", "REVERB", "0"],
+  );
+  assert(!desk.state.has("console/section/fx/5/model/name") && !desk.state.has("console/bus/17/name"));
+  // They are set like anything else: checked against the definition, written the board's way, read back.
+  const set = async (key: string, value: number | boolean | string) => {
+    const r = await desk.set(`console/${key}`, value, who);
+    return r.ok ? (r.superseded ? "superseded" : r.value) : r.error.code;
+  };
+  assertEquals(await set("bus/5/fader", -6.04), -6);
+  assertEquals(await set("bus/5/mute", true), true);
+  assertEquals(await set("bus/5/own/eq/low-gain", "3.26"), "3.3");
+  assertEquals(await set("section/fx/4/model/name", "DELAY"), "DELAY");
+  assertEquals(await set("section/fx/4/par/mix", "140"), "100", "written the board's way");
+  assertEquals(await set("section/dca/1/strip/mute", "2"), "invalid");
+  assertEquals(await set("section/fx/4/model/no-such", "x"), "unknown_key");
+  assertEquals(desk.state.get("console/bus/5/fader"), -6);
+  await hub.stop();
+});

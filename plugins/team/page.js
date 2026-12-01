@@ -36,9 +36,13 @@
   let sel = { type: "none", id: "" };
   let arrange = "part";
   // Each watch is answered with one full state. `owed` is how many of those have not arrived yet.
-  let watching = { inputs: [], ears: [] }, owed = 0, awaiting = null;
+  const nowhere = () => ({ inputs: [], ears: [], sections: [] });
+  let watching = nowhere(), owed = 0, awaiting = null;
+  // The other sections the board has, such as effects: `{ sort, which }` each, as the board names them.
+  // Learned once, by asking for all of them, because nothing else says what there are.
+  let boardSections = [], wide = false, learned = false;
   // A profile being made: the inputs and buses picked so far, and the groups checked or unchecked by hand.
-  let making = { inputs: [], ears: [] };
+  let making = nowhere();
   const choice = new Map();
   // `docs` is each document as this page works with it: a profile has every version's values in it. As the
   // hub keeps them, a version too big for its profile's document has its values in pages, documents of
@@ -105,16 +109,35 @@
   const inputName = (n) => (nameOf(n) ? `${n}  ${nameOf(n)}` : String(n));
   /** An input as a sentence says it: "input 7 (Lead Vox)". */
   const inputSaid = (n) => (nameOf(n) ? `input ${n} (${nameOf(n)})` : `input ${n}`);
-  /** Where a profile is headed, as a sentence says it: "input 7 (Lead Vox), input 8 and bus 5". */
-  const placesSaid = (at) => listed([...at.inputs.map(inputSaid), ...at.ears.map((b) => `bus ${b}`)]);
-  /** Where a profile was read from, by number alone: "inputs 7 and 8 and bus 5". */
+  const busNameOf = (n) => state.get(`${KIND}/bus/${n}/name`);
+  const busName = (n) => (busNameOf(n) ? `${n}  ${busNameOf(n)}` : `Bus ${n}`);
+  /** Another section of the board, as the board names it: "fx 3". */
+  const sectionSaid = (s) => `${s.sort} ${s.which}`;
+  const sectionId = (s) => `${s.sort}/${s.which}`;
+  const sectionOf = (id) => ({ sort: id.slice(0, id.indexOf("/")), which: id.slice(id.indexOf("/") + 1) });
+  /** How many inputs, buses and other sections a profile is on. */
+  const howMany = (at) => at.inputs.length + at.ears.length + (at.sections || []).length;
+  /** Where a profile is headed, as a sentence says it: "input 7 (Lead Vox), input 8, bus 5 and fx 3". */
+  const placesSaid = (at) =>
+    listed([
+      ...at.inputs.map(inputSaid),
+      ...at.ears.map((b) => `bus ${b}`),
+      ...(at.sections || []).map(sectionSaid),
+    ]);
+  /** Where a profile was read from, by number alone: "inputs 7 and 8 and bus 5 and fx 3". */
   const numbersSaid = (at) =>
     [
       at.inputs.length ? `${at.inputs.length > 1 ? "inputs" : "input"} ${listed(at.inputs)}` : "",
       at.ears.length ? `${at.ears.length > 1 ? "buses" : "bus"} ${listed(at.ears)}` : "",
+      (at.sections || []).length ? listed(at.sections.map(sectionSaid)) : "",
     ].filter(Boolean).join(" and ");
-  /** One input or bus of a profile, as a heading: "Input 7  Lead Vox", "Bus 5". */
-  const placeTitle = (where, n) => (where === "in" ? `Input ${inputName(n)}` : `Bus ${n}`);
+  /** One input, bus or other section of a profile, as a heading: "Input 7  Lead Vox", "Bus 5", "fx 3". */
+  const placeTitle = (where, n) =>
+    where === "in"
+      ? `Input ${inputName(n)}`
+      : where === "ear"
+      ? `Bus ${busNameOf(n) ? `${n}  ${busNameOf(n)}` : n}`
+      : sectionSaid(n);
   const team = () => docs.get(TEAM)?.doc || T.emptyTeam();
   /** The profiles read from the board in use. */
   const profiles = () => T.profilesOf(docs).filter((p) => p.doc.device === device);
@@ -182,25 +205,45 @@
   }
 
   /**
-   * Say which values this screen is showing: every input's name, everything about the inputs in `at`, and
-   * every input's send into the buses in it.
+   * Say which values this screen is showing: every input's and bus's name, everything about the inputs,
+   * buses and other sections in `at`, and every input's send into those buses. `all` asks for every other
+   * section the board has as well, which is how this page learns what there are.
    */
-  function watch(at) {
-    watching = { inputs: [...at.inputs], ears: [...at.ears] };
+  function watch(at, all = false) {
+    watching = { inputs: [...at.inputs], ears: [...at.ears], sections: [...(at.sections || [])] };
+    // Until they have been learned, every watch asks for them, so that one arriving out of turn is no loss.
+    wide = all || !learned;
     if (!device) return;
-    const keys = [`${KIND}/input/*/name`];
+    const keys = [`${KIND}/input/*/name`, `${KIND}/bus/*/name`];
     for (const n of at.inputs) {
       for (const rest of ["*", "bus/*/*", "preamp/*", "own/*/*"]) keys.push(`${KIND}/input/${n}/${rest}`);
     }
-    for (const b of at.ears) keys.push(`${KIND}/input/*/bus/${b}/*`);
+    for (const b of at.ears) {
+      keys.push(`${KIND}/input/*/bus/${b}/*`, `${KIND}/bus/${b}/*`, `${KIND}/bus/${b}/own/*/*`);
+    }
+    for (const s of watching.sections) keys.push(`${KIND}/section/${s.sort}/${s.which}/*/*`);
+    if (wide) keys.push(`${KIND}/section/*/*/*/*`);
     owed++;
     toHub({ type: "watch", keys: { [device]: keys } });
   }
-  /** Wait until the board's values for some inputs and buses have arrived, then carry on. */
+  /** Wait until the board's values for some inputs, buses and sections have arrived, then carry on. */
   function withPlaces(at, then) {
-    if (same(watching, at) && owed === 0) return then();
+    const want = { inputs: at.inputs, ears: at.ears, sections: at.sections || [] };
+    if (same(watching, want) && owed === 0) return then();
     awaiting = then;
-    watch(at);
+    watch(want);
+  }
+  /** Every other section in what the board has just reported, in order: by sort, then by which. */
+  function sectionsIn(values) {
+    const found = new Map();
+    const start = `${KIND}/section/`;
+    for (const key of values.keys()) {
+      if (!key.startsWith(start)) continue;
+      const [sort, which] = key.slice(start.length).split("/");
+      found.set(`${sort}/${which}`, { sort, which });
+    }
+    const order = (a, b) => a.localeCompare(b, undefined, { numeric: true });
+    return [...found.values()].sort((a, b) => order(a.sort, b.sort) || order(a.which, b.which));
   }
 
   function fill(select, chosen) {
@@ -217,7 +260,7 @@
       ...Array.from(
         { length: buses() },
         (_, i) =>
-          el("option", { value: String(i + 1), textContent: `Bus ${i + 1}`, selected: i + 1 === chosen }),
+          el("option", { value: String(i + 1), textContent: busName(i + 1), selected: i + 1 === chosen }),
       ),
     );
   }
@@ -232,10 +275,20 @@
     for (const h of document.querySelectorAll("[data-input-title]")) {
       h.textContent = placeTitle("in", Number(h.dataset.inputTitle));
     }
+    for (const s of document.querySelectorAll("select.buses")) {
+      for (const o of s.options) o.textContent = busName(Number(o.value));
+    }
+    for (const b of document.querySelectorAll("#makeEars button")) {
+      b.lastChild.textContent = busNameOf(Number(b.dataset.n)) || "";
+    }
+    for (const h of document.querySelectorAll("[data-bus-title]")) {
+      h.textContent = placeTitle("ear", Number(h.dataset.busTitle));
+    }
   }
   /**
-   * One select for each input and bus a version holds, to say where each of them is on the board. `chosen`
-   * is where they are to begin with. With more than one, each says which it was when the profile was read.
+   * One select for each input, bus and other section a version holds, to say where each of them is on the
+   * board. `chosen` is where they are to begin with. With more than one, each says which it was when the
+   * profile was read. A section can go to any other of its own sort.
    */
   function pickers(box, version, chosen, changed, enabled = true) {
     const from = T.places(version);
@@ -247,16 +300,36 @@
       made.push(el("label", { className: "field" }, from.inputs.length > 1 ? `Input, was ${n}` : "Input", s));
     });
     from.ears.forEach((n, k) => {
-      const s = el("select", { disabled: !enabled, onchange: changed });
+      const s = el("select", { className: "buses", disabled: !enabled, onchange: changed });
       s.dataset.ear = String(k + 1);
       fillBuses(s, chosen.ears[k] ?? n);
       made.push(el("label", { className: "field" }, from.ears.length > 1 ? `Ears, was bus ${n}` : "Ears", s));
+    });
+    from.sections.forEach((was, i) => {
+      const now = (chosen.sections || [])[i]?.sort === was.sort ? chosen.sections[i] : was;
+      // The others of its sort that the board has, and the two that are known whatever the board says.
+      const ids = new Set([...boardSections.filter((x) => x.sort === was.sort), was, now].map(sectionId));
+      const s = el(
+        "select",
+        { disabled: !enabled, onchange: changed },
+        ...[...ids].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map((id) =>
+          el("option", {
+            value: id,
+            textContent: sectionSaid(sectionOf(id)),
+            selected: id === sectionId(now),
+          })
+        ),
+      );
+      s.dataset.sec = String(i + 1);
+      const alike = from.sections.filter((x) => x.sort === was.sort).length > 1;
+      made.push(el("label", { className: "field" }, alike ? `${was.sort}, was ${was.which}` : was.sort, s));
     });
     box.replaceChildren(...made);
   }
   const picked = (box) => ({
     inputs: [...box.querySelectorAll("select[data-in]")].map((s) => Number(s.value)),
     ears: [...box.querySelectorAll("select[data-ear]")].map((s) => Number(s.value)),
+    sections: [...box.querySelectorAll("select[data-sec]")].map((s) => sectionOf(s.value)),
   });
   function fillPeople(select, chosen) {
     select.replaceChildren(
@@ -369,7 +442,9 @@
   $("board").onchange = () => {
     device = $("board").value;
     state.clear();
-    watch({ inputs: [], ears: [] });
+    boardSections = [];
+    learned = false;
+    watch(nowhere(), true);
     select("none");
   };
   $("addPart").onclick = () => {
@@ -458,7 +533,7 @@
   // --- A new profile ---
   function startProfile(person, part) {
     sel = { type: "make", id: "" };
-    making = { inputs: [], ears: [] };
+    making = nowhere();
     choice.clear();
     draw();
     fillPeople($("makePerson"), person);
@@ -470,52 +545,81 @@
     $("makeName").focus();
   }
   $("makeBack").onclick = () => select("none");
-  /** The inputs and the buses of the board, each a button that is pressed when it is to be read. */
+  /**
+   * The inputs, the buses and the other sections of the board, each a button that is pressed when it is to
+   * be read.
+   */
   function drawMakePicks() {
-    const grid = (box, most, list, name) =>
-      box.replaceChildren(...Array.from({ length: most }, (_, i) => {
-        const n = i + 1;
+    const grid = (box, all, list, same, order) =>
+      box.replaceChildren(...all.map(({ item, id, title, name }) => {
         const b = el(
           "button",
           {
             className: "pick",
-            ariaPressed: String(list.includes(n)),
+            ariaPressed: String(list.some((x) => same(x, item))),
             onclick: () => {
-              const at = list.indexOf(n);
-              at < 0 ? list.push(n) : list.splice(at, 1);
-              list.sort((a, b) => a - b);
+              const at = list.findIndex((x) => same(x, item));
+              at < 0 ? list.push(item) : list.splice(at, 1);
+              list.sort(order);
               b.ariaPressed = String(at < 0);
               $("makeSaid").textContent = "";
               drawMakeGroups();
             },
           },
-          el("b", { textContent: String(n) }),
-          el("span", { textContent: name(n) }),
+          el("b", { textContent: title }),
+          el("span", { textContent: name }),
         );
-        b.dataset.n = String(n);
+        b.dataset.n = id;
         return b;
       }));
-    grid($("makeInputs"), inputs(), making.inputs, (n) => nameOf(n) || "");
-    grid($("makeEars"), buses(), making.ears, () => "");
+    const numbered = (most, name) =>
+      Array.from(
+        { length: most },
+        (_, i) => ({ item: i + 1, id: String(i + 1), title: String(i + 1), name: name(i + 1) }),
+      );
+    const is = (a, b) => a === b, up = (a, b) => a - b;
+    grid($("makeInputs"), numbered(inputs(), (n) => nameOf(n) || ""), making.inputs, is, up);
+    grid($("makeEars"), numbered(buses(), (n) => busNameOf(n) || ""), making.ears, is, up);
     $("makeEarsBox").hidden = !buses();
+    // In the order the board has them, whatever order they are picked in.
+    const place = (s) => boardSections.findIndex((x) => sectionId(x) === sectionId(s));
+    grid(
+      $("makeSections"),
+      boardSections.map((s) => ({ item: s, id: sectionId(s), title: sectionSaid(s), name: "" })),
+      making.sections,
+      (a, b) => sectionId(a) === sectionId(b),
+      (a, b) => place(a) - place(b),
+    );
+    $("makeSectionsBox").hidden = !boardSections.length;
+    $("makeSections").dataset.for = JSON.stringify(boardSections);
   }
-  /** What reading would take, said shortly: "input 3", "2 inputs and bus 5". */
+  /** What reading would take, said shortly: "input 3", "2 inputs and bus 5", "bus 5 and fx 3". */
   const readSaid = (at) =>
     [
       at.inputs.length === 1 ? `input ${at.inputs[0]}` : at.inputs.length ? `${at.inputs.length} inputs` : "",
       at.ears.length === 1 ? `bus ${at.ears[0]}` : at.ears.length ? `${at.ears.length} buses` : "",
+      at.sections.length === 1
+        ? sectionSaid(at.sections[0])
+        : at.sections.length
+        ? `${at.sections.length} other sections`
+        : "",
     ].filter(Boolean).join(" and ");
+  const makingAt = () => ({
+    inputs: [...making.inputs],
+    ears: [...making.ears],
+    sections: [...making.sections],
+  });
   function drawMakeGroups() {
-    const at = { inputs: [...making.inputs], ears: [...making.ears] };
-    const any = at.inputs.length + at.ears.length > 0;
+    const at = makingAt();
+    const any = howMany(at) > 0;
     $("makeRead").disabled = true;
     $("makeRead").textContent = any ? `Read ${readSaid(at)}` : "Read";
-    if (!any) return $("makeGroups").replaceChildren(dim("Choose at least one input or one bus above."));
+    if (!any) return $("makeGroups").replaceChildren(dim("Choose what to read above."));
     if (!$("makeGroups").querySelector("label")) {
       $("makeGroups").replaceChildren(dim("Reading what the board has there…"));
     }
     withPlaces(at, () => {
-      if (sel.type !== "make" || !same(at, making)) return;
+      if (sel.type !== "make" || !same(at, makingAt())) return;
       const groups = T.offered(T.read(state, KIND, at, seats()));
       $("makeGroups").replaceChildren(
         ...groups.map((g) =>
@@ -541,7 +645,7 @@
     });
   }
   $("makeRead").onclick = async () => {
-    const at = { inputs: [...making.inputs], ears: [...making.ears] };
+    const at = makingAt();
     const name = $("makeName").value.trim();
     const kinds = [...$("makeGroups").querySelectorAll("input:checked")].map((b) => b.value);
     const say = (text) => ($("makeSaid").textContent = text);
@@ -573,7 +677,7 @@
   /** Where a profile is headed: where the lineup says, if it is on, and otherwise where it was read from. */
   function headed(id, doc) {
     const row = T.lineup(team(), profiles()).rows.find((r) => r.profile === id);
-    return row ? { inputs: row.inputs, ears: row.ears } : T.places(doc.versions[0]);
+    return row ? { inputs: row.inputs, ears: row.ears, sections: row.sections } : T.places(doc.versions[0]);
   }
   function drawProfile() {
     const held = docs.get(sel.id);
@@ -674,6 +778,7 @@
       ...T.sections(v.values, from).flatMap((place) => {
         const title = el("h3", { className: "place", textContent: placeTitle(place.where, place.from) });
         if (place.where === "in") title.dataset.inputTitle = String(place.from);
+        if (place.where === "ear") title.dataset.busTitle = String(place.from);
         return [title, ...place.groups.map(groupBox)];
       }),
     );
@@ -751,7 +856,8 @@
   }
   /** Who is on each input, as the lineup has it, for a mix to be kept against. `but` is a profile left out. */
   const seats = (but = "") => T.seats(team(), profiles(), but);
-  const placeOf = (g, at) => placeTitle(g.where, (g.where === "in" ? at.inputs : at.ears)[g.at - 1]);
+  const placeOf = (g, at) =>
+    placeTitle(g.where, { in: at.inputs, ear: at.ears, sec: at.sections || [] }[g.where][g.at - 1]);
   /** Rows under the input or bus they are on and the group they are in, each said once. `at` is where. */
   const grouped = (rows, cell, at) => {
     const out = [];
@@ -871,7 +977,7 @@
           placesSaid(at)
         }. ${p.same} already match.`
         : `Nothing would change: ${placesSaid(at)} already ${
-          at.inputs.length + at.ears.length > 1 ? "match" : "matches"
+          howMany(at) > 1 ? "match" : "matches"
         } this profile.`,
     }));
     if (tried.passed.length) {
@@ -1042,7 +1148,7 @@
         return out.replaceChildren(
           el("div", {
             textContent: `Nothing differs: ${placesSaid(at)} ${
-              at.inputs.length + at.ears.length > 1 ? "hold" : "holds"
+              howMany(at) > 1 ? "hold" : "holds"
             } what this profile holds.`,
           }),
         );
@@ -1153,6 +1259,7 @@
     $("clashes").replaceChildren(
       ...clashes.inputs.map((n) => clash(`input ${n}`)),
       ...clashes.ears.map((n) => clash(`bus ${n}`)),
+      ...clashes.sections.map((s) => clash(s)),
     );
   }
   /**
@@ -1238,12 +1345,17 @@
     out.replaceChildren(dim("Reading…"));
     out.dataset.for = queue;
     out.hidden = false;
-    withPlaces({ inputs: all(rows.map((r) => r.inputs)), ears: all(rows.map((r) => r.ears)) }, () => {
+    const everywhere = {
+      inputs: all(rows.map((r) => r.inputs)),
+      ears: all(rows.map((r) => r.ears)),
+      sections: [...new Set(rows.flatMap((r) => r.sections.map(sectionId)))].map(sectionOf),
+    };
+    withPlaces(everywhere, () => {
       if (JSON.stringify(team().queue) !== queue) return;
       const differ = [];
       let silent = 0;
       for (const r of rows) {
-        const at = { inputs: r.inputs, ears: r.ears }, v = r.doc.versions[0];
+        const at = { inputs: r.inputs, ears: r.ears, sections: r.sections }, v = r.doc.versions[0];
         const now = readAgain(r.profile, v, at);
         const n = now ? T.differences(v.values, now, at).length : 0;
         if (!now) silent++;
@@ -1383,7 +1495,7 @@
       plugins = m.plugins || [];
       const first = !device || !board();
       if (first) device = boards()[0]?.id || "";
-      if (first && device) watch(watching);
+      if (first && device) watch(watching, true);
       if (m.type === "hello" || first) draw();
     }
     if (m.type === "state" && m.plugin === device) {
@@ -1391,6 +1503,14 @@
       for (const [k, v] of Object.entries(m.values)) state.set(k, v);
       if (m.full) {
         owed = Math.max(0, owed - 1);
+        // Asked for every other section, this is what the board has. Anything that lists them is drawn again.
+        if (wide && owed === 0) {
+          const found = sectionsIn(state);
+          const changed = !same(found, boardSections);
+          boardSections = found;
+          learned = true;
+          if (changed) sel.type === "make" ? drawMakePicks() : draw();
+        }
         relabel();
         if (owed === 0 && awaiting) {
           const then = awaiting;

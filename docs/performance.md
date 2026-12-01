@@ -7,7 +7,7 @@ machine with the hub in one process and the load coming from another. Every numb
 ## How to measure
 
 ```sh
-deno task bench                                  # every scenario, against the 2,800-value simulated board
+deno task bench                                  # every scenario, against the 2,960-value simulated board
 deno task bench --big -- connect faders          # against a 33,024-value board: 256 inputs into 64 buses
 deno run -A tools/bench/micro.ts                 # what single steps cost
 ```

@@ -832,7 +832,8 @@ unchecked still keeps the others off that value.
 The screen recognizes a send by its shared name and nothing else. Which bus is somebody's ears is something a
 person says when reading a profile, not something a board reports. A board's own settings of a send, such as
 whether it is taken before the fader, are kept only for the profile's own inputs, under the board's names, and
-do not move with the bus. What a bus itself holds is not kept yet, because no board reports it.
+do not move with the bus. What a bus itself holds was not kept, because no board reported it. It is now: see
+below.
 
 The way back from a recall is a document of its own beside the profile. It was inside the profile, where a
 large recall could push the profile past what a document holds, and where every recall rewrote the profile. A
@@ -865,6 +866,21 @@ and says which differ from what is saved, and one button keeps each of those as 
 against people only pays off if mixes are saved, and opening each profile to save it is the step that would be
 skipped after a rehearsal. A profile the board reports nothing for is not offered: nothing read is the board
 not answering, not every setting being gone, and saving that would keep an empty version.
+
+**A board reports what each bus has of its own, and its other sections under its own names.** A bus has a
+name, a mute and a fader as an input does, and settings of its own, so the board's definition gives it the
+same four places an input has. They mean the same on every board, which is why they have shared names.
+
+Effects, DCAs, matrices and mains are different. Boards do not agree on what there are, how many, or what they
+are called, and the hub has no use for knowing. So there is one place for all of them:
+`section/{sort}/{which}/{group}/{setting}`, where the board says what sort of section it is, which one, and
+how the setting is named and grouped. The hub passes it on. Giving each sort a place of its own would have put
+one maker's idea of a board into the definition, and the next board would not have fitted it.
+
+The Team screen uses only what the names already say. A bus a person hears carries its own settings with it,
+beside the sends into it. Another section can be part of a profile, and goes back on any section the board
+reports of the same sort, because two sections of one sort are the only ones the screen can know are alike.
+The screen learns what sections a board has by asking for all of them once.
 
 **A version too big for its profile's document is kept in pages.** A document is 64 KB at most, one channel of
 a large board is about eight, and a profile with a mix kept against people is more again. A drum kit did not

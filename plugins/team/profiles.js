@@ -1,11 +1,14 @@
 // Profiles, with no page in them: what is read from the board, what is kept, and what putting it back asks for.
 //
-// A profile holds what is one person's on a board for one part: the settings of some inputs, and the sends
-// from every input into the buses that person hears. Each setting is kept under a name that says which of
-// the profile's inputs or buses it belongs to, by its place in the profile and not by its number on the board:
+// A profile holds what is one person's on a board for one part: the settings of some inputs, the buses that
+// person hears with the sends from every input into them, and any other sections of the board that are
+// theirs, such as an effect. Each setting is kept under a name that says which of the profile's inputs,
+// buses or sections it belongs to, by its place in the profile and not by its number on the board:
 //
 //   in/1/mute  in/1/own/eq/1g  in/1/bus/3/level   a setting of the profile's first input
 //   in/1/ear/2/level                              the first input's send into the second bus they hear
+//   ear/1/strip/fader  ear/1/own/eq/1g            a setting of the first bus they hear, the bus itself
+//   sec/1/par/time                                a setting of the profile's first other section
 //
 // That is what lets a profile be read from input 12 and bus 5 and put on input 9 and bus 7.
 //
@@ -26,7 +29,15 @@
   const PAGE_ROOM = 48_000;
   /** The groups with shared names, in the order they are shown. The board's own come after, by name. */
   const SHARED = ["strip", "bus", "ears", "preamp"];
-  const TITLES = { strip: "Mute and fader", bus: "Sends", ears: "Sends into the ears", preamp: "Preamp" };
+  const TITLES = {
+    strip: "Mute and fader",
+    bus: "Sends",
+    ears: "Sends into the ears",
+    preamp: "Preamp",
+    "bus-strip": "Mute and fader",
+  };
+  /** Where a setting can be, in the order they are shown: an input, a bus they hear, another section. */
+  const WHERE = ["in", "ear", "sec"];
   /** The ways a send from another input is kept, in the order they are shown. */
   const BY = ["person", "part", "number"];
   const HEARD = { person: "From people", part: "For anyone on a part", number: "From the other inputs" };
@@ -35,13 +46,39 @@
   const byNumber = (a, b) => a.localeCompare(b, undefined, { numeric: true });
   const size = (doc) => new TextEncoder().encode(JSON.stringify(doc)).length;
 
-  /** Where a version was read from: the inputs and the buses, in the order its names count them. */
-  const places = (version) => ({ inputs: [...(version?.inputs || [])], ears: [...(version?.ears || [])] });
+  /**
+   * Where a version was read from: the inputs, the buses and the other sections, in the order its names
+   * count them. A section is `{ sort, which }`, as the board names its sorts and says which one.
+   */
+  const places = (version) => ({
+    inputs: [...(version?.inputs || [])],
+    ears: [...(version?.ears || [])],
+    sections: (version?.sections || []).map((s) => ({ sort: String(s.sort), which: String(s.which) })),
+  });
+  /** Which of some sections this one is, counted from 1, or 0. */
+  const sectionAt = (list, sort, which) =>
+    (list || []).findIndex((s) => String(s.sort) === sort && String(s.which) === which) + 1;
 
   /** A kept setting's name, taken apart: whose it is, which group it is in, and what is left of the name. */
   function parse(name) {
     const p = name.split("/");
     const at = Number(p[1]);
+    if (p[0] === "sec") {
+      return { where: "sec", at, kind: "sections", own: true, group: p[2], tail: p.slice(3).join("/") };
+    }
+    if (p[0] === "ear" && p[2] === "strip") {
+      return { where: "ear", at, kind: "bus-strip", own: false, tail: p.slice(3).join("/") };
+    }
+    if (p[0] === "ear" && p[2] === "own") {
+      return {
+        where: "ear",
+        at,
+        kind: `bus-own/${p[3]}`,
+        own: true,
+        group: p[3],
+        tail: p.slice(4).join("/"),
+      };
+    }
     if (p[0] === "ear") {
       const said = { where: "ear", at, kind: "ears", own: false };
       if (p[2] === "of") {
@@ -62,7 +99,7 @@
     const rest = p.slice(2);
     const said = { where: "in", at, own: false, rest: rest.join("/") };
     if (rest[0] === "own") {
-      return { ...said, kind: `own/${rest[1]}`, own: true, tail: rest.slice(2).join("/") };
+      return { ...said, kind: `own/${rest[1]}`, own: true, group: rest[1], tail: rest.slice(2).join("/") };
     }
     if (rest[0] === "ear") {
       return { ...said, kind: "ears", ear: Number(rest[1]), tail: rest.slice(2).join("/") };
@@ -75,15 +112,17 @@
   }
 
   /**
-   * The order kept settings are shown in: the profile's inputs, then its buses, and on each the shared
-   * groups in their fixed order, then the board's own by name.
+   * The order kept settings are shown in: the profile's inputs, then its buses, then its other sections.
+   * On each, the shared groups in their fixed order, then the board's own by name. On a bus, what is the
+   * bus's own comes before what is sent into it.
    */
   function inOrder(a, b) {
     const x = parse(a), y = parse(b);
-    return (x.where === y.where ? 0 : x.where === "in" ? -1 : 1) || x.at - y.at ||
+    return WHERE.indexOf(x.where) - WHERE.indexOf(y.where) || x.at - y.at ||
       BY.indexOf(x.by) - BY.indexOf(y.by) ||
       (x.own === y.own ? 0 : x.own ? 1 : -1) ||
-      (x.own ? byNumber(x.kind, y.kind) : SHARED.indexOf(x.kind) - SHARED.indexOf(y.kind)) || byNumber(a, b);
+      (x.own ? byNumber(x.group, y.group) : SHARED.indexOf(x.kind) - SHARED.indexOf(y.kind)) ||
+      byNumber(a, b);
   }
 
   /**
@@ -92,8 +131,10 @@
    */
   function groupOf(name) {
     const n = parse(name);
-    const title = n.own ? n.kind.slice(4) : n.where === "ear" ? HEARD[n.by] : TITLES[n.kind];
-    const id = `${n.where}/${n.at}/${n.kind}${n.where === "ear" ? `/${n.by}` : ""}`;
+    const title = n.own ? n.group : n.by ? HEARD[n.by] : TITLES[n.kind];
+    const id = n.where === "sec"
+      ? `sec/${n.at}/${n.group}`
+      : `${n.where}/${n.at}/${n.kind}${n.by ? `/${n.by}` : ""}`;
     return { id, kind: n.kind, title, own: n.own, where: n.where, at: n.at };
   }
 
@@ -119,7 +160,7 @@
    */
   function sourceOf(name) {
     const n = parse(name);
-    if (n.where !== "ear") return null;
+    if (!n.by) return null;
     const { by, tail } = n;
     return by === "number"
       ? { by, tail, from: n.from }
@@ -138,15 +179,27 @@
    * is what a person new to that part starts from. With nobody on it, it is kept by the input's number.
    */
   function read(values, kind, at, on = null) {
-    const start = `${kind}/input/`;
     const out = {};
     const entries = values instanceof Map ? values.entries() : Object.entries(values);
     for (const [key, value] of entries) {
-      if (!key.startsWith(start) || !plain(value)) continue;
-      const cut = key.indexOf("/", start.length);
-      if (cut < 0) continue;
-      const input = Number(key.slice(start.length, cut)), rest = key.slice(cut + 1);
-      if (rest === "name") continue;
+      if (!key.startsWith(`${kind}/`) || !plain(value)) continue;
+      const p = key.slice(kind.length + 1).split("/");
+      const rest = p.slice(2).join("/");
+      if (p[0] === "section") {
+        // section/<sort>/<which>/<group>/<setting>
+        const i = sectionAt(at.sections, p[1], p[2]);
+        if (i && p.length > 4) out[`sec/${i}/${p.slice(3).join("/")}`] = value;
+        continue;
+      }
+      if (p.length < 3 || rest === "name") continue;
+      if (p[0] === "bus") {
+        // The bus itself: its mute and fader, and its own settings.
+        const k = at.ears.indexOf(Number(p[1])) + 1;
+        if (k) out[p[2] === "own" ? `ear/${k}/${rest}` : `ear/${k}/strip/${rest}`] = value;
+        continue;
+      }
+      if (p[0] !== "input") continue;
+      const input = Number(p[1]);
       const i = at.inputs.indexOf(input) + 1;
       const send = /^bus\/(\d+)\/(.+)$/.exec(rest);
       const k = send ? at.ears.indexOf(Number(send[1])) + 1 : 0;
@@ -172,7 +225,7 @@
       const n = parse(name), g = groupOf(name);
       const id = `${n.where}/${n.at}`;
       if (!found.has(id)) {
-        const from = (n.where === "in" ? at.inputs : at.ears)[n.at - 1];
+        const from = { in: at.inputs, ear: at.ears, sec: at.sections || [] }[n.where][n.at - 1];
         found.set(id, { id, where: n.where, at: n.at, from, groups: new Map() });
       }
       const groups = found.get(id).groups;
@@ -185,7 +238,7 @@
       });
     }
     return [...found.values()]
-      .sort((a, b) => a.where !== b.where ? (a.where === "in" ? -1 : 1) : a.at - b.at)
+      .sort((a, b) => WHERE.indexOf(a.where) - WHERE.indexOf(b.where) || a.at - b.at)
       .map((place) => ({
         ...place,
         groups: [...place.groups.values()]
@@ -194,23 +247,35 @@
       }));
   }
 
-  /** The groups there are to choose from, whichever input or bus they are on, with how many settings each has. */
+  /**
+   * The groups there are to choose from, whichever input or bus they are on, with how many settings each
+   * has. What is the inputs' comes first, then the mix, then what is the buses' own, then other sections,
+   * which are taken whole.
+   */
   function offered(kept) {
     const kinds = new Map();
     for (const name of Object.keys(kept)) {
-      const g = groupOf(name);
-      if (!kinds.has(g.kind)) {
-        kinds.set(g.kind, { kind: g.kind, title: g.own ? g.title : TITLES[g.kind], own: g.own, count: 0 });
+      const n = parse(name);
+      if (!kinds.has(n.kind)) {
+        const title = n.where === "sec"
+          ? "Other sections"
+          : n.where === "ear" && !n.by
+          ? `Bus ${n.own ? n.group : "mute and fader"}`
+          : n.own
+          ? n.group
+          : TITLES[n.kind];
+        // Inputs' shared groups, then their own, are 0 and 1. A bus's are 2 and 3. Other sections are last.
+        const rank = n.where === "sec" ? 4 : (n.where === "ear" && !n.by ? 2 : 0) + (n.own ? 1 : 0);
+        kinds.set(n.kind, { kind: n.kind, title, own: n.own, count: 0, rank });
       }
-      kinds.get(g.kind).count++;
+      kinds.get(n.kind).count++;
     }
-    return [...kinds.values()].sort((a, b) =>
-      a.own !== b.own
-        ? (a.own ? 1 : -1)
-        : a.own
-        ? byNumber(a.title, b.title)
-        : SHARED.indexOf(a.kind) - SHARED.indexOf(b.kind)
-    );
+    return [...kinds.values()]
+      .sort((a, b) =>
+        a.rank - b.rank ||
+        (a.own ? byNumber(a.title, b.title) : SHARED.indexOf(a.kind) - SHARED.indexOf(b.kind))
+      )
+      .map(({ rank: _, ...g }) => g);
   }
 
   /** The settings of the chosen groups, as a profile keeps them. */
@@ -232,7 +297,7 @@
     for (const [name, value] of Object.entries(was || {})) {
       if (name in out) continue;
       const n = parse(name);
-      if (n.where !== "ear" || n.at > at.ears.length) continue;
+      if (!n.by || n.at > at.ears.length) continue;
       if (n.by === "person" && !(known.has(n.person) && known.has(n.part))) continue;
       if (n.by === "part" && !known.has(n.part)) continue;
       if (n.by === "number" && at.inputs.includes(n.from)) continue;
@@ -242,7 +307,7 @@
   }
 
   /**
-   * What putting a version on the board asks for, when its inputs and buses are the ones `to` names:
+   * What putting a version on the board asks for, when its inputs, buses and sections are the ones `to` names:
    * `values` is full name to value, without the settings left out, and `names` is each full name back to
    * the name it is kept under.
    *
@@ -271,14 +336,23 @@
     }
     const stands = new Map(); // full name -> { name, value, weight }
     const passed = []; // [input, full name] of what was kept by number for an input somebody is on now
-    const stand = (input, rest, weight, name, value) => {
-      if (!whole(input)) return;
-      const key = `${kind}/input/${input}/${rest}`;
+    const put = (key, weight, name, value) => {
       if ((stands.get(key)?.weight || 0) < weight) stands.set(key, { name, value, weight });
+    };
+    const stand = (input, rest, weight, name, value) => {
+      if (whole(input)) put(`${kind}/input/${input}/${rest}`, weight, name, value);
     };
     for (const [name, value] of Object.entries(version.values || {})) {
       const n = parse(name);
-      if (n.where === "ear") {
+      if (n.where === "sec") {
+        // Another section goes to one of the same sort.
+        const s = (to.sections || [])[n.at - 1];
+        if (s) put(`${kind}/section/${s.sort}/${s.which}/${n.group}/${n.tail}`, 4, name, value);
+      } else if (n.where === "ear" && !n.by) {
+        // The bus itself.
+        const bus = to.ears[n.at - 1];
+        if (whole(bus)) put(`${kind}/bus/${bus}/${n.own ? `own/${n.group}/` : ""}${n.tail}`, 4, name, value);
+      } else if (n.where === "ear") {
         const bus = to.ears[n.at - 1];
         if (!whole(bus)) continue;
         const rest = `bus/${bus}/${n.tail}`;
@@ -447,6 +521,7 @@
         ...rest,
         inputs: [from],
         ears: [],
+        sections: [],
         values: Object.fromEntries(Object.entries(v.values || {}).map(([n, value]) => [placed(n), value])),
         ...(v.left_out ? { left_out: v.left_out.map(placed) } : {}),
       };
@@ -512,6 +587,7 @@
   globalThis.SkillfullyTeam = {
     MOST_VERSIONS,
     places,
+    sectionAt,
     groupOf,
     labelOf,
     read,

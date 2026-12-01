@@ -2,7 +2,7 @@
   "capability": "console",
   "version": 1,
   "title": "Soundboard",
-  "description": "A mixing console: inputs sent to buses at a level, and optionally panned. Inputs and buses count from 1. A board can also offer each input's mute, fader and preamp, a switch on each send, and its own settings under its own names.",
+  "description": "A mixing console: inputs sent to buses at a level, and optionally panned. Inputs and buses count from 1. A board can also offer each input's mute, fader and preamp, a switch on each send, each bus's own name, mute and fader, and its own settings under its own names.",
   "options": {
     "type": "object",
     "additionalProperties": false,
@@ -101,6 +101,52 @@
             "default": false
           }
         }
+      },
+      "bus": {
+        "description": "What the board reports about each bus itself, apart from what is sent into it.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "True when each bus has a name that can be read.",
+            "type": "boolean",
+            "default": false
+          },
+          "mute": {
+            "description": "True when each bus has a mute.",
+            "type": "boolean",
+            "default": false
+          },
+          "fader": {
+            "description": "Range of a bus's fader in dB, when buses have one. The minimum means off.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "min",
+              "max"
+            ],
+            "properties": {
+              "min": {
+                "type": "number",
+                "maximum": 0
+              },
+              "max": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          },
+          "own": {
+            "description": "True when the board reports settings of its own for each bus, under its own names.",
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "sections": {
+        "description": "True when the board reports settings of its other sections, such as effects, under its own names.",
+        "type": "boolean",
+        "default": false
       }
     }
   },
@@ -210,6 +256,70 @@
         "input": "inputs",
         "bus": "buses"
       }
+    },
+    {
+      "key": "bus/{bus}/name",
+      "title": "Bus name",
+      "kind": "text",
+      "writable": false,
+      "when": "bus.name",
+      "bounds": {
+        "bus": "buses"
+      }
+    },
+    {
+      "key": "bus/{bus}/mute",
+      "title": "Bus mute",
+      "kind": "boolean",
+      "writable": true,
+      "when": "bus.mute",
+      "bounds": {
+        "bus": "buses"
+      }
+    },
+    {
+      "key": "bus/{bus}/fader",
+      "title": "Bus fader",
+      "description": "The bus's own level in dB: how loud everything sent into it comes out. The minimum means off.",
+      "kind": "number",
+      "unit": "dB",
+      "writable": true,
+      "when": "bus.fader",
+      "bounds": {
+        "bus": "buses"
+      },
+      "min": "bus.fader.min",
+      "max": "bus.fader.max",
+      "tolerance": 0.5
+    },
+    {
+      "key": "bus/{bus}/own/{group}/{setting}",
+      "title": "Board's own setting of a bus",
+      "description": "A setting of a bus that the hub has no shared name for, such as its EQ. Named and grouped as the board names and groups it, with its value as text, written the board's way. The hub passes it on and does not say what it means.",
+      "kind": "text",
+      "writable": true,
+      "when": "bus.own",
+      "names": [
+        "group",
+        "setting"
+      ],
+      "bounds": {
+        "bus": "buses"
+      }
+    },
+    {
+      "key": "section/{sort}/{which}/{group}/{setting}",
+      "title": "Board's own setting of another section",
+      "description": "A setting of a section of the board that is neither an input nor a bus, such as an effect, a DCA or a matrix. The board says what sort of section it is and which one, and names and groups the setting. Its value is text, written the board's way. The hub passes it on and does not say what it means.",
+      "kind": "text",
+      "writable": true,
+      "when": "sections",
+      "names": [
+        "sort",
+        "which",
+        "group",
+        "setting"
+      ]
     },
     {
       "key": "input/{input}/own/{group}/{setting}",
