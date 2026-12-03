@@ -838,6 +838,30 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* One device's page at a desk: what it is across the top, then two columns. On the left, the order the work
+   happens in: settings, what it may reach, control, the screens that use it. On the right, its values and
+   actions, which stay in view while the left is scrolled. A phone keeps one column. */
+@media (min-width: 1100px) {
+  #drivers:not([data-device=""]):has(> #deviceTop) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    column-gap: 32px;
+    align-items: start;
+  }
+  #drivers:not([data-device=""]) > .part {
+    grid-column: 1;
+  }
+  #drivers:not([data-device=""]) > #deviceTop {
+    grid-column: 1 / -1;
+  }
+  #drivers:not([data-device=""]) > #deviceTry {
+    grid-column: 2;
+    grid-row: 2 / span 12;
+    position: sticky;
+    top: 72px;
+  }
+}
+
 /* What a device reports can be one long word: an address, a list as text. It breaks where it must, so a
    reading is never wider than the phone it is read on. */
 .row.reading > b {
