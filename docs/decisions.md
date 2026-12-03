@@ -1017,6 +1017,14 @@ and say nothing about the hub. A file's name carries its version, and a browser 
 good, so a phone fetches it once. Other scripts fall back to the device's own typeface. The font is under the
 SIL Open Font License, whose text sits beside it.
 
+**The hub uses the look of its landing page.** The landing page set the direction: Geist, a smaller and denser
+scale, near-black surfaces with a hairline round each, and the accent kept for the one thing to press. The hub
+now has the same. Geist and Geist Mono replace Montserrat; each is one file with every weight. The name in the
+bar is set in Nunito, as on the landing page, from a file cut down to the letters of that name. Sizes of
+words, the height of a control and the corners are names in `tokens.css` beside the colors, so a screen that
+links that file reads at the same scale as the hub's own pages. A theme still changes colors only. With a
+mouse a control is 34 px tall; on a touch screen it is still 44 px.
+
 **An invite has a QR code, made on the page.** Inviting a team meant reading out an address and a code. The
 invite dialog now also shows a QR code of the invite link, which opens the join page on a phone with the code
 filled in. The code is made by the hub's own script (`core/web/qr.js`), with no library and nothing fetched,

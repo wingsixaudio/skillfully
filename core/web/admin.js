@@ -87,7 +87,11 @@ function showPlace() {
   document.title = PLACES[place] + " | Skillfully";
   if (place === "hub") drawConfig();
   if (page === "devices/add") drawCatalog();
-  if (page === "automations/edit") openRuleEditor(here().rule, automationsKnown);
+  // On a page opened at a rule's address, the editor's script has not been read yet. It is opened once the
+  // automations arrive (load), which is after.
+  if (page === "automations/edit" && typeof openRuleEditor === "function") {
+    openRuleEditor(here().rule, automationsKnown);
+  }
 }
 // Moving between places changes the address and nothing else: no page is fetched again.
 function go(to) {

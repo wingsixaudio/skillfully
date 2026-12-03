@@ -39,9 +39,10 @@ iframe {
   background: none;
   border: 0;
   border-radius: 8px;
-  min-width: 36px;
-  min-height: 36px;
+  min-width: 32px;
+  min-height: 32px;
   padding: 6px;
+  transition: color .15s, background-color .15s;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -54,8 +55,8 @@ iframe {
 }
 #full svg,
 #unfull svg {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
@@ -64,6 +65,7 @@ iframe {
 }
 #full:hover {
   color: var(--text);
+  background: var(--well);
 }
 #full:focus-visible,
 #unfull:focus-visible {
@@ -90,7 +92,7 @@ iframe {
   align-items: center;
   gap: 8px;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--size-small);
   font-weight: 600;
   color: var(--text);
   background: var(--panel);

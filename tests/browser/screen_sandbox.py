@@ -140,7 +140,9 @@ async def main():
         # The hub's colors are written down once and every page reads them by name.
         accent = "() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()"
         hub_accent = await owner.evaluate(accent)
-        check("the admin pages have the hub's colors", hub_accent.startswith("#") and await owner.evaluate("() => getComputedStyle(document.body).backgroundColor") == "rgb(0, 0, 0)", hub_accent)
+        # The page is the color named for the page behind everything, whatever value that name has.
+        chassis = "() => { const t = document.createElement('i'); t.style.color = 'var(--chassis)'; document.body.append(t); const c = getComputedStyle(t).color; t.remove(); return c; }"
+        check("the admin pages have the hub's colors", hub_accent.startswith("#") and await owner.evaluate("() => getComputedStyle(document.body).backgroundColor") == await owner.evaluate(chassis), hub_accent)
         check("a new owner starts at Home, which says how the hub is", await places_shown() == [""] and "All systems normal" in await owner.locator("#homeStatus").inner_text(), await owner.locator("#home").inner_text())
         check("Home lists each device and how it is", await owner.locator("#homeDeviceList a.line").count() == BUILT_IN and "Connected" in await owner.locator("#homeDeviceList").inner_text(), await owner.locator("#homeDeviceList").inner_text())
         check("with nothing waiting, nothing claims to need you", not await owner.locator("#needs").is_visible())
@@ -1691,7 +1693,7 @@ async def main():
         check("turned on again, it is back as it was, and so are they", ok)
 
         # --- The typeface is a file of the hub's own, on its pages and inside a screen's sandbox ---
-        drawn = "() => [...document.fonts].some((f) => f.family.replace(/[\"']/g, '') === 'Montserrat' && f.status === 'loaded')"
+        drawn = "() => [...document.fonts].some((f) => f.family.replace(/[\"']/g, '') === 'Geist' && f.status === 'loaded')"
         await owner.goto(base + "/admin/people"); await owner.wait_for_selector("#people .item")
         try:
             await owner.wait_for_function(drawn, timeout=10000); ok = True
