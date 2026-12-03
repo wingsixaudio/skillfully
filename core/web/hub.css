@@ -84,6 +84,9 @@ body > #bar ~ main header.brand {
   border-radius: var(--round-card);
   padding: 20px 22px;
 }
+.card > p:last-child {
+  margin-bottom: 0;
+}
 h1 {
   font-size: var(--size-title);
   font-weight: 600;
@@ -1293,4 +1296,23 @@ button.pick-row small {
   font-family: var(--mono);
   font-size: var(--size-small);
   font-weight: 500;
+}
+
+/* Signing in, setting up or joining: one narrow column in the middle of the screen, the hub's name above it. */
+@media (min-width: 700px) {
+  body[data-mode]:not(:has(#bar)) {
+    display: grid;
+    align-content: center;
+    padding-top: 40px;
+    padding-bottom: 12vh;
+  }
+  body[data-mode]:not(:has(#bar)) main {
+    width: min(420px, 100%);
+  }
+  body[data-mode]:not(:has(#bar)) .card form > button {
+    width: 100%;
+  }
+  body[data-mode]:not(:has(#bar)) main > .card:first-of-type {
+    box-shadow: 0 40px 120px -48px color-mix(in srgb, var(--accent), transparent 70%);
+  }
 }
