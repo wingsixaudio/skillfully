@@ -1209,3 +1209,88 @@ button.pick-row small {
     min-width: 44px;
   }
 }
+
+/* --- With a desk's room ---------------------------------------------------------------------------------
+   The admin pages are used at a desk more than anywhere. There, a list row is one line: who or what on the
+   left, what can be done with it on the right. Settings and Home are grids of cards, so a form is as wide as
+   what is typed into it. A phone keeps the single column above. */
+@media (min-width: 900px) {
+  .item:has(> .row:last-child) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 24px;
+    align-items: center;
+  }
+  .item:has(> .row:last-child) > * {
+    grid-column: 1;
+  }
+  .item:has(> .row:last-child) > .row:last-child {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    justify-content: flex-end;
+    max-width: 520px;
+  }
+  .item:has(> .row:last-child) > h3:first-child:last-of-type {
+    margin-bottom: 2px;
+  }
+}
+@media (min-width: 1100px) {
+  main.wide {
+    max-width: 1040px;
+  }
+  .place[data-place="hub"],
+  .place[data-place=""] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .place[data-place=""] > #home,
+  .place[data-place="hub"] > #secConfig {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The way back to a list from one thing in it: quiet, above the thing's name. */
+.card > p:not([class]):has(> a[data-go]:only-child) {
+  margin: 0 0 10px;
+}
+.card > p:not([class]) > a[data-go]:only-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dim);
+  font-size: var(--size-small);
+  text-decoration: none;
+}
+.card > p:not([class]) > a[data-go]:only-child::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-left: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+.card > p:not([class]) > a[data-go]:only-child:hover {
+  color: var(--text);
+}
+
+/* A device's readings: what each is, and its value, in the face for values. */
+.part .row.reading,
+.part .row.action,
+.row.reading,
+.row.action {
+  flex-wrap: nowrap;
+  margin: 0;
+  padding: 7px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--rail), var(--panel) 45%);
+}
+.row.reading > span {
+  font-family: var(--mono);
+  font-size: var(--size-small);
+  color: color-mix(in srgb, var(--dim), var(--text) 30%);
+  overflow-wrap: anywhere;
+}
+.row.reading > b {
+  font-family: var(--mono);
+  font-size: var(--size-small);
+  font-weight: 500;
+}
