@@ -19,6 +19,8 @@
       background: var(--chassis);
       color: var(--text);
       font-family: var(--font);
+      font-size: var(--size-body);
+      -webkit-font-smoothing: antialiased;
     }
     body {
       min-height: 100dvh;
@@ -42,8 +44,9 @@
       min-height: 40px;
     }
     h1 {
-      font-size: 19px;
+      font-size: var(--size-heading);
       font-weight: 600;
+      letter-spacing: -.02em;
       margin: 0;
       flex: 1;
       min-width: 0;
@@ -73,11 +76,12 @@
       align-items: center;
       gap: 6px;
       max-width: 100%;
-      font-size: 19px;
+      font-size: var(--size-heading);
       font-weight: 600;
-      padding: 6px 10px;
+      letter-spacing: -.02em;
+      padding: 5px 10px;
       margin-left: -10px;
-      border-radius: 10px;
+      border-radius: var(--round);
     }
     #switchName::-webkit-details-marker {
       display: none;
@@ -110,16 +114,18 @@
       overflow: auto;
       background: var(--panel);
       border: 1px solid var(--rail);
-      border-radius: 12px;
-      padding: 6px;
+      border-radius: var(--round-card);
+      padding: 5px;
       display: grid;
-      box-shadow: 0 12px 32px var(--shadow);
+      gap: 1px;
+      box-shadow: 0 18px 48px var(--shadow);
     }
     #switchList button {
       background: none;
+      border-color: transparent;
       text-align: left;
       font-weight: 500;
-      padding: 10px 12px;
+      padding: 8px 10px;
       min-height: 0;
       border-radius: 8px;
       overflow: hidden;
@@ -127,7 +133,7 @@
       white-space: nowrap;
     }
     #switchList button:hover {
-      background: var(--rail);
+      background: var(--well);
     }
     #switchList button[aria-current] {
       color: var(--accent);
@@ -141,13 +147,13 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      font-size: 13px;
+      font-size: var(--size-small);
       color: var(--dim);
       flex: none;
     }
     .led {
-      width: 9px;
-      height: 9px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
       background: var(--bad);
     }
@@ -157,16 +163,18 @@
     select,
     button {
       font: inherit;
+      font-size: var(--size-body);
       color: var(--text);
-      background: var(--rail);
-      border: 1px solid transparent;
-      border-radius: 10px;
-      padding: 9px 12px;
-      min-height: 40px;
+      background: var(--well);
+      border: 1px solid var(--rail);
+      border-radius: var(--round);
+      padding: 0 12px;
+      min-height: 38px;
+      transition: background-color .15s, border-color .15s;
     }
     button {
       cursor: pointer;
-      font-weight: 600;
+      font-weight: 500;
     }
     button:disabled {
       cursor: default;
@@ -183,8 +191,12 @@
       font-weight: 500;
       flex: none;
     }
+    .quiet:hover:not(:disabled) {
+      background: var(--well);
+    }
     .quiet[aria-expanded="true"] {
-      background: var(--rail);
+      background: var(--well);
+      border-color: color-mix(in srgb, var(--rail), var(--text) 20%);
     }
 
     /*
@@ -211,6 +223,7 @@
       right: max(10px, env(safe-area-inset-right));
       z-index: 6;
       background: var(--panel);
+      border: 1px solid var(--rail);
       border-radius: 999px;
       padding: 6px 12px;
     }
@@ -245,21 +258,28 @@
     #layouts {
       display: flex;
       flex: none;
-      background: var(--panel);
-      border-radius: 999px;
-      padding: 3px;
+      gap: 2px;
+      background: var(--well);
+      border: 1px solid var(--rail);
+      border-radius: var(--round);
+      padding: 2px;
     }
     #layouts button {
       background: none;
+      border-color: transparent;
       color: var(--dim);
-      border-radius: 999px;
-      padding: 5px 12px;
-      min-height: 32px;
-      font-size: 13px;
+      border-radius: 7px;
+      padding: 0 11px;
+      min-height: 30px;
+      font-size: var(--size-small);
+    }
+    #layouts button:hover {
+      color: var(--text);
     }
     #layouts button[aria-pressed="true"] {
       background: var(--rail);
       color: var(--text);
+      font-weight: 600;
     }
     @media (max-width: 520px) {
       #layouts button {
@@ -277,21 +297,27 @@
     #pages button {
       flex: none;
       background: none;
+      border-color: transparent;
       color: var(--dim);
-      border-radius: 999px;
-      padding: 6px 14px;
-      min-height: 36px;
+      border-radius: 8px;
+      padding: 0 12px;
+      min-height: 34px;
+      font-weight: 500;
+    }
+    #pages button:hover {
+      color: var(--text);
     }
     #pages button[aria-selected="true"] {
-      background: var(--rail);
+      background: var(--well);
+      border-color: var(--rail);
       color: var(--text);
     }
     #proposedNote {
       margin: 0 0 12px;
       padding: 12px 14px;
-      border-radius: 12px;
+      border-radius: var(--round-card);
       border: 1px dashed var(--accent);
-      font-size: 14px;
+      font-size: var(--size-body);
       line-height: 1.45;
       max-width: 528px;
     }
@@ -303,7 +329,7 @@
     }
     #notes {
       margin: 0;
-      font-size: 13px;
+      font-size: var(--size-small);
       color: var(--dim);
       display: grid;
       gap: 2px;
@@ -341,17 +367,19 @@
     .piece {
       min-width: 0;
       min-height: 0;
-      border-radius: 14px;
+      border-radius: var(--round-card);
       position: relative;
       overflow: hidden;
     }
     .back {
-      background: var(--panel);
-      border-radius: 16px;
+      background: color-mix(in srgb, var(--panel), var(--chassis) 45%);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rail), var(--chassis) 30%);
+      border-radius: 18px;
       margin: -4px;
       padding: 0 14px;
-      font-size: 13px;
-      font-weight: 600;
+      font-size: var(--size-caption);
+      font-weight: 500;
+      letter-spacing: .02em;
       color: var(--dim);
       line-height: calc(var(--row) + 8px);
       overflow: hidden;
@@ -368,7 +396,7 @@
       border-radius: 0;
     }
     .label.small {
-      font-size: 13px;
+      font-size: var(--size-small);
       font-weight: 500;
       color: var(--dim);
     }
@@ -376,7 +404,7 @@
       font-size: 24px;
     }
     .name {
-      font-size: 12px;
+      font-size: var(--size-small);
       line-height: 1.2;
       color: var(--dim);
       overflow: hidden;
@@ -385,14 +413,27 @@
       -webkit-box-orient: vertical;
       overflow-wrap: anywhere;
     }
+    /* A value is read in the face for values, as a time or a level is on the landing page. */
     .num {
+      font-family: var(--mono);
       font-variant-numeric: tabular-nums;
-      font-weight: 600;
+      font-weight: 500;
+      letter-spacing: -.02em;
       white-space: nowrap;
     }
     .readout,
+    .clock,
+    .list,
+    .slider,
+    .meter,
+    .light,
+    .choice,
+    .updown {
+      box-shadow: inset 0 0 0 1px var(--rail);
+    }
+    .readout,
     .clock {
-      background: var(--well);
+      background: var(--panel);
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -407,7 +448,7 @@
     }
     /* A list: its name, then a row to a line, scrolling inside its own box. */
     .list {
-      background: var(--well);
+      background: var(--panel);
       display: flex;
       flex-direction: column;
       padding: 8px 0 0;
@@ -435,7 +476,10 @@
     }
     .list .line.on {
       border-left-color: var(--accent);
-      background: color-mix(in srgb, var(--well), var(--accent) 12%);
+      background: color-mix(in srgb, var(--panel), var(--accent) 10%);
+    }
+    .list .line.on .more {
+      color: var(--accent);
     }
     .list .main {
       flex: 1;
@@ -449,7 +493,8 @@
     }
     .list .more {
       color: var(--dim);
-      font-size: 13px;
+      font-family: var(--mono);
+      font-size: var(--size-small);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
@@ -461,12 +506,12 @@
       color: var(--dim);
     }
     .readout .num {
-      font-size: 18px;
+      font-size: 20px;
       overflow: hidden;
       text-overflow: ellipsis;
     }
     .readout.tall .num {
-      font-size: 26px;
+      font-size: 30px;
     }
     .clock {
       container-type: size;
@@ -494,14 +539,18 @@
       gap: 2px;
       padding: 6px;
       min-height: 0;
-      background: var(--rail);
-      border: 2px solid transparent;
-      font-size: 14px;
+      background: var(--well);
+      border: 1px solid var(--rail);
+      font-size: var(--size-body);
+      font-weight: 500;
       line-height: 1.15;
       text-align: center;
       overflow-wrap: anywhere;
       touch-action: manipulation;
       transition: transform 80ms, background 120ms;
+    }
+    button.piece:hover:not(.off, .lit) {
+      border-color: color-mix(in srgb, var(--rail), var(--text) 22%);
     }
     button.piece.tinted {
       border-color: color-mix(in srgb, var(--on) 55%, transparent);
@@ -510,15 +559,18 @@
       background: var(--on);
       border-color: var(--on);
       color: var(--on-accent);
+      font-weight: 600;
     }
     button.piece:active:not(.off) {
       transform: scale(.97);
     }
     button.piece.went {
       border-color: var(--text);
+      box-shadow: inset 0 0 0 1px var(--text);
     }
     button.piece.failed {
       border-color: var(--bad);
+      box-shadow: inset 0 0 0 1px var(--bad);
     }
     /* A button doing its steps, until the last is done. */
     button.piece.busy {
@@ -537,7 +589,7 @@
       }
     }
     button.piece .state {
-      font-size: 12px;
+      font-size: var(--size-caption);
       font-weight: 500;
       opacity: .75;
     }
@@ -559,7 +611,7 @@
 
     /* Sliders: taller than wide, they stand up */
     .slider {
-      background: var(--well);
+      background: var(--panel);
       display: grid;
       padding: 8px 6px;
       gap: 6px;
@@ -575,7 +627,7 @@
       padding: 8px 2px;
     }
     .slider.up .name {
-      font-size: 11px;
+      font-size: var(--size-caption);
       overflow-wrap: break-word;
     }
     .slider.across {
@@ -586,23 +638,23 @@
       column-gap: 10px;
     }
     .slider .num {
-      font-size: 13px;
+      font-size: var(--size-small);
     }
     .track {
       position: relative;
-      background: var(--rail);
+      background: color-mix(in srgb, var(--rail), var(--chassis) 30%);
       border-radius: 999px;
     }
     /* The track stops short of each end by half a thumb, so the thumb never leaves the piece. */
     .up .track {
-      width: 8px;
+      width: 6px;
       height: calc(100% - 14px);
       min-height: 20px;
       align-self: center;
     }
     .across .track {
       grid-column: 1 / -1;
-      height: 8px;
+      height: 6px;
       width: calc(100% - 14px);
       justify-self: center;
     }
@@ -624,20 +676,39 @@
     .thumb {
       position: absolute;
       background: var(--text);
-      border-radius: 6px;
-      box-shadow: 0 1px 4px var(--shadow);
+      border-radius: 5px;
+      box-shadow: 0 3px 8px var(--shadow);
+    }
+    .thumb::after {
+      content: "";
+      position: absolute;
+      background: color-mix(in srgb, var(--text), var(--chassis) 55%);
     }
     .up .thumb {
       width: 30px;
-      height: 14px;
+      height: 16px;
       left: 50%;
       transform: translate(-50%, 50%);
     }
+    .up .thumb::after {
+      left: 5px;
+      right: 5px;
+      top: 50%;
+      height: 2px;
+      margin-top: -1px;
+    }
     .across .thumb {
-      width: 14px;
+      width: 16px;
       height: 26px;
       top: 50%;
       transform: translate(-50%, -50%);
+    }
+    .across .thumb::after {
+      top: 5px;
+      bottom: 5px;
+      left: 50%;
+      width: 2px;
+      margin-left: -1px;
     }
 
     /* A meter: a number shown as a bar */
@@ -646,7 +717,7 @@
     .choice,
     .updown {
       --on: var(--accent);
-      background: var(--well);
+      background: var(--panel);
     }
     .meter {
       display: grid;
@@ -673,7 +744,7 @@
       transition: width 120ms, height 120ms;
     }
     .meter .num {
-      font-size: 13px;
+      font-size: var(--size-small);
     }
 
     /* A light */
@@ -694,8 +765,8 @@
       width: 14px;
       height: 14px;
       border-radius: 50%;
-      background: color-mix(in srgb, var(--well), var(--rail) 70%);
-      box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rail), var(--dim) 20%);
+      background: var(--well);
+      box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rail), var(--dim) 25%);
       transition: background 150ms, box-shadow 150ms;
     }
     .light.tall .dot {
@@ -703,11 +774,12 @@
       height: 22px;
     }
     .light .name {
-      font-size: 14px;
+      font-size: var(--size-body);
       color: var(--text);
     }
     .light.lit {
-      background: color-mix(in srgb, var(--on) 22%, var(--well));
+      background: color-mix(in srgb, var(--on) 14%, var(--panel));
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on) 45%, var(--panel));
     }
     .light.lit .dot {
       background: var(--on);
@@ -739,10 +811,10 @@
       min-height: 0;
       overflow: hidden;
       padding: 2px 4px;
-      font-size: 13px;
+      font-size: var(--size-small);
       line-height: 1.1;
       touch-action: manipulation;
-      border: 0;
+      border-radius: var(--round);
     }
     .choice button span {
       display: -webkit-box;
@@ -756,7 +828,9 @@
     }
     .choice button.lit {
       background: var(--on);
+      border-color: var(--on);
       color: var(--on-accent);
+      font-weight: 600;
     }
     /* The flash after a press is drawn inside, so it takes none of the room two lines of words need. */
     .choice button.went {
@@ -797,10 +871,9 @@
       min-height: 0;
       padding: 0;
       font-size: 22px;
-      font-weight: 500;
+      font-weight: 400;
       line-height: 1;
       touch-action: manipulation;
-      border: 2px solid transparent;
     }
     .updown button:active {
       transform: scale(.96);
@@ -812,7 +885,7 @@
       border-color: var(--bad);
     }
     .updown .num {
-      font-size: 18px;
+      font-size: 20px;
       overflow: hidden;
       text-overflow: ellipsis;
       max-width: 100%;
@@ -866,7 +939,7 @@
       background: var(--dim);
     }
     .why {
-      font-size: 11px;
+      font-size: var(--size-caption);
       color: var(--dim);
       font-weight: 500;
     }
@@ -874,20 +947,21 @@
     /* Nothing to show, or something wrong with a canvas */
     .card {
       background: var(--panel);
-      border-radius: 16px;
-      padding: 18px;
+      border: 1px solid var(--rail);
+      border-radius: var(--round-card);
+      padding: 20px 22px;
       max-width: 620px;
       margin: 0 auto;
       width: 100%;
     }
     .card h2 {
-      font-size: 17px;
+      font-size: var(--size-lead);
       font-weight: 600;
       margin: 0 0 4px;
     }
     .card p,
     .card li {
-      font-size: 14px;
+      font-size: var(--size-small);
       color: var(--dim);
       margin: 0 0 10px;
       line-height: 1.45;
@@ -910,11 +984,11 @@
     .item b {
       display: block;
       font-weight: 500;
-      font-size: 15px;
+      font-size: var(--size-body);
     }
     .item span {
       display: block;
-      font-size: 13px;
+      font-size: var(--size-small);
       color: var(--dim);
       line-height: 1.4;
     }

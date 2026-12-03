@@ -3,7 +3,7 @@
   "id": "ask",
   "name": "Ask",
   "description": "Talk to the hub's agent. It answers from what the hub holds, and can change things when asked, after a yes each time. It shows and does for a person only what that person may see and do for themselves on their other screens.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "contract": "1",
   "entry": "index.html",
   "uses": {

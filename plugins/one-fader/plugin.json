@@ -3,7 +3,7 @@
   "id": "one-fader",
   "name": "One fader",
   "description": "One ear-mix fader: input 1 into the person's own bus on the first soundboard, with the last few log entries about it. The smallest screen that proves the path from a thumb to a board and back.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "contract": "1",
   "entry": "index.html",
   "uses": {
