@@ -1025,6 +1025,13 @@ words, the height of a control and the corners are names in `tokens.css` beside 
 links that file reads at the same scale as the hub's own pages. A theme still changes colors only. With a
 mouse a control is 34 px tall; on a touch screen it is still 44 px.
 
+**An approved rule shows its steps.** The Automations page said each rule in one sentence. A rule with a few
+triggers and steps made a long one, and the landing page shows a rule the way people think of it: what sets it
+off, then each thing it does. The hub now sends the same words in parts beside the sentence (`parts` on each
+rule), and the page draws an approved rule as a card with each part on a line of its own. The words are the
+sentence's own, made in the same place, so the two cannot say different things. A rule waiting for approval is
+still shown as its sentence, which is what the person approving it reads.
+
 **An invite has a QR code, made on the page.** Inviting a team meant reading out an address and a code. The
 invite dialog now also shows a QR code of the invite link, which opens the join page on a phone with the code
 filled in. The code is made by the hub's own script (`core/web/qr.js`), with no library and nothing fetched,

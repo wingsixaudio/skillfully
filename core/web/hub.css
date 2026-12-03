@@ -1138,6 +1138,100 @@ button.rule-add {
 .rule-summary .msg {
   margin: 6px 0 0;
 }
+/* An approved rule: a card of its own. Its name and what can be done with it share the top line; under them,
+   how it stands, then its steps, one to a line under the word that says which. */
+.item.rule-card,
+.item.rule-card:first-of-type {
+  margin-top: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--rail);
+  border-radius: var(--round-card);
+  background: color-mix(in srgb, var(--well), var(--panel) 55%);
+}
+.rule-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.rule-head h3 {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: var(--size-lead);
+}
+.rule-head .row {
+  justify-content: flex-end;
+}
+.rule-card > div:not([class]) {
+  margin-top: 6px;
+}
+.rule-steps {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.rule-step {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.rule-step > span {
+  padding-top: 8px;
+  color: var(--dim);
+  font-size: var(--size-small);
+  font-weight: 500;
+}
+.rule-step ul,
+.rule-step ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  counter-reset: step;
+}
+.rule-step li {
+  display: flex;
+  gap: 10px;
+  padding: 7px 12px;
+  background: var(--panel);
+  border: 1px solid var(--rail);
+  border-radius: var(--round);
+  overflow-wrap: anywhere;
+}
+.rule-step ol li::before {
+  counter-increment: step;
+  content: counter(step);
+  flex: none;
+  min-width: 1ch;
+  color: var(--dim);
+  font-family: var(--mono);
+  font-size: var(--size-small);
+  line-height: 1.7;
+}
+/* On a phone the buttons come after the steps, as everywhere else on a phone, where a thumb reaches them. */
+@media (max-width: 560px) {
+  .item.rule-card {
+    display: flex;
+    flex-direction: column;
+  }
+  .rule-head {
+    display: contents;
+  }
+  .rule-head .row {
+    order: 9;
+    justify-content: flex-start;
+    margin-top: 12px;
+  }
+  .rule-step {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .rule-step > span {
+    padding-top: 0;
+  }
+}
 #pickFind {
   margin-top: 4px;
 }

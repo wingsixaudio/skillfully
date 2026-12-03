@@ -50,7 +50,16 @@ import {
 } from "./evaluate.ts";
 import { GROUP, LIMITS, type Rule, savedNames, type Scale } from "./format.ts";
 import type { KeptRule, RuleStore } from "./store.ts";
-import { conditionWords, eachWords, sentence, shown, stepWords, triggerWords } from "./words.ts";
+import {
+  conditionWords,
+  eachWords,
+  parts,
+  type RuleParts,
+  sentence,
+  shown,
+  stepWords,
+  triggerWords,
+} from "./words.ts";
 
 const RATE_WINDOW_MS = 10_000;
 /** Why the hub is acting: its own name in the log, never a person's. */
@@ -206,6 +215,8 @@ export interface RuleView {
   state: string;
   stopped?: string;
   sentence: string;
+  /** The same words in parts, for a page that shows each trigger and step on a line of its own. */
+  parts: RuleParts;
   /** Why it cannot run as it is: something it names is gone or changed. */
   problems: string[];
   missing: string[];
@@ -398,7 +409,11 @@ export class Automations {
   }
 
   /** A rule in words and what it can touch: the whole of it, every copy counted. */
-  #told(rule: Rule, settled: Settled): { sentence: string; touches: { reads: At[]; writes: At[] } } & {
+  #told(rule: Rule, settled: Settled): {
+    sentence: string;
+    parts: RuleParts;
+    touches: { reads: At[]; writes: At[] };
+  } & {
     reads: string[];
     writes: string[];
   } {
@@ -414,6 +429,7 @@ export class Automations {
     const reads = every((c) => c.reads), writes = every((c) => c.writes);
     return {
       sentence: first ? eachWords(rule.for_each) + sentence(first, name) : "",
+      parts: first ? parts(first, name, rule.for_each) : { when: [], steps: [], otherwise: [] },
       reads: [...new Set(reads.map(name))],
       writes: [...new Set(writes.map(name))],
       touches: { reads, writes },

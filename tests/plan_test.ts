@@ -100,6 +100,15 @@ Deno.test("a rule follows the order: it fires on the kind of item that comes on"
   });
   const view = hub.automations.views().find((v) => v.id === "count")!;
   assertEquals(view.sentence, 'When Item kind on Simulated plan becomes "song": add 1 to songs.');
+  // The same words in parts, for a page that shows each on a line of its own.
+  assertEquals(view.parts, {
+    when: ['Item kind on Simulated plan becomes "song"'],
+    steps: ["add 1 to songs"],
+    otherwise: [],
+  });
+  // A rule that keeps one value with another is one line, as its sentence has it.
+  const live = hub.automations.views().find((v) => v.id === "live")!;
+  assertEquals(live.parts, { when: [], steps: [], otherwise: [], whole: live.sentence });
   assertEquals(view.problems, []);
 
   const flag = () => hub.hubDevice.state.get("tag/flag/service-live");
