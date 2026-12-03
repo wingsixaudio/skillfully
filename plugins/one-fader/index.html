@@ -16,6 +16,8 @@
       background: var(--chassis);
       color: var(--text);
       font-family: var(--font);
+      font-size: var(--size-body);
+      -webkit-font-smoothing: antialiased;
     }
     body {
       min-height: 100dvh;
@@ -35,8 +37,8 @@
       padding: 4px 2px 8px;
     }
     header svg {
-      width: 30px;
-      height: 30px;
+      width: 26px;
+      height: 26px;
       flex: none;
     }
     header svg .core {
@@ -46,9 +48,10 @@
       fill: var(--accent);
     }
     header b {
-      font-size: 20px;
-      font-weight: 700;
-      letter-spacing: -.02em;
+      font-family: var(--mark);
+      font-size: 21px;
+      font-weight: 900;
+      letter-spacing: -.01em;
     }
     header b span {
       color: var(--accent);
@@ -57,12 +60,12 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      font-size: 13px;
+      font-size: var(--size-small);
       color: var(--dim);
     }
     .led {
-      width: 9px;
-      height: 9px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
       background: var(--bad);
     }
@@ -72,8 +75,9 @@
 
     .card {
       background: var(--panel);
-      border-radius: 16px;
-      padding: 18px;
+      border: 1px solid var(--rail);
+      border-radius: var(--round-card);
+      padding: 20px;
     }
     .who {
       display: flex;
@@ -82,24 +86,28 @@
       gap: 12px;
     }
     .who h1 {
-      font-size: 17px;
+      font-size: var(--size-lead);
       font-weight: 600;
+      letter-spacing: -.01em;
       margin: 0;
     }
     .who p {
       margin: 2px 0 0;
-      font-size: 13px;
+      font-size: var(--size-small);
       color: var(--dim);
     }
+    /* The level, in the face for values, the way the landing page shows a time. */
     .db {
-      font-size: 30px;
-      font-weight: 700;
+      font-family: var(--mono);
+      font-size: 32px;
+      font-weight: 500;
       font-variant-numeric: tabular-nums;
-      letter-spacing: -.02em;
+      letter-spacing: -.03em;
       white-space: nowrap;
     }
     .db small {
-      font-size: 14px;
+      font-family: var(--font);
+      font-size: var(--size-small);
       font-weight: 500;
       color: var(--dim);
       margin-left: 3px;
@@ -109,8 +117,9 @@
       position: relative;
       height: 56px;
       margin-top: 18px;
-      border-radius: 14px;
-      background: var(--rail);
+      border-radius: var(--round-card);
+      background: var(--well);
+      box-shadow: inset 0 0 0 1px var(--rail);
       touch-action: pan-y;
       cursor: ew-resize;
       outline-offset: 4px;
@@ -124,10 +133,11 @@
       position: absolute;
       inset: 0 auto 0 0;
       width: 0;
-      border-radius: 14px 0 0 14px;
+      border-radius: var(--round-card) 0 0 var(--round-card);
       background: var(--accent);
-      opacity: .28;
+      opacity: .22;
     }
+    /* A fader cap: light, with a line across it, as on the landing page. */
     .thumb {
       position: absolute;
       top: 6px;
@@ -135,7 +145,18 @@
       left: 0;
       width: 22px;
       margin-left: -11px;
-      border-radius: 11px;
+      border-radius: 7px;
+      background: var(--text);
+      box-shadow: 0 3px 10px var(--shadow);
+    }
+    .thumb::after {
+      content: "";
+      position: absolute;
+      top: 9px;
+      bottom: 9px;
+      left: 50%;
+      width: 2px;
+      margin-left: -1px;
       background: var(--accent);
     }
     .zero {
@@ -150,7 +171,8 @@
       position: relative;
       height: 16px;
       margin-top: 8px;
-      font-size: 12px;
+      font-family: var(--mono);
+      font-size: var(--size-caption);
       color: var(--dim);
     }
     .scale span {
@@ -168,7 +190,7 @@
 
     .note {
       margin: 14px 0 0;
-      font-size: 13px;
+      font-size: var(--size-small);
       color: var(--dim);
       min-height: 1.4em;
     }
@@ -181,7 +203,7 @@
     }
 
     h2 {
-      font-size: 14px;
+      font-size: var(--size-body);
       font-weight: 600;
       margin: 0 0 10px;
     }
@@ -190,7 +212,7 @@
       display: grid;
       grid-template-columns: auto 1fr;
       gap: 6px 14px;
-      font-size: 14px;
+      font-size: var(--size-body);
     }
     dt {
       color: var(--dim);
@@ -211,13 +233,14 @@
     }
     li time {
       display: block;
-      font-size: 12px;
+      font-family: var(--mono);
+      font-size: var(--size-caption);
       color: var(--dim);
       font-variant-numeric: tabular-nums;
     }
     .empty {
       color: var(--dim);
-      font-size: 14px;
+      font-size: var(--size-small);
     }
     </style>
   </head>

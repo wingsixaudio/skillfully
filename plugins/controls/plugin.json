@@ -3,7 +3,7 @@
   "id": "controls",
   "name": "Controls",
   "description": "Every reading, value and action of the connections this screen is approved for, as one plain list. It is for setting equipment up and checking that it answers. It works with any kind of device, including ones nobody wrote a screen for.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "contract": "1",
   "entry": "index.html",
   "uses": {

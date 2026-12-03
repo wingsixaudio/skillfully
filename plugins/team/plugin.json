@@ -3,7 +3,7 @@
   "id": "team",
   "name": "Team",
   "description": "The people of a team, the parts they play and how each of their channels sounds. A profile is a save slot under a person, tagged with a part: it holds the settings of their inputs, the buses they hear with the mix in them, and other sections of the board such as an effect, read from the board. Whoever is on is queued in a lineup, previewed against the board, and put on it together, with undo.",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "contract": "1",
   "entry": "index.html",
   "values": "asked",
