@@ -3,7 +3,7 @@
   "id": "canvas",
   "name": "Canvas",
   "description": "Screens you put together yourself: buttons, switches, sliders, readouts, labels and a clock on a grid, each tied to a value or an action of any device. A canvas is a small JSON document, so a person or an agent can make one.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "contract": "1",
   "entry": "index.html",
   "uses": {

@@ -185,6 +185,22 @@
       outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
+    /* A list to choose from draws its own arrow, in the quiet color, as everywhere in the hub. */
+    select {
+      appearance: none;
+      -webkit-appearance: none;
+      padding-right: 32px;
+      cursor: pointer;
+      background-image:
+        linear-gradient(45deg, transparent 50%, var(--dim) 50%),
+        linear-gradient(135deg, var(--dim) 50%, transparent 50%);
+      background-position: calc(100% - 16px) 52%, calc(100% - 11px) 52%;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
+    }
+    select option {
+      background: var(--panel);
+    }
     .quiet {
       background: none;
       border-color: var(--rail);
@@ -1670,6 +1686,8 @@
           ? { wide: Math.max(1, Math.round(p.wide * 32 / 140)), tall: Math.max(1, Math.round(p.tall * 32 / 68)) }
           : p;
       const LARGEST = 1.75, TALLEST = 3;
+      /** How wide a phone's layout is drawn with a mouse: a large phone. */
+      const PHONE = 430;
       function roomFor(plan) {
         drawnPlan = plan;
         const natural = plan.columns * 132;
@@ -1699,6 +1717,13 @@
         const tall = rows * row + (rows - 1) * gap;
         const roomWide = $("scroll").clientWidth - 8;
         const roomTall = innerHeight - board.getBoundingClientRect().top - 16;
+        // With a mouse, a phone's layout is shown as a phone shows it, in the middle, so what is looked at or
+        // arranged at a desk is what a phone will have. A touch screen wider than a phone, a tablet or a wall,
+        // is filled with it as below.
+        if (matchMedia("(pointer: fine)").matches && roomWide > PHONE) {
+          board.style.maxWidth = PHONE + "px";
+          return;
+        }
         const larger = Math.max(1, Math.min(LARGEST, roomWide / natural, roomTall / tall));
         // A phone, or a window no wider than the canvas was drawn for: as drawn.
         if (roomWide <= natural * 1.05) return;
