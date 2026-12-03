@@ -7,7 +7,10 @@ body {
   background: var(--chassis);
   color: var(--text);
   font-family: var(--font);
-  font-size: 16px;
+  font-size: var(--size-body);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 /* The browser's own checkboxes, radio buttons and sliders take the accent too. */
 html {
@@ -24,17 +27,17 @@ main {
   gap: 16px;
 }
 main.wide {
-  max-width: 860px;
+  max-width: 880px;
 }
 header.brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 2px 8px;
+  padding: 4px 2px 12px;
 }
 header.brand svg {
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   flex: none;
 }
 header.brand svg .core {
@@ -44,9 +47,10 @@ header.brand svg .mod {
   fill: var(--accent);
 }
 header.brand b {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -.02em;
+  font-family: var(--mark);
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: -.01em;
 }
 header.brand b span {
   color: var(--accent);
@@ -55,65 +59,121 @@ header.brand nav {
   margin-left: auto;
   display: flex;
   gap: 14px;
-  font-size: 14px;
+  font-size: var(--size-small);
 }
 a {
   color: var(--accent);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
 }
 /* The bar across the top (bar.css), the width of the page whatever the page's own margins. */
 body > #bar {
   position: sticky;
   top: 0;
   z-index: 6;
-  margin: -16px calc(-1 * max(16px,env(safe-area-inset-right))) 12px calc(-1 *
+  margin: -16px calc(-1 * max(16px,env(safe-area-inset-right))) 20px calc(-1 *
     max(16px,env(safe-area-inset-left)));
 }
 body > #bar ~ main header.brand {
   display: none;
 }
+/* A card: a panel with a hairline round it. What it is about is its first heading, in the panel's top left. */
 .card {
   background: var(--panel);
-  border-radius: 16px;
-  padding: 18px;
+  border: 1px solid var(--rail);
+  border-radius: var(--round-card);
+  padding: 20px 22px;
 }
 h1 {
-  font-size: 20px;
+  font-size: var(--size-title);
   font-weight: 600;
+  letter-spacing: -.02em;
+  line-height: 1.2;
   margin: 0 0 6px;
 }
 h2 {
-  font-size: 16px;
+  font-size: var(--size-lead);
   font-weight: 600;
+  letter-spacing: -.01em;
+  line-height: 1.3;
   margin: 0 0 12px;
+}
+.card > h2:first-child:has(+ p.dim),
+.card > div > h2:first-child:has(+ p.dim) {
+  margin-bottom: 4px;
+}
+h3 {
+  font-size: var(--size-body);
+  font-weight: 600;
 }
 p {
   margin: 0 0 12px;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 p.dim,
 .dim {
   color: var(--dim);
-  font-size: 14px;
+  font-size: var(--size-small);
 }
 label {
   display: block;
-  font-size: 14px;
+  font-size: var(--size-small);
+  font-weight: 500;
   color: var(--dim);
-  margin: 12px 0 6px;
+  margin: 14px 0 6px;
 }
 input,
 select,
 textarea {
   width: 100%;
+  min-height: var(--control);
   font: inherit;
+  font-size: var(--size-body);
   color: var(--text);
-  background: var(--rail);
-  border: 1px solid transparent;
-  border-radius: 10px;
-  padding: 12px;
+  background: var(--well);
+  border: 1px solid var(--rail);
+  border-radius: var(--round);
+  padding: 6px 11px;
+  transition: border-color .15s, box-shadow .15s;
+}
+input::placeholder,
+textarea::placeholder {
+  color: color-mix(in srgb, var(--dim), var(--well) 25%);
+}
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: color-mix(in srgb, var(--rail), var(--text) 18%);
+}
+/* A list to choose from draws its own arrow, in the quiet color, so it looks the same in every browser. */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 32px;
+  cursor: pointer;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--dim) 50%),
+    linear-gradient(135deg, var(--dim) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 52%, calc(100% - 11px) 52%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+select option {
+  background: var(--panel);
+  color: var(--text);
+}
+input[type="checkbox"],
+input[type="radio"] {
+  width: auto;
+  min-height: 0;
+  padding: 0;
+}
+input[type="file"] {
+  padding: 6px;
 }
 textarea {
-  font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: var(--size-small)/1.55 var(--mono);
+  padding: 10px 12px;
   resize: vertical;
   white-space: pre;
   overflow: auto;
@@ -122,43 +182,80 @@ textarea {
 .live {
   margin: 6px 0;
 }
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible,
+/* Where you are with the keyboard: a ring in the accent. A field shows it round its own edge. */
 button:focus-visible,
-a:focus-visible {
+a:focus-visible,
+summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent), transparent 78%);
+}
+/* A button. The accent is for the one thing a place is for; .quiet is every other button. */
 button {
   font: inherit;
+  font-size: var(--size-body);
   font-weight: 600;
-  border: 0;
-  border-radius: 10px;
-  padding: 12px 16px;
-  min-height: 44px;
+  line-height: 1.2;
+  border: 1px solid transparent;
+  border-radius: var(--round);
+  padding: 0 14px;
+  min-height: var(--control);
   cursor: pointer;
   background: var(--accent);
   color: var(--on-accent);
+  transition: background-color .15s, border-color .15s, color .15s, transform .1s;
+}
+/* Lit a little under the pointer. A filter, so it is the same for every kind of button whatever it is filled
+   with, and a rule further on that gives a button its own fill never has to undo it. */
+button:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+button:active:not(:disabled) {
+  transform: translateY(1px);
 }
 button.quiet {
-  background: var(--rail);
+  background: transparent;
+  border-color: var(--rail);
   color: var(--text);
   font-weight: 500;
 }
+button.quiet:hover:not(:disabled) {
+  filter: none;
+  background: var(--well);
+  border-color: color-mix(in srgb, var(--rail), var(--text) 18%);
+}
 button.small {
-  min-height: 36px;
-  padding: 6px 12px;
-  font-size: 14px;
+  min-height: var(--control-small);
+  padding: 0 10px;
+  font-size: var(--size-small);
+  border-radius: 8px;
 }
 form > button {
-  margin-top: 16px;
+  margin-top: 18px;
   width: 100%;
+}
+/* With room, a form's button is as wide as its word, at the form's left edge where the eye ends. */
+@media (min-width: 700px) {
+  .card form > button {
+    width: auto;
+    min-width: 112px;
+  }
 }
 .msg {
   min-height: 1.4em;
   margin: 12px 0 0;
-  font-size: 14px;
+  font-size: var(--size-small);
+}
+/* Nothing to say takes no room, so a card ends where its last control does. */
+.msg:empty {
+  min-height: 0;
+  margin: 0;
 }
 .msg.bad {
   color: var(--bad);
@@ -181,21 +278,31 @@ form > button {
   padding-top: 0;
 }
 .item h3 {
-  font-size: 16px;
+  font-size: var(--size-body);
   font-weight: 600;
   margin: 0 0 4px;
 }
+/* A chip says what something is: a role, a count, a kind. The lit one is tinted, not filled, so a button
+   stays the loudest thing near it. */
 .chip {
-  display: inline-block;
-  font-size: 12px;
-  padding: 3px 9px;
-  border-radius: 99px;
-  background: var(--rail);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--size-caption);
+  font-weight: 500;
+  line-height: 1.6;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--well);
+  border: 1px solid var(--rail);
+  color: color-mix(in srgb, var(--dim), var(--text) 35%);
   margin: 2px 4px 2px 0;
+  white-space: nowrap;
 }
 .chip.on {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: color-mix(in srgb, var(--accent), var(--panel) 86%);
+  border-color: color-mix(in srgb, var(--accent), var(--panel) 60%);
+  color: var(--accent);
 }
 /* A QR code is dark on light in every theme, because that is what a camera reads. The first of each pair is
    for a browser that does not know light-dark(): it is right for a dark theme. */
@@ -204,7 +311,7 @@ form > button {
   width: 220px;
   max-width: 100%;
   height: auto;
-  border-radius: 10px;
+  border-radius: var(--round);
   background: var(--text);
   background: light-dark(var(--panel), var(--text));
 }
@@ -213,27 +320,30 @@ form > button {
   fill: light-dark(var(--text), var(--chassis));
 }
 .code {
-  font-family: ui-monospace,Menlo,monospace;
+  font-family: var(--mono);
   font-size: 22px;
+  font-weight: 500;
   letter-spacing: .08em;
-  background: var(--rail);
-  padding: 10px 14px;
-  border-radius: 10px;
+  background: var(--well);
+  border: 1px solid var(--rail);
+  padding: 8px 14px;
+  border-radius: var(--round);
   display: inline-block;
 }
 .check {
   display: flex;
   gap: 10px;
   align-items: flex-start;
-  margin: 8px 0;
-  font-size: 15px;
+  margin: 10px 0;
+  font-size: var(--size-body);
+  font-weight: 400;
   color: var(--text);
 }
 .check input {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   flex: none;
-  margin-top: 2px;
+  margin-top: 3px;
 }
 /* Choosing a theme: a small picture of each, drawn in its own colors, with its name under it. */
 .themes {
@@ -246,13 +356,13 @@ form > button {
   display: grid;
   gap: 8px;
   margin: 0;
-  font-size: 15px;
+  font-size: var(--size-body);
   color: var(--text);
   cursor: pointer;
 }
 .theme .sample-frame {
   display: block;
-  border-radius: 12px;
+  border-radius: var(--round-card);
   border: 1px solid var(--rail);
   overflow: hidden;
 }
@@ -277,7 +387,7 @@ form > button {
   color: var(--text);
 }
 .theme .sample-words {
-  font-size: 18px;
+  font-size: var(--size-heading);
   font-weight: 600;
 }
 .theme .sample-line {
@@ -308,31 +418,36 @@ form > button {
   gap: 8px;
 }
 .theme-pick input {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   margin: 0;
   flex: none;
 }
 .caution {
   color: var(--accent);
-  font-size: 13px;
+  font-size: var(--size-small);
   display: block;
 }
 .advice {
   color: var(--dim);
-  font-size: 13px;
+  font-size: var(--size-small);
   display: block;
 }
 dialog {
   background: var(--panel);
   color: var(--text);
   border: 1px solid var(--rail);
-  border-radius: 16px;
-  padding: 18px;
+  border-radius: var(--round-sheet);
+  padding: 22px 24px;
   width: min(520px,calc(100vw - 32px));
+  box-shadow: 0 30px 80px var(--shadow);
 }
 dialog::backdrop {
   background: var(--scrim);
+  backdrop-filter: blur(2px);
+}
+dialog h2 {
+  font-size: var(--size-heading);
 }
 .step {
   display: flex;
@@ -349,13 +464,13 @@ dialog::backdrop {
 }
 .step i {
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  border: 2px solid var(--dim);
+  border: 1.5px solid var(--rail);
   font-style: normal;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: var(--size-caption);
+  line-height: 17px;
   text-align: center;
   color: var(--on-accent);
 }
@@ -370,11 +485,24 @@ dialog::backdrop {
   display: block;
   color: var(--dim);
   font-weight: 400;
-  font-size: 13px;
+  font-size: var(--size-small);
 }
+/* How a thing is: a light, then the words. The light is the color of what it says. */
 .status {
-  font-size: 14px;
+  font-size: var(--size-small);
   margin: 6px 0 2px;
+}
+.status.ok::before,
+.status.bad::before,
+.status.wait::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 1px;
 }
 .status.ok {
   color: var(--ok);
@@ -406,36 +534,38 @@ dialog::backdrop {
   margin-top: 14px;
 }
 .help {
-  font-size: 13px;
+  font-size: var(--size-small);
   color: var(--dim);
   margin: 4px 0 0;
 }
 .facts {
   margin: 10px 0 0;
   padding-left: 18px;
-  font-size: 14px;
+  font-size: var(--size-small);
   color: var(--dim);
   line-height: 1.45;
 }
 .about {
-  background: var(--rail);
-  border-radius: 12px;
+  background: var(--well);
+  border: 1px solid var(--rail);
+  border-radius: var(--round);
   padding: 12px 14px;
   margin-top: 14px;
 }
 .about b {
   display: block;
-  font-size: 16px;
+  font-size: var(--size-body);
 }
 .about span {
-  font-size: 13px;
+  font-size: var(--size-small);
   color: var(--dim);
 }
 [hidden] {
   display: none !important;
 }
 
-/* The admin's five places. Along the bottom on a phone, where a thumb is; down the side on a wide screen. */
+/* The admin's places. Along the bottom on a phone, where a thumb is; down the side on a wide screen. Each is
+   an icon and its name. */
 .place {
   display: grid;
   gap: 16px;
@@ -447,73 +577,95 @@ dialog::backdrop {
   right: 0;
   bottom: 0;
   display: flex;
-  background: var(--panel);
+  background: color-mix(in srgb, var(--chassis), var(--panel) 50%);
   border-top: 1px solid var(--rail);
   padding: 0 max(4px,env(safe-area-inset-right)) env(safe-area-inset-bottom)
     max(4px,env(safe-area-inset-left));
 }
 #places a {
   flex: 1 1 auto;
-  padding: 0 4px;
-  min-height: 52px;
-  display: grid;
-  place-items: center;
+  padding: 7px 2px 6px;
+  min-height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   color: var(--dim);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--size-caption);
+  font-weight: 500;
   text-decoration: none;
-  border-top: 3px solid transparent;
+  transition: color .15s, background-color .15s;
+}
+#places svg {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#places a:hover {
+  color: var(--text);
 }
 #places a[aria-current] {
   color: var(--text);
-  border-top-color: var(--accent);
 }
-/* Six places on a phone: each tab is as wide as its word, and the words get smaller before any is cut. */
-@media (max-width: 430px) {
-  #places a {
-    font-size: 12px;
-    padding: 0 2px;
-  }
+#places a[aria-current] svg {
+  color: var(--accent);
 }
 @media (max-width: 350px) {
   #places a {
-    font-size: 10.5px;
+    font-size: 10px;
   }
 }
 #autoPauses {
   margin: 8px 0 14px;
 }
 body.admin {
-  padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  padding-bottom: calc(80px + env(safe-area-inset-bottom));
 }
 @media (min-width: 1100px) {
   #places {
     top: 0;
     right: auto;
-    width: 168px;
+    width: 216px;
     flex-direction: column;
     justify-content: flex-start;
+    gap: 2px;
     border-top: 0;
-    border-right: 1px solid var(--rail);
-    padding: 72px 0 0;
+    border-right: 1px solid color-mix(in srgb, var(--rail), var(--chassis) 30%);
+    background: var(--chassis);
+    padding: 72px 12px 0;
   }
   #places a {
     flex: none;
-    place-items: center start;
-    padding-left: 21px;
-    font-size: 15px;
-    border-top: 0;
-    border-left: 3px solid transparent;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 11px;
+    min-height: 34px;
+    padding: 0 10px;
+    border-radius: 8px;
+    font-size: var(--size-body);
+  }
+  #places svg {
+    width: 17px;
+    height: 17px;
+  }
+  #places a:hover {
+    background: color-mix(in srgb, var(--well), var(--chassis) 40%);
   }
   #places a[aria-current] {
-    border-left-color: var(--accent);
+    background: var(--well);
   }
   body.admin {
-    padding-bottom: 40px;
-    padding-left: 184px;
+    padding-bottom: 48px;
+    padding-left: 232px;
   }
   body.admin > #bar {
-    margin-left: -184px;
+    margin-left: -232px;
   }
 }
 .lockbar {
@@ -523,24 +675,32 @@ body.admin {
   justify-content: flex-end;
   gap: 10px;
   color: var(--dim);
-  font-size: 13px;
+  font-size: var(--size-small);
 }
 .lockbar button {
   margin: 0;
   width: auto;
 }
 #homeStatus {
-  font-size: 22px;
+  font-size: var(--size-title);
+  font-weight: 600;
+  letter-spacing: -.02em;
+  margin-bottom: 4px;
 }
 a.button {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control);
   margin-top: 12px;
-  padding: 10px 16px;
-  border-radius: 10px;
+  padding: 0 14px;
+  border-radius: var(--round);
   background: var(--accent);
   color: var(--on-accent);
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: none;
+}
+a.button:hover {
+  filter: brightness(1.1);
 }
 .need .row {
   align-items: center;
@@ -552,17 +712,27 @@ a.button {
 }
 .need a.open {
   margin-left: auto;
-  font-size: 14px;
+  font-size: var(--size-body);
 }
 a.line {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 0;
+  padding: 11px 10px;
+  margin: 0 -10px;
   border-top: 1px solid var(--rail);
+  border-radius: 8px;
   color: var(--text);
   text-decoration: none;
+  transition: background-color .15s;
+}
+a.line:hover {
+  background: var(--well);
+}
+a.line:hover,
+a.line:hover + a.line {
+  border-top-color: transparent;
 }
 a.line:first-child {
   border-top: 0;
@@ -583,8 +753,8 @@ a.line .status {
   padding-bottom: 0;
 }
 #catalog h3 {
-  font-size: 17px;
-  margin: 22px 0 8px;
+  font-size: var(--size-body);
+  margin: 24px 0 8px;
 }
 #catCompanion {
   border-top: 1px solid var(--rail);
@@ -594,16 +764,16 @@ a.line .status {
   margin: 4px 0 10px;
 }
 button.chip {
-  min-height: 32px;
-  border: 0;
+  min-height: var(--control-small);
+  padding: 0 11px;
   cursor: pointer;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--size-small);
 }
 .letter {
   margin: 14px 0 0;
   color: var(--dim);
-  font-size: 13px;
+  font-size: var(--size-small);
 }
 button.line {
   width: 100%;
@@ -611,8 +781,9 @@ button.line {
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 0;
+  padding: 11px 0;
   min-height: 0;
+  border: 0;
   border-radius: 0;
   border-top: 1px solid var(--rail);
   background: none;
@@ -627,11 +798,11 @@ button.chip {
   color: var(--text);
 }
 button.chip.on {
-  color: var(--on-accent);
+  color: var(--accent);
 }
 #catCount {
   font-weight: 400;
-  font-size: 13px;
+  font-size: var(--size-small);
   margin-left: 6px;
 }
 .part {
@@ -643,11 +814,11 @@ button.chip.on {
   padding-top: 0;
 }
 .part h3 {
-  font-size: 16px;
+  font-size: var(--size-lead);
   margin: 0 0 8px;
 }
 .part h2 {
-  font-size: 20px;
+  font-size: var(--size-heading);
   margin: 0 0 6px;
 }
 .part > button {
@@ -699,14 +870,14 @@ button:disabled {
 }
 .rule-types button {
   flex: 1 1 170px;
-  min-height: 44px;
-  padding: 10px 14px;
-  font-size: 14px;
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: var(--size-body);
   text-align: left;
-  border: 1px solid transparent;
 }
 .rule-types button[aria-checked="true"] {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent), var(--panel) 30%);
+  background: color-mix(in srgb, var(--accent), var(--panel) 90%);
   color: var(--accent);
   font-weight: 600;
 }
@@ -721,13 +892,13 @@ button:disabled {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 10px;
-  font-size: 15px;
+  font-size: var(--size-body);
   font-weight: 600;
   margin: 0 0 10px;
 }
 .rule-part h3 span {
   color: var(--dim);
-  font-size: 13px;
+  font-size: var(--size-small);
   font-weight: 400;
 }
 .rule-list {
@@ -744,15 +915,19 @@ button:disabled {
   padding: 8px;
   background: var(--well);
   border: 1px solid var(--rail);
-  border-radius: 12px;
+  border-radius: var(--round-card);
 }
 .rule-row input,
 .rule-row select,
 .rule-list > select {
   width: auto;
   min-width: 0;
-  min-height: 40px;
-  padding: 8px 10px;
+  min-height: var(--control);
+  padding: 4px 10px;
+}
+.rule-row select,
+.rule-list > select {
+  padding-right: 30px;
 }
 .rule-row input[type="text"] {
   flex: 1 1 120px;
@@ -764,13 +939,13 @@ button:disabled {
   width: 72px;
 }
 .rule-row button {
-  min-height: 40px;
-  padding: 8px 12px;
-  font-size: 14px;
+  min-height: var(--control);
+  padding: 0 12px;
+  font-size: var(--size-body);
 }
 .rule-word {
   color: var(--dim);
-  font-size: 14px;
+  font-size: var(--size-body);
 }
 button.rule-value {
   flex: 0 1 auto;
@@ -804,15 +979,17 @@ button.rule-value.empty {
   background: none;
 }
 .rule-row .rule-x {
-  padding: 8px 10px;
-  font-size: 16px;
+  padding: 0 10px;
+  font-size: var(--size-lead);
   line-height: 1;
   background: none;
+  border-color: transparent;
   color: var(--dim);
 }
 .rule-row .rule-x:hover:not(:disabled) {
   background: var(--rail);
   color: var(--text);
+  filter: none;
 }
 .rule-row .rule-x:disabled {
   opacity: .3;
@@ -825,7 +1002,7 @@ button.rule-value.empty {
   min-width: 0;
 }
 .rule-row button.rule-range {
-  padding: 8px 10px;
+  padding: 0 10px;
   color: var(--accent);
   background: none;
   white-space: nowrap;
@@ -840,7 +1017,7 @@ button.rule-value.empty {
   gap: 8px;
   padding: 8px;
   border: 1px solid var(--rail);
-  border-radius: 12px;
+  border-radius: var(--round-card);
 }
 .rule-block > .rule-row {
   border: 0;
@@ -873,14 +1050,15 @@ button.rule-value.empty {
   gap: 4px;
 }
 .rule-days button.chip {
-  min-height: 32px;
-  padding: 4px 10px;
+  min-height: var(--control-small);
+  padding: 0 10px;
 }
 .rule-adder {
   position: relative;
 }
 button.rule-add {
   background: none;
+  border-color: transparent;
   color: var(--accent);
   font-weight: 600;
   padding-left: 4px;
@@ -891,27 +1069,31 @@ button.rule-add {
   top: calc(100% + 4px);
   left: 0;
   min-width: 260px;
-  padding: 6px;
+  padding: 5px;
   display: grid;
-  background: color-mix(in srgb, var(--well), var(--rail) 45%);
+  gap: 1px;
+  background: var(--panel);
   border: 1px solid var(--rail);
-  border-radius: 12px;
+  border-radius: var(--round-card);
+  box-shadow: 0 18px 48px var(--shadow);
 }
 .rule-menu[hidden] {
   display: none;
 }
 .rule-menu button {
-  min-height: 40px;
-  padding: 8px 12px;
+  min-height: var(--control);
+  padding: 0 10px;
+  border-radius: 8px;
   background: none;
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--size-body);
   font-weight: 500;
   text-align: left;
 }
 .rule-menu button:hover,
 .rule-menu button:focus-visible {
-  background: var(--rail);
+  background: var(--well);
+  filter: none;
 }
 .rule-check {
   display: flex;
@@ -921,8 +1103,8 @@ button.rule-add {
   color: var(--text);
 }
 .rule-check input {
-  width: 18px;
-  min-height: 18px;
+  width: 16px;
+  height: 16px;
 }
 .rule-more {
   margin-top: 24px;
@@ -932,18 +1114,19 @@ button.rule-add {
 .rule-more summary {
   cursor: pointer;
   font-weight: 600;
-  font-size: 15px;
+  font-size: var(--size-body);
 }
 .rule-summary {
   margin: 24px 0 16px;
   padding: 14px 16px;
   background: var(--well);
   border: 1px solid var(--rail);
-  border-radius: 12px;
+  border-radius: var(--round-card);
 }
 .rule-summary h3 {
   color: var(--dim);
-  font-size: 13px;
+  font-size: var(--size-small);
+  font-weight: 500;
   margin-bottom: 6px;
 }
 .rule-summary p {
@@ -964,12 +1147,14 @@ button.rule-add {
   margin-top: 8px;
 }
 button.pick-row {
-  padding: 10px 8px;
+  padding: 9px 8px;
   border-radius: 8px;
+  border-top-color: transparent;
 }
 button.pick-row:hover,
 button.pick-row:focus-visible {
-  background: var(--rail);
+  background: var(--well);
+  filter: none;
 }
 button.pick-row > span:first-child {
   display: grid;
@@ -998,7 +1183,7 @@ button.pick-row small {
 .hidden-found summary {
   cursor: pointer;
   color: var(--dim);
-  font-size: 15px;
+  font-size: var(--size-small);
   min-height: 28px;
 }
 .hidden-found .row {
@@ -1006,6 +1191,10 @@ button.pick-row small {
 }
 /* On a touch screen every control is tall enough for a finger: 44 px. A mouse keeps the compact sizes above. */
 @media (pointer: coarse) {
+  button,
+  a.button,
+  input:not([type="checkbox"], [type="radio"]),
+  select,
   button.small,
   button.chip,
   .rule-days button.chip,

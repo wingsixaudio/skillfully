@@ -158,6 +158,7 @@ Skillfully is licensed under the [Apache License, Version 2.0](LICENSE). You may
 it, including commercially, under that license's terms. The name Skillfully and its logo are not covered by
 the license.
 
-The hub's typeface is [Montserrat](https://github.com/JulietaUla/Montserrat), by the Montserrat Project
-Authors. Its files in `core/web/fonts/` are under the [SIL Open Font License 1.1](core/web/fonts/OFL.txt), not
-the Apache License.
+The hub's typefaces are [Geist and Geist Mono](https://github.com/vercel/geist-font), by Vercel in
+collaboration with basement.studio, and the letters of its name in
+[Nunito](https://github.com/googlefonts/nunito), by the Nunito Project Authors. Their files in
+`core/web/fonts/` are under the [SIL Open Font License 1.1](core/web/fonts/OFL.txt), not the Apache License.

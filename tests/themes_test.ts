@@ -136,7 +136,7 @@ Deno.test("a theme in the hub's folder that does not pass stops the hub from sta
   const db = new DatabaseSync(":memory:");
   const log = { append: () => {} } as never;
   try {
-    await Deno.writeTextFile(`${dir}/sample.json`, JSON.stringify(theme({ text: "#000000" })));
+    await Deno.writeTextFile(`${dir}/sample.json`, JSON.stringify(theme({ text: "#161618" })));
     let said = "";
     await Themes.load(dir, new Kept(db), log).catch((e) => (said = String(e.message)));
     assert(/sample\.json is not a theme the hub can use: hard to read/.test(said), said);

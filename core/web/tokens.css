@@ -1,4 +1,4 @@
-/* The hub's colors and its typeface, each written down once.
+/* The hub's colors, its typefaces and its sizes, each written down once.
 
    Every page of the hub and every screen uses these by name, var(--accent), and never writes the color
    itself. A screen gets them by linking /_hub/tokens.css. No other stylesheet, page or script in the hub or
@@ -16,57 +16,81 @@
   color-scheme: dark;
 
   /* Surfaces, from the back forward. */
-  --chassis: #000; /* the page behind everything */
-  --panel: #121214; /* a card or a sheet on the page */
-  --well: #19191c; /* an area set into a panel */
-  --rail: #26262b; /* a line between things */
+  --chassis: #0a0a0b; /* the page behind everything */
+  --panel: #131315; /* a card or a sheet on the page */
+  --well: #1b1b1e; /* an area set into a panel, and the inside of a field */
+  --rail: #27272b; /* a line between things */
 
   /* Words. */
   --text: #f4f4f5;
-  --dim: #a1a1aa; /* quieter words: labels and hints */
+  --dim: #96969e; /* quieter words: labels and hints */
 
   /* The one color that means "this one": what to press, what is on, where you are. */
-  --accent: #f7941d;
-  --on-accent: #000; /* words on the accent, or on any of the four below when lit */
+  --accent: #f5a445;
+  --on-accent: #0a0a0b; /* words on the accent, or on any of the four below when lit */
 
   /* What a thing is saying. */
-  --ok: #4ade80;
+  --ok: #34d399;
   --warn: #fde047;
   --bad: #f87171;
   --info: #60a5fa;
 
   /* Depth. */
   --scrim: #000000b3; /* the dimming behind a dialog */
-  --shadow: #000000aa; /* under anything that floats */
+  --shadow: #00000099; /* under anything that floats */
 
-  /* The typeface. It is kept with the hub (below), and the names after it are for a device that could not
-     load it. */
-  --font: "Montserrat", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* The typefaces. They are kept with the hub (below), and the names after each are for a device that
+     could not load it. --mono is for what is read as a value: a time, a level, an address. --mark is the
+     name of the hub in the bar, and has only the letters of that name. */
+  --font: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --mark: "Nunito", "Geist", ui-sans-serif, system-ui, sans-serif;
+
+  /* Sizes of words, from a caption to a page's title. A page sets its body to --size-body and uses the
+     others by name, so every page and screen reads at the same scale. */
+  --size-caption: 11px;
+  --size-small: 12.5px;
+  --size-body: 14px;
+  --size-lead: 15px;
+  --size-heading: 18px;
+  --size-title: 24px;
+
+  /* How tall a control is with a mouse. A touch screen makes every control 44 px instead. */
+  --control: 34px;
+  --control-small: 28px;
+
+  /* Corners: a chip, a control, a card, and a sheet that floats. */
+  --round-small: 6px;
+  --round: 9px;
+  --round-card: 14px;
+  --round-sheet: 18px;
 }
 
-/* Montserrat, kept with the hub so every device shows the same typeface and nothing is fetched from outside.
-   It is under the SIL Open Font License (fonts/OFL.txt). One file holds every weight. There are two files:
-   the letters most languages written in Latin script use, and the rest of Latin, which a browser fetches
-   only for a page that shows such a letter. Anything else is drawn in the device's own typeface. The file
-   names carry the version, because a browser is told it may keep them for good. */
+/* The typefaces, kept with the hub so every device shows the same ones and nothing is fetched from outside.
+   They are under the SIL Open Font License (fonts/OFL.txt). One file holds every weight of each, and the
+   letters of Latin, Greek and Cyrillic. The file names carry the version, because a browser is told it may
+   keep them for good. */
 @font-face {
-  font-family: "Montserrat";
+  font-family: "Geist";
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
-  src: url("/_hub/fonts/montserrat-5.3.0-latin.woff2") format("woff2");
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-    U+2000-206F,
-    U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  src: url("/_hub/fonts/geist-1.9.2-sans.woff2") format("woff2");
 }
 @font-face {
-  font-family: "Montserrat";
+  font-family: "Geist Mono";
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
-  src: url("/_hub/fonts/montserrat-5.3.0-latin-ext.woff2") format("woff2");
-  unicode-range:
-    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
-    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  src: url("/_hub/fonts/geist-1.9.2-mono.woff2") format("woff2");
+}
+/* Nunito at its heaviest, cut down to the letters of "skillfully.live". Anything else written in --mark is
+   drawn in Geist. */
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url("/_hub/fonts/nunito-5.3.0-wordmark.woff2") format("woff2");
+  unicode-range: U+002E, U+0065, U+0066, U+0069, U+006B, U+006C, U+0073, U+0075, U+0076, U+0079;
 }
