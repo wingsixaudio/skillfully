@@ -1032,6 +1032,18 @@ rule), and the page draws an approved rule as a card with each part on a line of
 sentence's own, made in the same place, so the two cannot say different things. A rule waiting for approval is
 still shown as its sentence, which is what the person approving it reads.
 
+**Each admin page says what it is, and rows carry only what is done most.** A page opens with its name, a line
+on what it is for, and its one main action at the right (Add a device, New automation), rather than a small
+heading inside its first card. A person's row keeps Roles and Assign, and Invite until they have signed in;
+the rest is under More, so the row is not a wall of eight buttons. A device is one line that opens it.
+Settings puts each part's name and purpose down the left and its controls on the right, so each part is as
+tall as its controls: in a grid of cards, the long Agent card had stretched the short ones beside it.
+
+**With a mouse, a phone's canvas is drawn the size of a phone.** A canvas's mobile layout fills a wide screen
+by design, which suits a tablet or a wall display. At a desk with a mouse it made one phone fader 600 px tall.
+There it is now drawn at a phone's width in the middle, when looked at and when arranged, so what is built at
+a desk is what a phone will have. A touch screen is unchanged.
+
 **An invite has a QR code, made on the page.** Inviting a team meant reading out an address and a code. The
 invite dialog now also shows a QR code of the invite link, which opens the join page on a phone with the code
 filled in. The code is made by the hub's own script (`core/web/qr.js`), with no library and nothing fetched,

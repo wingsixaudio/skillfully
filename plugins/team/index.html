@@ -519,6 +519,21 @@
       display: grid;
       gap: 8px;
     }
+    /* What the plan has, in full, and the button that fills the lineup from it under it. */
+    .plan-row {
+      display: grid;
+      gap: 8px;
+      justify-items: start;
+    }
+    .plan-row[hidden] {
+      display: none;
+    }
+    .queue .item > .row > button:not(.plain) {
+      min-height: var(--control-small);
+      padding: 0 10px;
+      font-size: var(--size-small);
+      border-radius: 8px;
+    }
     .queue .item {
       background: var(--well);
       border: 1px solid var(--rail);
@@ -783,8 +798,8 @@
 
       <section class="card" id="lineupCard" hidden>
         <h2>Lineup</h2>
-        <div class="row" id="planRow" hidden>
-          <span class="dim grow" id="planSaid"></span>
+        <div class="plan-row" id="planRow" hidden>
+          <span class="dim" id="planSaid"></span>
           <button id="fromPlan" title="Who the plan has on, as a lineup to look over. Nothing is changed.">
             Fill from the plan
           </button>

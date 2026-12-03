@@ -32,8 +32,13 @@
         </section>
       </div>
       <div class="place" data-place="people" hidden>
+        <header class="page-head">
+          <div>
+            <h1>People</h1>
+            <p class="dim">Everyone who uses this hub, and the roles that say what each may do.</p>
+          </div>
+        </header>
         <section class="card" id="secPeople">
-          <h2>People</h2>
           <div id="people"></div>
           <form id="add" class="row"
             style="margin-top:14px"><input id="newName" placeholder="Name" aria-label="New person's name" style="flex:1;min-width:180px" required><button class="small" style="margin:0;width:auto">Add</button></form>
@@ -55,23 +60,29 @@
        <button class="small quiet" id="newRole" style="margin-top:14px">New role</button><p class="msg" id="rolesMsg" role="status"></p></section>
       </div>
       <div class="place" data-place="screens" hidden>
+        <header class="page-head">
+          <div>
+            <h1>Screens</h1>
+            <p class="dim">A screen can only use the devices you choose for it.</p>
+          </div>
+        </header>
         <section class="card" id="secScreens">
-          <h2>Screens</h2>
-          <p
-            class="dim">A screen can only use the devices you choose for it.</p>
           <div id="screens"></div>
           <p class="msg" id="screensMsg" role="status"></p>
         </section>
       </div>
       <div class="place" data-place="automations" hidden>
+        <header class="page-head">
+          <div>
+            <h1>Automations</h1>
+            <p class="dim">Rules the hub runs automatically: when a trigger fires, it runs a list of steps. A rule runs only after it is approved and enabled.</p>
+          </div>
+          <button id="newAutomation">New automation</button>
+        </header>
         <section class="card" id="secAutomations">
-          <h2>Automations</h2>
-          <p class="dim">Rules the hub runs automatically: when a trigger fires, it runs a list of steps. A rule runs only after it is approved and enabled.</p>
-          <p class="status" id="autoStatus"></p>
-          <div class="row" id="autoPauses"></div>
+          <div class="auto-bar"><p class="status" id="autoStatus"></p><div class="row" id="autoPauses"></div></div>
           <div id="autoProposed"></div>
           <div id="autoRules"></div>
-          <button class="small quiet" id="newAutomation" style="margin-top:14px">New automation</button>
           <p class="msg" id="autoMsg" role="status"></p>
         </section>
         <section class="card" id="secSaved" hidden>
@@ -89,8 +100,15 @@
         </section>
       </div>
       <div class="place" data-place="devices" hidden>
+        <header class="page-head" id="devicesIntro">
+          <div>
+            <h1>Devices</h1>
+            <p class="dim">New devices are read-only until you enable control.</p>
+          </div>
+          <button id="addDevice" hidden>Add a device</button>
+        </header>
         <section class="card"
-          id="secDevices"><div id="devicesIntro"><h2>Devices</h2><p class="dim">New devices are read-only until you enable control.</p></div><p id="oneDevice" hidden><a href="/admin/devices" data-go="1">All devices</a></p><p class="msg bad" id="oneDeviceGone" hidden>Device not found.</p><div id="drivers"></div><button class="small quiet" id="addDevice" style="margin-top:14px" hidden>Add a device</button><p class="msg" id="driversMsg" role="status"></p></section>
+          id="secDevices"><p id="oneDevice" hidden><a href="/admin/devices" data-go="1">All devices</a></p><p class="msg bad" id="oneDeviceGone" hidden>Device not found.</p><div id="drivers"></div><p class="msg" id="driversMsg" role="status"></p></section>
       </div>
       <div class="place" data-place="devices/add" hidden>
         <section class="card" id="catalog">
@@ -115,9 +133,19 @@
         </section>
       </div>
       <div class="place" data-place="hub" hidden>
+        <header class="page-head">
+          <div>
+            <h1>Settings</h1>
+            <p class="dim">How people sign in, how the hub looks, its software, its agent and its tags.</p>
+          </div>
+        </header>
         <section class="card" id="secSignIn">
-          <h2>Sign-in</h2>
-          <form id="policy">
+          <div class="sect-head">
+            <h2>Sign-in</h2>
+            <p class="dim">How people prove who they are when they sign in.</p>
+          </div>
+          <div class="sect-body">
+<form id="policy">
          <label for="pk">Sign-in method</label><select id="pk"><option value="pin">PIN</option><option value="password">Password</option></select>
          <label for="pl">Minimum length</label><input id="pl" type="number" min="4" max="64">
          <label class="check"><input type="checkbox" id="pm"> <span>Passwords require a letter and a number</span></label>
@@ -128,23 +156,37 @@
          </div>
          <button>Save</button><p class="msg" id="policyMsg" role="status"></p>
        </form>
+          </div>
         </section>
         <section class="card" id="secLook">
-          <h2>Appearance</h2>
-          <p class="dim">The colors of the hub and every screen. Open screens change the next time they load.</p>
+          <div class="sect-head">
+            <h2>Appearance</h2>
+            <p class="dim">The colors of the hub and every screen. Open screens change the next time they load.</p>
+          </div>
+          <div class="sect-body">
           <div class="themes" id="themes" role="radiogroup" aria-label="Theme"></div>
           <p style="margin-top:14px"><button type="button" class="small quiet" id="addTheme">Add theme</button>
             <input type="file" id="themeFile" accept=".json,application/json" hidden></p>
           <p class="msg" id="themeMsg" role="status"></p>
+          </div>
         </section>
         <section class="card" id="secVersion">
-          <h2>Software</h2>
-          <div id="version"></div>
+          <div class="sect-head">
+            <h2>Software</h2>
+            <p class="dim">The version of Skillfully this hub runs.</p>
+          </div>
+          <div class="sect-body">
+<div id="version"></div>
           <p class="msg" id="versionMsg" role="status"></p>
+          </div>
         </section>
         <section class="card" id="secAgent">
-          <h2>Agent</h2>
-          <form id="agentAsk" class="asking" hidden>
+          <div class="sect-head">
+            <h2>Agent</h2>
+            <p class="dim">The agent people can ask, what it may reach, and the model it uses.</p>
+          </div>
+          <div class="sect-body">
+<form id="agentAsk" class="asking" hidden>
             <label for="agentQuestion">Ask the agent</label>
             <div class="row">
               <input id="agentQuestion" maxlength="2000" autocomplete="off"
@@ -159,19 +201,28 @@
           </form>
           <div id="agent"></div>
           <p class="msg" id="agentMsg" role="status"></p>
+          </div>
         </section>
         <section class="card" id="secTags">
-          <h2>Tags</h2>
-          <p class="dim">Values the hub holds for screens to show and set: a flag, a number, text or a choice. A screen can use them once it has the Hub connection.</p>
+          <div class="sect-head">
+            <h2>Tags</h2>
+            <p class="dim">Values the hub holds for screens to show and set: a flag, a number, text or a choice. A screen can use them once it has the Hub connection.</p>
+          </div>
+          <div class="sect-body">
           <div id="tags"></div>
           <button class="small quiet" id="newTag" style="margin-top:14px">New tag</button>
           <p class="msg" id="tagsMsg" role="status"></p>
+          </div>
         </section>
         <section class="card" id="secConfig" hidden>
-          <h2>Config files</h2>
-          <p class="dim" id="configWhere"></p>
+          <div class="sect-head">
+            <h2>Config files</h2>
+            <p class="dim" id="configWhere"></p>
+          </div>
+          <div class="sect-body">
           <div id="configList"></div>
           <p class="help" id="configNext"></p>
+          </div>
         </section>
       </div>
       <dialog id="dlg">
