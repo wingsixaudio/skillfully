@@ -254,6 +254,10 @@ Deno.test("the while form acts on both edges of a condition, and waits while it 
     do: [{ key: "tag/number/count", add: 1 }],
     otherwise: [{ key: "tag/number/count", add: 10 }],
   });
+  // In parts, a rule that acts while something holds says what, then each half.
+  const parts = hub.automations.views().find((v) => v.id === "outlet")!.parts;
+  assertEquals([parts.when, parts.steps.length, parts.otherwise.length], [[], 1, 1]);
+  assertEquals(parts.during, "On (outlet 1) on Simulated switch is on");
   const strip = hub.hosts.get("sim-switch")!;
   await strip.set("switch/outlet/1/on", true, who);
   await until("on", () => tag(hub, "tag/number/count") === 1);
@@ -290,6 +294,7 @@ Deno.test("cancel_when stops a run in the middle of its steps", async () => {
     "Cancel condition became true",
   ]);
   assert(hub.automations.views()[0].sentence.endsWith("It stops if Service live is off."));
+  assertEquals(hub.automations.views()[0].parts.stops, "Service live is off");
   await hub.stop();
 });
 

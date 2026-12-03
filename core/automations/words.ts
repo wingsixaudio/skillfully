@@ -187,3 +187,57 @@ export function sentence(c: Compiled, name: Namer): string {
   const cond = c.cond ? `, if ${conditionWords(c.cond, name)}` : "";
   return `${when}${cond}: ${list(c.steps)}.${stops}`;
 }
+
+/**
+ * The same words as the sentence, in parts, for a page that shows a rule one line to each thing: what sets it
+ * off, what has to hold, and each step it takes. A rule that keeps one value with another (follow or link)
+ * is one line, `whole`, as its sentence has it.
+ */
+export interface RuleParts {
+  /** What it is copied for: "For each bus 1 to 16". */
+  each?: string;
+  /** What sets it off, one line to each. Empty for a rule that runs only when it is run. */
+  when: string[];
+  /** It acts as soon as this holds, and again when it stops holding, instead of when something happens. */
+  during?: string;
+  /** What has to hold when it is set off. */
+  only_if?: string;
+  /** What it does, one line to each step, in order. */
+  steps: string[];
+  /** What it does when what it acts during stops holding. */
+  otherwise: string[];
+  /** What stops a run that is under way. */
+  stops?: string;
+  /** A rule that keeps one value with another, in one line. */
+  whole?: string;
+}
+
+export function parts(
+  c: Compiled,
+  name: Namer,
+  each?: Record<string, { from: number; to: number } | number[]>,
+): RuleParts {
+  const out: RuleParts = { when: [], steps: [], otherwise: [] };
+  const copies = eachWords(each).replace(/: $/, "");
+  if (copies) out.each = copies;
+  if (c.link || c.follow) {
+    out.whole = sentence(c, name);
+    return out;
+  }
+  if (c.cancel) out.stops = conditionWords(c.cancel, name);
+  out.steps = c.steps.map((s) => stepWords(s, name));
+  if (c.during) {
+    out.during = conditionWords(c.during, name);
+    out.otherwise = c.otherwise.map((s) => stepWords(s, name));
+    return out;
+  }
+  out.when = [
+    ...new Set(
+      c.triggers.map((t) =>
+        ("at" in t && t.at.of && t.at.of.count > 1 ? "any of " : "") + triggerWords(t, name)
+      ),
+    ),
+  ];
+  if (c.cond) out.only_if = conditionWords(c.cond, name);
+  return out;
+}

@@ -97,6 +97,9 @@ Deno.test("one rule links eight pans on each of three buses: each bus on its own
     v.sentence,
     "For each bus 1 to 3: Send pan (input 1 to 8, each bus) on Simulated board are linked (8 values): changing any one sets the others to match.",
   );
+  // In parts, what it is copied for is a line of its own, and the rest is said once, as the sentence does.
+  assertEquals(v.parts.each, "For each bus 1 to 3");
+  assertEquals(v.sentence, `${v.parts.each}: ${v.parts.whole}`);
   // One rule on the page, with everything every copy can set in its reach.
   assertEquals(hub.automations.views().length, 1);
   assertEquals(v.touches.writes.length, 24);

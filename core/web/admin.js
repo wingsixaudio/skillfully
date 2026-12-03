@@ -789,6 +789,33 @@ function watchRule(v) {
     return Promise.resolve({ ok: true });
   }, "Done");
 }
+// A rule's steps, the way a person reads a rule: what sets it off, what has to hold, and what it does, one
+// line to each, under a word that says which. Nothing when the hub sent only the sentence.
+function ruleSteps(p) {
+  if (!p) return null;
+  const box = el("div", { className: "rule-steps" });
+  const part = (word, lines, numbered) => {
+    if (!lines.length) return;
+    const list = el(numbered && lines.length > 1 ? "ol" : "ul");
+    for (const line of lines) list.append(el("li", { textContent: line }));
+    box.append(el("div", { className: "rule-step" }, el("span", { textContent: word }), list));
+  };
+  if (p.each) part("For", [p.each.replace(/^For /, "")]);
+  if (p.whole) {
+    part("Does", [p.whole]);
+    return box;
+  }
+  if (p.during) part("While", [p.during]);
+  else part("When", p.when.length ? p.when : ["it is run"]);
+  if (p.only_if) part("Only if", [p.only_if]);
+  // A step's words were written to follow "then"; on a line of their own they start as a sentence does.
+  const own = (lines) => lines.map((l) => l.charAt(0).toUpperCase() + l.slice(1));
+  part("Then", own(p.steps), true);
+  part(p.during ? "After" : "Otherwise", own(p.otherwise), true);
+  if (p.stops) part("Stops if", [p.stops]);
+  return box.childElementCount ? box : null;
+}
+
 function drawAutomations(a) {
   if (!a) return;
   automationsKnown = a;
@@ -876,7 +903,9 @@ function drawAutomations(a) {
   box.innerHTML = "";
   if (a.rules.length && a.proposed.length) box.append(el("h3", { textContent: "Approved" }));
   for (const v of a.rules) {
-    const item = el("div", { className: "item" }, el("h3", { textContent: v.name }));
+    const item = el("div", { className: "item rule-card" });
+    const head = el("div", { className: "rule-head" }, el("h3", { textContent: v.name }));
+    item.append(head);
     const chips = el("div");
     chips.append(
       el("span", { className: "chip" + (v.state === "on" ? " on" : ""), textContent: RULE_STATES[v.state] }),
@@ -889,7 +918,9 @@ function drawAutomations(a) {
       );
     }
     item.append(chips);
-    if (v.sentence) item.append(el("p", { className: "dim", textContent: v.sentence }));
+    const steps = ruleSteps(v.parts);
+    if (steps) item.append(steps);
+    else if (v.sentence) item.append(el("p", { className: "dim", textContent: v.sentence }));
     if (v.stopped) {
       item.append(el("p", { className: "msg bad", textContent: "Stopped by the hub: " + v.stopped }));
     }
@@ -909,7 +940,7 @@ function drawAutomations(a) {
       item.append(el("p", { className: "msg bad", textContent: "Waiting for: " + v.missing.join(", ") }));
     }
     for (const problem of v.problems) item.append(el("p", { className: "msg bad", textContent: problem }));
-    const row = el("div", { className: "row", style: "margin-top:8px" });
+    const row = el("div", { className: "row" });
     const state = (to) => async () => {
       // Turning a rule on lets it act by itself, so that is confirmed. Off and Test are not.
       const go = () => sureCall("/admin/api/automation/state", { id: v.id, state: to });
@@ -940,7 +971,7 @@ function drawAutomations(a) {
       button("Edit", () => go(ruleAt(v.id))),
       button("Remove", async () => done(await call("/admin/api/automation/remove", { id: v.id }))),
     );
-    item.append(row);
+    head.append(row);
     box.append(item);
   }
 
