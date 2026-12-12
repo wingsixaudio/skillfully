@@ -15,16 +15,20 @@
 //
 //   deno run --allow-read --allow-write=<home> --allow-run launcher/launch.ts --home=<home> [-- hub flags]
 
+import process from "node:process";
 import * as fs from "node:fs/promises";
 
+/** What came after the program's own name on the command line. */
+const args = process.argv.slice(2);
+
 const RESTART = 75;
-const arg = (name: string) => Deno.args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const arg = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const home = arg("home")?.replace(/[\\/]$/, "");
 if (!home) {
   console.error("Say where the hub lives: --home=<folder>");
-  Deno.exit(2);
+  process.exit(2);
 }
-const rest = Deno.args.includes("--") ? Deno.args.slice(Deno.args.indexOf("--") + 1) : [];
+const rest = args.includes("--") ? args.slice(args.indexOf("--") + 1) : [];
 const read = (file: string) => fs.readFile(`${home}/${file}`, "utf8").then((t) => t.trim()).catch(() => "");
 const there = (version: string) =>
   /^[0-9]+-[0-9a-f]{7}$/.test(version) &&
@@ -39,7 +43,7 @@ for (;;) {
   const version = await read("current");
   if (!await there(version)) {
     console.error(`There is no version of the hub to run in ${home}/versions.`);
-    Deno.exit(1);
+    process.exit(1);
   }
   const started = Date.now();
   const hub = new Deno.Command(Deno.execPath(), {
@@ -63,7 +67,7 @@ for (;;) {
   }).spawn();
   for (const sig of ["SIGINT", "SIGTERM"] as const) {
     try {
-      Deno.addSignalListener(sig, () => hub.kill(sig));
+      process.on(sig, () => hub.kill(sig));
     } catch { /* not every signal exists on every computer */ }
   }
   const { code } = await hub.status;
@@ -98,5 +102,5 @@ for (;;) {
     before = "";
     continue;
   }
-  Deno.exit(code);
+  process.exit(code);
 }

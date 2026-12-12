@@ -1072,11 +1072,11 @@ with nothing to show which change broke what. So it goes a piece at a time, each
 the hub has now. Files are the first and the largest: 107 calls. `node:fs` is the same on every runtime the
 hub could move to, and on this one it is held to the same permissions as before. What the hub still uses of
 its runtime alone is listed by name in `tests/runtime_test.ts`, with what each waits for. A new use fails that
-test, and so does a name left on the list that nothing uses, so the list only gets shorter. What is left, in
-the order it can go: how the program reads its arguments and ends (`node:process`), the web server and its
-open connections, and starting drivers, which waits on how a driver is held to its limits once that is not
-this runtime's flags. Which runtime the hub moves to is not decided by this. Drivers, the tests and the tools
-that build a release are not on the list yet.
+test, and so does a name left on the list that nothing uses, so the list only gets shorter. How the program
+reads its arguments, its environment and its signals, and how it ends, went next, to `node:process`. What is
+left, in the order it can go: the web server and its open connections, and starting drivers, which waits on
+how a driver is held to its limits once that is not this runtime's flags. Which runtime the hub moves to is
+not decided by this. Drivers, the tests and the tools that build a release are not on the list yet.
 
 ## Open, and worth deciding before the next stage
 

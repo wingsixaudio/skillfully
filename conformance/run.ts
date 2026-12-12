@@ -4,14 +4,18 @@
 //
 // WARNING: this writes to the device. Never run it against equipment that is in use.
 
+import process from "node:process";
 import * as fs from "node:fs/promises";
 import { report, runConformance } from "./suite.ts";
 
-const opt = (name: string) => Deno.args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+/** What came after the program's own name on the command line. */
+const args = process.argv.slice(2);
+
+const opt = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 
 // --all <folder>: test every driver found in a folder of plugins.
-if (Deno.args.includes("--all")) {
-  const root = (Deno.args.find((a) => !a.startsWith("--")) ?? "plugins").replace(/\/$/, "");
+if (args.includes("--all")) {
+  const root = (args.find((a) => !a.startsWith("--")) ?? "plugins").replace(/\/$/, "");
   let failed = 0, tested = 0;
   for (const entry of await fs.readdir(root, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
@@ -34,15 +38,15 @@ if (Deno.args.includes("--all")) {
     if (bad.length) failed++;
   }
   console.log(`\n${tested} drivers tested, ${failed} failed`);
-  Deno.exit(failed || !tested ? 1 : 0);
+  process.exit(failed || !tested ? 1 : 0);
 }
 
-const dir = Deno.args.find((a) => !a.startsWith("--"));
+const dir = args.find((a) => !a.startsWith("--"));
 if (!dir) {
   console.error(
     "usage: deno task conformance <driver folder> [--settings=<json>] [--keys=<key>,<key>]\n       deno task conformance --all [plugins folder]",
   );
-  Deno.exit(2);
+  process.exit(2);
 }
 
 const checks = await runConformance(dir.replace(/\/$/, ""), {
@@ -50,4 +54,4 @@ const checks = await runConformance(dir.replace(/\/$/, ""), {
   keys: opt("keys")?.split(","),
 });
 console.log(report(checks));
-Deno.exit(checks.every((c) => c.ok) ? 0 : 1);
+process.exit(checks.every((c) => c.ok) ? 0 : 1);

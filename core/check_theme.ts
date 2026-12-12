@@ -3,12 +3,16 @@
 //   deno task check-theme --all themes      every theme in a folder
 // Exits 0 when the hub would use it. Says how readable each pair of colors is, pass or not.
 
+import process from "node:process";
 import * as fs from "node:fs/promises";
 import { checkTheme, colorsIn, measured } from "./themes.ts";
 import { here } from "./paths.ts";
 
-let files = Deno.args.filter((a) => !a.startsWith("--"));
-if (Deno.args.includes("--all")) {
+/** What came after the program's own name on the command line. */
+const args = process.argv.slice(2);
+
+let files = args.filter((a) => !a.startsWith("--"));
+if (args.includes("--all")) {
   const root = (files[0] ?? "themes").replace(/[\\/]$/, "");
   files = [];
   for (const f of await fs.readdir(root, { withFileTypes: true })) {
@@ -20,7 +24,7 @@ if (!files.length) {
   console.error(
     "usage: deno task check-theme <theme file> [more files]\n       deno task check-theme --all [themes folder]",
   );
-  Deno.exit(2);
+  process.exit(2);
 }
 const own = colorsIn(await fs.readFile(here("./web/tokens.css", import.meta.url), "utf8"));
 let failed = 0;
@@ -59,4 +63,4 @@ for (const file of files) {
     }
   }
 }
-Deno.exit(failed ? 1 : 0);
+process.exit(failed ? 1 : 0);

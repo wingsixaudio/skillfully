@@ -1,6 +1,7 @@
 // Running a plugin as its own process, limited to what its manifest declares.
 // Nothing here knows what a plugin is for. That lives in host.ts.
 
+import process from "node:process";
 import * as fs from "node:fs/promises";
 import {
   checkManifest,
@@ -119,14 +120,14 @@ export function denoArgs(
 // A plugin's process starts with an empty environment, plus the few names the runtime itself needs to
 // start. The plugin's own code cannot read any of them: it is never given permission to read the environment.
 // Windows will not open a network connection for a process that does not know where Windows is.
-const RUNTIME_NEEDS = Deno.build.os === "windows"
+const RUNTIME_NEEDS = process.platform === "win32"
   ? ["DENO_DIR", "SYSTEMROOT", "LOCALAPPDATA", "USERPROFILE"]
   : ["HOME", "DENO_DIR"];
 
 function childEnv(more: Record<string, string> = {}): Record<string, string> {
   const env: Record<string, string> = { NO_COLOR: "1", ...more };
   for (const k of RUNTIME_NEEDS) {
-    const v = Deno.env.get(k);
+    const v = process.env[k];
     if (v) env[k] = v;
   }
   return env;
@@ -209,7 +210,7 @@ export interface Usage {
 /** What a process is using right now, as the operating system sees it. Null when it cannot be read. */
 export async function usageOf(pid: number): Promise<Usage | null> {
   try {
-    if (Deno.build.os === "linux") {
+    if (process.platform === "linux") {
       // Read through a small helper program: the runtime will not let the hub open /proc
       // itself without being given every permission there is.
       const out = await new Deno.Command("cat", {
