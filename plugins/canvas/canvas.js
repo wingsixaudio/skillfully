@@ -9,6 +9,7 @@
 //   layout    where every piece of one page goes, with groups unfolded and {names} filled in
 //   may       whether a key is inside what a person may read or change
 //   describe  what kind of thing a key is, from the definitions the hub hands a screen
+//   meters    the name of every meter a device says it has
 //   toPlace, fromPlace   how far along a slider a value sits
 //
 // To this file a canvas is data. Nothing in one is ever run.
@@ -595,7 +596,29 @@
     return plugins.find((p) => p.capabilities && capabilityOf(key) in p.capabilities) ?? null;
   }
 
-  /** What a key is: its kind, whether it can be changed, its range and unit. Null when nothing defines it. */
+  /** What a device says of itself under one capability, by the dotted name of the option. */
+  function optionOf(plugin, capability, name) {
+    let at = ((plugin && plugin.capabilities) || {})[capability];
+    for (const part of name.split(".")) at = at == null ? undefined : at[part];
+    return at;
+  }
+  /** The parts of a key that a definition's name leaves open, when the key fits it. Null when it does not. */
+  function fits(def, parts) {
+    const want = def.key.split("/");
+    if (want.length !== parts.length || !want.every((w, i) => w.startsWith("{") || w === parts[i])) {
+      return null;
+    }
+    // Which one of its kind this is, in words: "input 3, bus 2".
+    return want.map((w, i) => w.startsWith("{") ? `${w.slice(1, -1)} ${parts[i]}` : "").filter(Boolean).join(
+      ", ",
+    );
+  }
+
+  /**
+   * What a key is: its kind, whether it can be changed, its range and unit. Null when nothing defines it.
+   * A meter is described as a number that cannot be changed, marked `meter`: it is not among a device's
+   * values, and arrives in messages of its own. It is marked `absent` when the device does not say it has it.
+   */
   function describe(key, definitions, plugin) {
     const capability = capabilityOf(key);
     const generic = /^generic\/(reading|action|ready)\/[^/]+$/.exec(key);
@@ -605,25 +628,21 @@
         : { kind: "trigger", writable: true, titleKey: key + "/title" };
     }
     const parts = key.slice(capability.length + 1).split("/");
-    for (const def of (definitions[capability] || { values: [] }).values) {
-      const want = def.key.split("/");
-      if (want.length !== parts.length || !want.every((w, i) => w.startsWith("{") || w === parts[i])) {
-        continue;
-      }
-      const bound = (v) => {
-        if (typeof v === "number") return v;
-        if (typeof v !== "string" || !plugin) return undefined;
-        let at = (plugin.capabilities || {})[capability];
-        for (const part of v.split(".")) at = at == null ? undefined : at[part];
-        return typeof at === "number" ? at : undefined;
-      };
+    const bound = (v) => {
+      if (typeof v === "number") return v;
+      if (typeof v !== "string" || !plugin) return undefined;
+      const at = optionOf(plugin, capability, v);
+      return typeof at === "number" ? at : undefined;
+    };
+    const defined = definitions[capability] || {};
+    for (const def of defined.values || []) {
+      const which = fits(def, parts);
+      if (which === null) continue;
       return {
         kind: def.kind,
         writable: !!def.writable,
         title: def.title,
-        // Which one of its kind this is, in words: "input 3, bus 2".
-        which: want.map((w, i) => w.startsWith("{") ? `${w.slice(1, -1)} ${parts[i]}` : "").filter(Boolean)
-          .join(", "),
+        which,
         unit: def.unit,
         // Set only for text that holds something more than words, such as a date and time.
         ...(def.format ? { format: def.format } : {}),
@@ -635,7 +654,52 @@
         max: bound(def.max),
       };
     }
+    for (const def of defined.meters || []) {
+      const which = fits(def, parts);
+      if (which === null) continue;
+      return {
+        kind: "number",
+        meter: true,
+        writable: false,
+        title: def.title,
+        which,
+        unit: def.unit,
+        ...(plugin && def.when && !optionOf(plugin, capability, def.when) ? { absent: true } : {}),
+        min: bound(def.min),
+        max: bound(def.max),
+      };
+    }
     return null;
+  }
+
+  /** The most meters of one device that are listed. A board has a few hundred at most. */
+  const MOST_METERS = 2000;
+  /** The name of every meter a device says it has, from the definitions the hub hands a screen. */
+  function meters(definitions, plugin) {
+    const out = [];
+    for (const capability of Object.keys((plugin && plugin.capabilities) || {})) {
+      for (const def of (definitions[capability] || {}).meters || []) {
+        if (def.when && !optionOf(plugin, capability, def.when)) continue;
+        let paths = [capability];
+        for (const part of def.key.split("/")) {
+          if (!part.startsWith("{")) {
+            paths = paths.map((p) => `${p}/${part}`);
+            continue;
+          }
+          // A part in braces is counted from 1, up to what the device says it has of them.
+          const named = (def.bounds || {})[part.slice(1, -1)];
+          const most = named ? optionOf(plugin, capability, named) : 1;
+          const n = Number.isInteger(most) && most > 0 ? Math.min(most, MOST_METERS) : 0;
+          paths = paths.flatMap((p) => Array.from({ length: n }, (_, i) => `${p}/${i + 1}`)).slice(
+            0,
+            MOST_METERS,
+          );
+        }
+        out.push(...paths);
+        if (out.length >= MOST_METERS) return out.slice(0, MOST_METERS);
+      }
+    }
+    return out;
   }
 
   // --- A time, as the person looking would say it ---
@@ -763,6 +827,7 @@
     may,
     deviceFor,
     describe,
+    meters,
     timeWords,
     timeInFull,
     lengthWords,

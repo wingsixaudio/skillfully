@@ -306,6 +306,76 @@ Deno.test("a screen can tell what is a person's to see and change, from the reac
   assert(!C.may(undefined, "switch/outlet/1/on"));
 });
 
+Deno.test("a device's meters are described and listed from what it says it has", () => {
+  const defs = {
+    console: {
+      values: [{ key: "input/{input}/name", title: "Input name", kind: "text", writable: false }],
+      meters: [
+        {
+          key: "input/{input}/meter",
+          title: "Input meter",
+          unit: "dB",
+          when: "meter",
+          bounds: { input: "inputs" },
+          min: "meter.min",
+          max: "meter.max",
+        },
+        {
+          key: "bus/{bus}/meter",
+          title: "Bus meter",
+          unit: "dB",
+          when: "bus.meter",
+          bounds: { bus: "buses" },
+          min: "bus.meter.min",
+          max: "bus.meter.max",
+        },
+      ],
+    },
+  };
+  const board = {
+    id: "b",
+    name: "Board",
+    capabilities: { console: { inputs: 3, buses: 2, meter: { min: -90, max: 18 }, bus: {} } },
+  };
+  // A meter is a number that nothing can set, with the range the device gave, and is marked as a meter.
+  assertEquals(C.describe("console/input/2/meter", defs, board), {
+    kind: "number",
+    meter: true,
+    writable: false,
+    title: "Input meter",
+    which: "input 2",
+    unit: "dB",
+    min: -90,
+    max: 18,
+  });
+  // One the device does not say it has is still known for what it is, and marked as not there.
+  const bus = C.describe("console/bus/1/meter", defs, board);
+  assert(bus.meter && bus.absent);
+  assertEquals([bus.min, bus.max], [undefined, undefined]);
+  // A value with the same shape of name is still a value.
+  assertEquals(C.describe("console/input/2/name", defs, board).meter, undefined);
+  // The list is every meter the device says it has, counted from 1, and none it does not.
+  assertEquals(C.meters(defs, board), [
+    "console/input/1/meter",
+    "console/input/2/meter",
+    "console/input/3/meter",
+  ]);
+  const both = {
+    ...board,
+    capabilities: { console: { ...board.capabilities.console, bus: { meter: { min: -60, max: 0 } } } },
+  };
+  assertEquals(C.meters(defs, both).slice(3), ["console/bus/1/meter", "console/bus/2/meter"]);
+  assertEquals(C.describe("console/bus/2/meter", defs, both).max, 0);
+  // A device with no such capability, or a count that is not a count, has none. Nothing is listed without end.
+  assertEquals(C.meters(defs, { id: "s", name: "Switch", capabilities: { switch: {} } }), []);
+  assertEquals(C.meters(defs, { ...board, capabilities: { console: { inputs: "many", meter: {} } } }), []);
+  assertEquals(
+    C.meters(defs, { ...board, capabilities: { console: { inputs: 1e9, meter: {} } } }).length,
+    2000,
+  );
+  assertEquals(C.meters(defs, null), []);
+});
+
 Deno.test("a key is described from the definitions a screen is handed, and a slider's travel follows", () => {
   const defs = {
     console: {

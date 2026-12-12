@@ -529,7 +529,7 @@ async def main():
         cv = owner.frame_locator("#screen")
         await cv.locator("#shelf .item", has_text="Stage lamp").wait_for(timeout=10000)
         offered = await cv.locator("#shelf .item b").all_inner_texts()
-        check("with no canvas yet, Canvas offers ones to start from, for the devices it was given", offered == ["Blank canvas", "My monitor mix", "Channel strips", "Power and lights", "Stage lamp"], str(offered))
+        check("with no canvas yet, Canvas offers ones to start from, for the devices it was given", offered == ["Blank canvas", "My monitor mix", "Channel strips", "Input meters", "Power and lights", "Stage lamp"], str(offered))
         if shots: await owner.screenshot(path=f"{shots}/10-canvas-start.png")
         await cv.locator("#shelf .item", has_text="Stage lamp").get_by_role("button", name="Add").click()
         await cv.locator("#pages button").first.wait_for(timeout=8000)
@@ -958,7 +958,8 @@ async def main():
                     {"type": "stepper", "at": [1, 3, 2, 1], "key": "generic/action/level", "device": lamp_id, "sends": "level", "shows": {"key": "generic/reading/level"}, "min": 0, "max": 100, "step": 10, "title": "Level"},
                     {"type": "choice", "at": [3, 3, 2, 1], "key": "switch/outlet/4/on", "options": [{"value": True, "title": "On"}, {"value": False, "title": "Off"}], "title": "Outlet 4"},
                     {"type": "countdown", "at": [1, 4, 4, 2], "until": soon, "title": "Starts"},
-                    {"type": "goto", "at": [1, 6, 2, 1], "page": "Lights", "color": "blue"}]},
+                    {"type": "goto", "at": [1, 6, 2, 1], "page": "Lights", "color": "blue"},
+                    {"type": "meter", "at": [3, 6, 2, 1], "key": "console/input/2/meter", "title": "In 2"}]},
                 {"name": "Lights", "pieces": [{"type": "goto", "at": [1, 1, 2, 1], "page": "Main", "title": "Back"}]}]}, f)
         await owner.goto(base + "/s/canvas")
         cv = owner.frame_locator("#screen")
@@ -966,12 +967,12 @@ async def main():
         await choose(cv, "every-piece")
         await cv.locator("#board .updown").wait_for()
         await owner.wait_for_timeout(600)
-        check("every new kind of piece is drawn, and none says it cannot be used", await cv.locator("#board .piece").count() == 7 and await cv.locator("#board .piece.off").count() == 0, f"{await cv.locator('#board .piece').count()} drawn, {await cv.locator('#board .piece.off').count()} off")
+        check("every new kind of piece is drawn, and none says it cannot be used", await cv.locator("#board .piece").count() == 8 and await cv.locator("#board .piece.off").count() == 0, f"{await cv.locator('#board .piece').count()} drawn, {await cv.locator('#board .piece.off').count()} off")
         lamp_power = (await state(lamp_id)).get("generic/reading/power")
         check("a light is lit while its value is what lights it", ("lit" in (await cv.locator("#board .light").get_attribute("class"))) == (lamp_power == "on"), f"{lamp_power} {await cv.locator('#board .light').get_attribute('class')}")
         preset = cv.locator("#board .choice", has_text="Preset")
         await preset.get_by_role("radio", name="High").click()
-        meter_num = cv.locator("#board .meter .num")
+        meter_num = cv.locator("#board .meter:not(.live) .num")
         for _ in range(50):
             if (await meter_num.inner_text()).strip() == "90": break
             await owner.wait_for_timeout(100)
@@ -981,6 +982,36 @@ async def main():
             if (await meter_num.inner_text()).strip() == "80": break
             await owner.wait_for_timeout(100)
         check("a stepper takes it down by a step, from what the device holds", (await meter_num.inner_text()).strip() == "80" and (await cv.locator("#board .updown .num").inner_text()).strip() == "80", await meter_num.inner_text())
+        # One of the device's own meters. Its readings are not values: they come several times a second, and
+        # the hub passes them on only because this canvas is showing one.
+        live = cv.locator("#board .meter.live")
+        cf = next(f for f in owner.frames if "/screens/canvas/" in f.url)
+        READ = """() => { const m = document.querySelector('#board .meter.live'); const t = getComputedStyle(m.querySelector('.fill')).transform;
+          return { num: m.querySelector('.num').textContent, scale: t === 'none' ? null : Number(t.slice(7, -1).split(',')[0]), peak: !m.querySelector('.peak').hidden, now: m.getAttribute('aria-valuenow') }; }"""
+        # A page that is not the one in front is drawn seldom, and a meter is drawn, not stored.
+        await owner.bring_to_front()
+        await cf.evaluate(ASK, ["sim-console", "console/input/2/mute", False])
+        await cf.evaluate(ASK, ["sim-console", "console/input/2/fader", 0])
+        # Long enough for anything louder from before the fader moved to have been let go of.
+        await owner.wait_for_timeout(2000)
+        seen = []
+        for _ in range(40):
+            got = await cf.evaluate(READ)
+            if got["num"].endswith(" dB") and float(got["num"][:-3]) > -30: seen.append(got)
+            if len(seen) >= 6: break
+            await owner.wait_for_timeout(150)
+        loud = seen[-1] if seen else await cf.evaluate(READ)
+        check("a meter tied to one of the device's own meters moves with it: a bar, a mark at the highest, and that highest as the number",
+              await live.count() == 1 and len(seen) >= 6 and all(-23 <= float(g["num"][:-3]) <= -13 and 0.3 < g["scale"] < 0.99 and g["peak"] and g["now"] == g["num"][:-3] for g in seen)
+              and len({g["scale"] for g in seen}) > 1 and await live.get_attribute("role") == "meter", str(seen[-3:] or loud))
+        check("what a meter reads is never among the values the hub holds", "console/input/2/meter" not in await state("sim-console"))
+        await cf.evaluate(ASK, ["sim-console", "console/input/2/mute", True])
+        for _ in range(50):
+            got = await cf.evaluate(READ)
+            if got["num"] == "-90 dB" and got["scale"] == 0: break
+            await owner.wait_for_timeout(100)
+        check("when the sound stops the bar falls away and the number follows it down", got["num"] == "-90 dB" and got["scale"] == 0, str(got))
+        await cf.evaluate(ASK, ["sim-console", "console/input/2/mute", False])
         outlet = cv.locator("#board .choice", has_text="Outlet 4")
         was_on = (await state("sim-switch"))["switch/outlet/4/on"]
         await outlet.get_by_role("radio", name="Off" if was_on else "On").click()
@@ -1224,6 +1255,16 @@ async def main():
         await cv.locator("#pickFind").fill("input 3 bus 2 level")
         found = await cv.locator("#pickList .pick").all_inner_texts()
         check("adding a piece asks what to tie it to, from what the screen's devices have", len(found) == 1 and "Send level, input 3, bus 2" in found[0] and "console/input/3/bus/2/level" in found[0], str(found[:3]))
+        await cv.locator("#pickFind").fill("input meter 3")
+        check("a device's meters are not offered to a slider", await cv.locator("#pickList .pick", has_text="Input meter").count() == 0)
+        await cv.locator("#picker button", has_text="Close").click()
+        await cv.locator("#addPiece").select_option("meter"); await cv.locator("#pickFind").wait_for()
+        await cv.locator("#pickFind").fill("input meter 3")
+        found = await cv.locator("#pickList .pick").all_inner_texts()
+        check("they are offered to a meter, by name, from what the device says it has", len(found) == 1 and "Input meter, input 3" in found[0] and "console/input/3/meter" in found[0], str(found[:3]))
+        await cv.locator("#picker button", has_text="Close").click()
+        await cv.locator("#addPiece").select_option("slider"); await cv.locator("#pickFind").wait_for()
+        await cv.locator("#pickFind").fill("input 3 bus 2 level")
         await cv.locator("#pickList .pick").first.click(); await cv.locator("#panel h2", has_text="Slider").wait_for()
         check("the new piece is on the canvas, chosen, in the first place it fits", await cv.locator("#setKey").input_value() == "console/input/3/bus/2/level" and await cv.locator("#board .slot.sel .slider").count() == 1)
         check("nothing has reached the hub yet", on_disk("run-sheet") == before)

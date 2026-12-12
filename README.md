@@ -149,8 +149,8 @@ To add something, read `CONTRIBUTING.md`. To see how it fits together, read `doc
 
 ## Not built yet
 
-The team roster and saved mixes, HTTPS, record and replay of driver traffic, and meters on a screen. See
-`docs/architecture.md` and `docs/decisions.md`.
+The team roster and saved mixes, HTTPS, and record and replay of driver traffic. See `docs/architecture.md`
+and `docs/decisions.md`.
 
 ## License
 

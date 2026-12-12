@@ -62,6 +62,36 @@ globalThis.SkillfullyCanvasStarters = [
     },
   },
   {
+    id: "input-meters",
+    needs: "console",
+    // Offered only when a device says it has this meter.
+    meter: "console/input/1/meter",
+    about: "Inputs 1–16 as meters, with their names, on two pages.",
+    doc: {
+      kind: "canvas",
+      name: "Input meters",
+      columns: 8,
+      pages: [[1, 8], [9, 16]].map(([from, to]) => ({
+        name: `${from} to ${to}`,
+        pieces: [
+          {
+            type: "group",
+            at: [1, 1, 8],
+            repeat: { as: "n", from, to },
+            pieces: [
+              {
+                type: "meter",
+                at: [1, 1, 1, 6],
+                key: "console/input/{n}/meter",
+                title: { key: "console/input/{n}/name" },
+              },
+            ],
+          },
+        ],
+      })),
+    },
+  },
+  {
     id: "power",
     needs: "switch",
     about: "Four outlets with on/off and brightness, plus a clock.",

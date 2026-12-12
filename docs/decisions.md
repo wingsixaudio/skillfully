@@ -1076,8 +1076,22 @@ read one, and nothing sets one. A screen is sent a meter only while it names it 
 star: asking for every value of a device is not asking for its meters, since a screen that lists a device's
 values is not drawing them. What a person may read holds for meters as for values. A late reading is never
 sent again, so a screen that stops being sent a meter should stop showing it. Left for later: telling a driver
-that nobody is looking so that it can stop asking its device, a rule that waits for a level, and a piece on a
-canvas that draws one.
+that nobody is looking so that it can stop asking its device, and a rule that waits for a level.
+
+**A canvas draws a meter, and never one that has stopped.** A meter piece can be tied to one of a device's own
+meters. Nothing of a meter is among a device's values, so Canvas learns of them from the definitions the hub
+hands a screen and from what the device says it has. That is how the piece knows its range, how arranging
+offers a device's meters by name, to a meter and to no other piece, and how a device without one says "No
+meter" and does not show a bar that never moves. A canvas asks for the meters it draws by name, also while it
+is being arranged and is asking for every value. A reading is drawn and kept nowhere. The bar jumps up to a
+reading and falls away over about a second. The highest reading of the last second and a half stays marked,
+and is the number shown, so that the number is something a person can read. One painter draws every meter on
+the page once a frame, and changes only what a browser can draw without laying the page out again. With no
+reading for a second and a half the meter is empty: the hub never sends a late reading again, so a bar left
+standing would show something nobody measured. A meter is one color. Where too loud starts is the device's to
+say, and a meter's definition has no place for it yet. There is a canvas of input meters to start from,
+offered when a device says it has them. Not done: that place in the definition. The real-browser test sees a
+meter move and fall. That it empties when readings stop was checked by hand.
 
 **The hub reads and writes files through `node:fs`.** The people who make Deno have said its development ends
 about a year after October 2026, so the hub has to be able to leave it. Leaving in one step would mean
@@ -1215,5 +1229,4 @@ not decided by this. Drivers, the tests and the tools that build a release are n
   and still paired. No module has driven real equipment through the hub in a check, and nobody has yet paired
   the Android TV module with a real television through the hub.
 - More than a handful of phones at once.
-- Meters from a real board. The simulated board sends them, and no screen that comes with the hub draws them
-  yet.
+- Meters from a real board. The simulated board sends them and Canvas draws them.
