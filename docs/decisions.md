@@ -1092,6 +1092,37 @@ left, in the order it can go: the web server and its open connections, and start
 how a driver is held to its limits once that is not this runtime's flags. Which runtime the hub moves to is
 not decided by this. Drivers, the tests and the tools that build a release are not on the list yet.
 
+**The hub moves to Node, and what holds a driver is built apart from the runtime.** The project's owner
+decided this on December 12, 2026, on one condition: Mac, Windows and Linux are held equal. Node 26 is the
+long-term release and Node publishes it for all three, so the hub itself is not the hard part. The hard part
+is what Deno gave for nothing: a driver held to the addresses it was granted, the same way on every system.
+Node has permission flags, and says itself that they do not protect against malicious code, so they cannot be
+what holds a driver. Four things follow.
+
+The runtime and what holds a driver never change in the same step. The hub moves first. Drivers go on starting
+under Deno, whose flags hold on all three systems today, until what replaces them passes the same isolation
+tests there. That has to be before Deno's support ends, about October 2027.
+
+What replaces them is one box, the same everywhere: no network of its own, only its own folder in view, a
+memory cap, and one pipe to the hub. The hub opens every connection a driver asks for, and checks the address
+against what a superuser granted. Operating systems disagree on how to allow one address and refuse the rest,
+and all three can refuse the network whole: bubblewrap on Linux, a Seatbelt profile on a Mac, and AppContainer
+with a Job Object on Windows. So the rule that matters is written once, in the hub, and each system holds only
+the simple part. A driver then asks the hub for its connections and opens none itself, which is an addition to
+the contract and is carried by the SDK. Windows is the least proven of the three, so it is not the one left
+for last. Its Job Object is also what will hold a driver to its memory there, which nothing does today.
+
+A condition nobody checks is not held. The Windows tests have passed on every run on main this month that was
+not cut short, and from here they decide whether a change can merge, as the Linux and Mac tests do. A feature
+is done when it passes on all three.
+
+The hub ships the plain Node program beside its own files on each system. Node has a way to pack a program
+into a single file, and still marks it as in active development.
+
+Not decided by this: when a driver can also be a WebAssembly component, which can only call what the hub hands
+it and needs nothing from the operating system. The box does not wait for it. And not done: any of the above.
+This entry is the plan the remaining steps are held to.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or
@@ -1204,8 +1235,8 @@ not decided by this. Drivers, the tests and the tools that build a release are n
   an unsigned app is opened. One person has run it, on an Intel Mac.
 - Windows, on a real machine. The tests pass on Linux, macOS and Windows on GitHub's machines, and the
   real-browser test passes in Chrome and WebKit there. On Windows the hub cannot yet read a plugin's memory or
-  processor use, so those limits are not enforced and their tests are skipped. Windows does not yet block a
-  merge.
+  processor use, so those limits are not enforced and their tests are skipped. A change that fails on Windows
+  cannot merge.
 - Safari on a real phone. WebKit on Linux is the same engine, not the same browser.
 - More than a few Companion modules. A module written for the tests runs in every check. Two real ones are
   built from their source in a check that reports and does not block: the TP-Link Kasa module drives a pretend

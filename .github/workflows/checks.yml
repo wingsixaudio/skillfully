@@ -49,12 +49,12 @@ jobs:
       - name: Every driver in the repository keeps the contract
         run: deno task conformance --all plugins
 
-  # Windows is run and reported, but does not yet decide whether a change can merge.
+  # Windows decides whether a change can merge, as Linux and macOS do: the hub is held to run the same on
+  # all three. What is not enforced on Windows yet is said in docs/decisions.md.
   windows:
-    name: Tests on Windows (reported, not yet required)
+    name: Tests on Windows
     runs-on: windows-latest
     timeout-minutes: 25
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: denoland/setup-deno@v2
@@ -251,7 +251,7 @@ jobs:
   checks:
     name: checks
     if: always()
-    needs: [style, test, browser, plugin-report]
+    needs: [style, test, windows, browser, plugin-report]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
