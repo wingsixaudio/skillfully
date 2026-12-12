@@ -216,6 +216,25 @@ async function load(onTimer) {
   if (here().place === "hub" && Date.now() - configDrawn > 15000) drawConfig(onTimer === true);
 }
 
+// A More button that opens a short list of what is done less often. It closes when one is chosen, when
+// Escape is pressed, or when anything else on the page is.
+function moreMenu() {
+  const list = el("div", { className: "more-list" });
+  const menu = el("details", { className: "more" }, el("summary", { textContent: "More" }), list);
+  menu.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && menu.open) {
+      menu.open = false;
+      menu.querySelector("summary").focus();
+    }
+  });
+  return { menu, list };
+}
+document.addEventListener("click", (e) => {
+  for (const open of document.querySelectorAll("details.more[open]")) {
+    if (!open.contains(e.target)) open.open = false;
+  }
+});
+
 function drawPeople() {
   const box = $("people");
   box.innerHTML = "";
@@ -268,11 +287,16 @@ function drawPeople() {
     const row = el("div", { className: "row", style: "margin-top:8px" });
     // The agent has no way to sign in, so there is nothing to invite, reset or sign out.
     const signsIn = ["Invite", "Reset sign-in", "Sign out everywhere"];
-    const btn = (text, fn) => {
+    // What is done most stays in the row; the rest is under More, so a row is not a wall of buttons.
+    const { menu, list } = moreMenu();
+    const btn = (text, fn, rare = false) => {
       if (isAgent && signsIn.includes(text)) return;
-      const b = el("button", { className: "small quiet", type: "button", textContent: text });
-      b.onclick = fn;
-      row.append(b);
+      const b = el("button", { className: rare ? "" : "small quiet", type: "button", textContent: text });
+      b.onclick = (e) => {
+        menu.open = false;
+        return fn(e);
+      };
+      (rare ? list : row).append(b);
     };
     btn("Invite", async () => {
       const r = await call("/admin/api/person/invite", { id: p.id });
@@ -310,7 +334,7 @@ function drawPeople() {
         () => Promise.resolve({ ok: true }),
         "Done",
       );
-    });
+    }, p.hasSecret);
     btn("Roles", () =>
       ask("Roles for " + p.name, (b) => {
         const mk = (id, name, note) =>
@@ -333,27 +357,35 @@ function drawPeople() {
           roles: [...$("dlgBody").querySelectorAll("input[type=checkbox]:checked")].map((c) => c.value),
         })));
     if (!isAgent && agents.length > 1) {
-      btn("Agent", () =>
-        ask("Agent for " + p.name, (b) => {
-          const sel = el("select", { id: "personAgent" });
-          for (const a of agents) {
-            sel.append(el("option", {
-              value: a.isDefault ? "" : a.person.id,
-              textContent: a.person.name + (a.isDefault ? " (default)" : ""),
-            }));
-          }
-          sel.value = theirs ? theirs.person.id : "";
-          b.append(
-            el("label", { htmlFor: "personAgent", textContent: "Agent" }),
-            sel,
-            el("p", {
-              className: "help",
-              textContent: "It answers " + p.name + " with only what " + p.name +
-                " may see. What it reads is sent to that agent's model provider.",
-            }),
-          );
-          confirmField(b);
-        }, () => sureCall("/admin/api/agent/give", { person: p.id, agent: $("personAgent").value || null })));
+      btn(
+        "Agent",
+        () =>
+          ask(
+            "Agent for " + p.name,
+            (b) => {
+              const sel = el("select", { id: "personAgent" });
+              for (const a of agents) {
+                sel.append(el("option", {
+                  value: a.isDefault ? "" : a.person.id,
+                  textContent: a.person.name + (a.isDefault ? " (default)" : ""),
+                }));
+              }
+              sel.value = theirs ? theirs.person.id : "";
+              b.append(
+                el("label", { htmlFor: "personAgent", textContent: "Agent" }),
+                sel,
+                el("p", {
+                  className: "help",
+                  textContent: "It answers " + p.name + " with only what " + p.name +
+                    " may see. What it reads is sent to that agent's model provider.",
+                }),
+              );
+              confirmField(b);
+            },
+            () => sureCall("/admin/api/agent/give", { person: p.id, agent: $("personAgent").value || null }),
+          ),
+        true,
+      );
     }
     btn("Assign", () =>
       ask("Assignments for " + p.name, (b) => {
@@ -397,17 +429,17 @@ function drawPeople() {
         sureCall("/admin/api/person/reset", {
           id: p.id,
           temporary: $("temp").value,
-        })));
+        })), true);
     btn("Sign out everywhere", async () => {
       const r = await call("/admin/api/person/revoke", { id: p.id });
       say("peopleMsg", r.ok ? p.name + " was signed out of all sessions." : r.message, r.ok ? "ok" : "bad");
       load();
-    });
+    }, true);
     btn(p.disabled ? "Enable" : "Disable", async () => {
       const r = await call("/admin/api/person/disabled", { id: p.id, disabled: !p.disabled });
       say("peopleMsg", r.ok ? "" : r.message, "bad");
       load();
-    });
+    }, true);
     for (const l of p.links || []) {
       btn("Unlink " + l.deviceName, async () => {
         const r = await call("/admin/api/person/unlink", { id: p.id, device: l.device });
@@ -417,8 +449,9 @@ function drawPeople() {
           r.ok ? "ok" : "bad",
         );
         load();
-      });
+      }, true);
     }
+    if (list.childElementCount) row.append(menu);
     item.append(chips, row);
     box.append(item);
   }
@@ -1044,7 +1077,6 @@ function drawScreens() {
         className: "small quiet",
         type: "button",
         textContent: "Choose devices",
-        style: "margin-top:8px",
       });
       b.onclick = () =>
         ask("Devices for " + o.name, (x) => {
@@ -1063,7 +1095,7 @@ function drawScreens() {
             id: o.plugin,
             drivers: [...document.querySelectorAll(".conn:checked")].map((i) => i.value),
           }));
-      item.append(b);
+      item.append(el("div", { className: "row", style: "margin-top:8px" }, b));
     }
     box.append(item);
   }
@@ -2130,19 +2162,19 @@ function drawDrivers() {
   box.innerHTML = "";
   for (const d of drivers) {
     const [words, kind] = statusOf(d);
-    box.append(
-      el(
-        "div",
-        { className: "item" },
-        el("h3", {}, link(deviceAt(d.id), d.name)),
-        el("p", { className: "status " + kind, style: "margin:0", textContent: words }),
-        el("p", {
-          className: "help",
-          style: "margin:4px 0 0",
-          textContent: d.mode === "act" ? "Control enabled" : "Read-only",
-        }),
-      ),
+    // One line to a device: its name, how it is, and whether it may be changed. The whole line opens it;
+    // the name is the link, for a keyboard and a screen reader.
+    const row = el(
+      "div",
+      { className: "item device-row" },
+      el("h3", {}, link(deviceAt(d.id), d.name)),
+      el("p", { className: "status " + kind, textContent: words }),
+      el("p", { className: "help", textContent: d.mode === "act" ? "Control enabled" : "Read-only" }),
     );
+    row.onclick = (e) => {
+      if (!e.target.closest("a")) go(deviceAt(d.id));
+    };
+    box.append(row);
   }
 }
 

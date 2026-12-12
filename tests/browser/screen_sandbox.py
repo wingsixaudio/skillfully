@@ -122,6 +122,11 @@ async def main():
         if shots: await owner.screenshot(path=f"{shots}/1b-first-look.png")
 
         # --- The admin is six places, each at its own address ---
+        async def more(row):
+            # A person's less common actions are under More. Open it, so its buttons can be pressed and seen.
+            menu = row.locator("details.more")
+            if await menu.count() and not await menu.evaluate("(d) => d.open"):
+                await menu.locator("summary").click()
         async def place(name):
             await owner.locator("#places a", has_text=name).click()
         async def places_shown():
@@ -1331,6 +1336,7 @@ async def main():
         if shots: await owner.screenshot(path=f"{shots}/12-agent.png", full_page=True)
         await place("People"); await owner.wait_for_selector("#people .item")
         robin = owner.locator("#people .item", has=owner.locator("h3", has_text="Robin"))
+        await more(robin)
         check("under People it is one of the team, marked as the agent, with roles to give and no way to sign in", "Agent" in await robin.inner_text() and await robin.get_by_role("button", name="Roles").count() == 1 and await robin.get_by_role("button", name="Invite").count() == 0 and await robin.get_by_role("button", name="Reset sign-in").count() == 0, await robin.inner_text())
 
         # --- Asking it something. It thinks with a pretend model on this computer. ---
@@ -1413,11 +1419,11 @@ async def main():
         if shots: await owner.locator("#secAgent").screenshot(path=os.path.join(shots, "13c-agents.png"))
         await place("People")
         sam_row = owner.locator("#people .item", has_text="Sam")
-        await sam_row.get_by_role("button", name="Agent", exact=True).click()
+        await more(sam_row); await sam_row.get_by_role("button", name="Agent", exact=True).click()
         await owner.select_option("#personAgent", label="Kit"); await ok_dialog()
         await owner.locator("#people .item", has_text="Agent: Kit").wait_for(timeout=8000)
         check("a person is given the other agent under People, and their row says so", "Sam" in await owner.locator("#people .item", has_text="Agent: Kit").inner_text())
-        await sam_row.get_by_role("button", name="Agent", exact=True).click()
+        await more(sam_row); await sam_row.get_by_role("button", name="Agent", exact=True).click()
         await owner.select_option("#personAgent", label="Robin (default)"); await ok_dialog()
         await owner.locator("#people .item", has_text="Agent: Kit").wait_for(state="detached", timeout=8000)
         check("given the default again, nothing is said: the default is what everyone has", True)
@@ -1651,7 +1657,7 @@ async def main():
         await sam_item.locator(".chip", has_text="Linked: Simulated plan").wait_for()
         check("Link to account ties someone a device knows to an account the hub has, and offers no agent and nobody already linked there", "Sam" in choices and "Ada Okafor" not in choices and not any("Robin" in c for c in choices) and await owner.locator("#foundList .item").count() == 3, str(choices))
         if shots: await owner.screenshot(path=f"{shots}/26-people-from-devices.png", full_page=True)
-        await sam_item.get_by_role("button", name="Unlink Simulated plan").click()
+        await more(sam_item); await sam_item.get_by_role("button", name="Unlink Simulated plan").click()
         await owner.wait_for_function("() => document.querySelectorAll('#foundList .item').length === 4")
         check("Unlink takes the link away and leaves the account", await sam_item.count() == 1 and "Linked" not in await sam_item.inner_text(), await sam_item.inner_text())
         # Someone who will never use the hub can be hidden, is listed as hidden, and can be shown again.
