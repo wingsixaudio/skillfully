@@ -1274,6 +1274,34 @@ knew what was wrong and did not say it, or let two things stand where there shou
   power sat above a group a board calls "preamp" itself, which is trim and low cut. The hub's group is now
   called what it holds: "Gain and phantom power".
 
+**What a meter read is kept as a short summary.** The first team with meters asked whether the agent could
+tell that one keyboard patch is louder than another, or that a singer has been running hot for a month. Not
+from readings: there are twenty a second from each of seventy meters, and none is kept. What is kept is three
+numbers for each half minute a meter was playing: the most it read, the mean of what it read while it was
+playing, and for how many of the thirty seconds it played. A mean over silence says nothing about how loud
+something is when it is used, so silence is left out of it, and a half minute with nothing playing keeps
+nothing at all. A silent board costs no space.
+
+"Playing" is a reading above a level the meter's definition gives (`playing`, new, optional). A mixing
+console's meters say -60 dB. A meter whose definition says nothing counts anything above the least it can
+read. The hub's code names no level and no kind of device. A reading stands for the time since the one before
+it, and for no more than a second after a gap, so a board that stopped sending is not counted as playing
+through the gap.
+
+The summaries are rows in the hub's own database (`core/meter_history.ts`), written once each half minute for
+each device, in one go. They are kept 35 days and never more than a million, about 95 megabytes, oldest
+dropped first. Measured: a row is 93 bytes, and taking in one batch of 64 readings costs 6 millionths of a
+second, writing included. One input playing through a two-hour rehearsal is 240 rows. The agent reads them
+with `meter_history`: every meter of a device over a stretch of time as one line each, to compare inputs, or
+one meter step by step. It sees a meter's history only where it may see the meter. It is told what the numbers
+are not: a mean of meter readings is not loudness as an ear hears it, and a gap is silence or a hub that was
+not running, which this cannot tell apart.
+
+Thirty seconds and three numbers were the team's call, over one summary a minute or one a song. A song is not
+something the hub knows the edges of, and the agent can lay the half minutes against a plan's times itself.
+Not built: a screen that draws the history, a setting for how long it is kept, and anything from a real board,
+which the first week of use will show.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

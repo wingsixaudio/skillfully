@@ -45,7 +45,7 @@ export interface PluginLink {
   replaced(): void;
   /**
    * Say what the device's meters read right now. As often as the device does, up to about 20 times a second.
-   * A meter is never part of the state: the hub shows it to whoever is looking and keeps none of it. Send
+   * A meter is never part of the state: the hub shows it to whoever is looking and keeps none of the readings. Send
    * every meter each time, changed or not: a rule takes one it has not heard for two seconds as unknown.
    */
   meters(values: Record<string, number>): void;

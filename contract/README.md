@@ -127,7 +127,12 @@ meters apart from its values:
 - Every meter has a range: `min` and `max`, each a number or the option that holds it.
 - No name may be both a value and a meter.
 - A driver reports its meters in a `meters` message and never in its `state`.
-- The hub keeps none of it. A meter is not logged, is not part of what the device holds and cannot be set.
+- The hub keeps none of the readings. A meter is not logged, is not part of what the device holds and cannot
+  be set.
+- What the hub does keep is a short summary: for each half minute a meter was playing, the most it read, the
+  mean of what it read while playing, and for how long it played. Playing is a reading above the meter
+  definition's `playing`, or above the least it can read where the definition has none. A meter that is quiet
+  keeps nothing.
 - A rule may compare what a meter reads right now with a level: in a condition, or to wait for it to rise or
   fall past one. It cannot save, copy, follow or link a meter. A meter the driver has stopped sending is
   unknown to a rule within two seconds, so a driver sends every meter it has each time, changed or not.

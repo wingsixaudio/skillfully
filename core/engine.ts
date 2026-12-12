@@ -24,6 +24,7 @@ import type { RuleStore } from "./automations/store.ts";
 import { look, type Looking, toolsFor } from "./agent_tools.ts";
 import type { Capabilities } from "./capabilities.ts";
 import { type Log, newId } from "./log.ts";
+import type { MeterHistory } from "./meter_history.ts";
 import { askModel, listModels, type Message, ModelError, type ModelTuning, type Offered } from "./model.ts";
 import type { Screens } from "./screens.ts";
 
@@ -141,6 +142,8 @@ export class Engine {
       capabilities: Capabilities;
       log: Log;
       screens: Screens;
+      /** What each meter read, as short summaries. Without it, the agent cannot look back at levels. */
+      meters?: MeterHistory;
       /** The rules the hub runs by itself, and where they are kept. Without them, the agent has no rule tools. */
       automations?: Automations;
       rules?: RuleStore;
@@ -236,6 +239,7 @@ export class Engine {
       entry: (e) => mine.entry(e, false) && (!theirs || theirs.entry(e, true)),
       capabilities,
       log,
+      meters: this.deps.meters,
       kept: {
         // A screen's documents are reached only through that screen: by the agent's abilities on it, and
         // by the person's.

@@ -83,6 +83,8 @@ export interface Metered {
   def: MeterDef;
   min: number;
   max: number;
+  /** Above this, something is there to measure. The least it can read, where its kind does not say. */
+  playing: number;
 }
 
 /** Every path a name with numbered parts stands for, counting each part up to what the options say. */
@@ -181,11 +183,12 @@ export class Capability {
   }
 
   /** A meter's range for a driver that declared these options. Undefined when it has no such meter. */
-  #reads(def: MeterDef, options: Options): { min: number; max: number } | undefined {
+  #reads(def: MeterDef, options: Options): { min: number; max: number; playing: number } | undefined {
     if (def.when && !option(options, def.when)) return undefined;
-    const read = (v: number | string) => (typeof v === "string" ? option(options, v) : v);
-    const min = read(def.min), max = read(def.max);
-    return typeof min === "number" && typeof max === "number" && min < max ? { min, max } : undefined;
+    const read = (v: number | string | undefined) => (typeof v === "string" ? option(options, v) : v);
+    const min = read(def.min), max = read(def.max), playing = read(def.playing);
+    if (typeof min !== "number" || typeof max !== "number" || min >= max) return undefined;
+    return { min, max, playing: typeof playing === "number" ? Math.min(Math.max(playing, min), max) : min };
   }
 
   /** Find the meter a path names, for a driver that declared these options. Null when it has no such meter. */
@@ -212,8 +215,10 @@ export class Capability {
   }
 
   /** Every meter a driver with these options promises to send. */
-  metersPromised(options: Options): { path: string; def: MeterDef; min: number; max: number }[] {
-    const out: { path: string; def: MeterDef; min: number; max: number }[] = [];
+  metersPromised(
+    options: Options,
+  ): { path: string; def: MeterDef; min: number; max: number; playing: number }[] {
+    const out: { path: string; def: MeterDef; min: number; max: number; playing: number }[] = [];
     for (const t of this.#meters) {
       const range = this.#reads(t.def, options);
       if (!range) continue;
@@ -397,13 +402,14 @@ export class Capabilities {
   /** Every meter a driver that declared these capabilities promises to send, by full key, with its range. */
   metersPromised(
     declared: Record<string, Options>,
-  ): { key: string; def: MeterDef; min: number; max: number }[] {
+  ): { key: string; def: MeterDef; min: number; max: number; playing: number }[] {
     return Object.entries(declared).flatMap(([name, options]) =>
       (this.#byName.get(name)?.metersPromised(options) ?? []).map((m) => ({
         key: `${name}/${m.path}`,
         def: m.def,
         min: m.min,
         max: m.max,
+        playing: m.playing,
       }))
     );
   }

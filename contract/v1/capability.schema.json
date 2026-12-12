@@ -318,7 +318,7 @@
       }
     },
     "meters": {
-      "description": "What the device is doing right now, as numbers that never stop moving: how loud an input is, how hard a compressor is working. A meter is not a value. A driver reports it in a meters message and never in its state. The hub shows it to a screen that asks and keeps none of it: it is not logged and nothing sets it. A rule may compare what a meter reads right now with a level, and can do nothing else with one.",
+      "description": "What the device is doing right now, as numbers that never stop moving: how loud an input is, how hard a compressor is working. A meter is not a value. A driver reports it in a meters message and never in its state. The hub shows it to a screen that asks and keeps none of the readings: it is not logged and nothing sets it. For each half minute a meter was playing the hub keeps a short summary: the most it read, the mean while playing, and for how long. A rule may compare what a meter reads right now with a level, and can do nothing else with one.",
       "type": "array",
       "maxItems": 50,
       "items": {
@@ -366,6 +366,13 @@
           },
           "max": {
             "description": "The most it can read: a number, or the option that holds it.",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "playing": {
+            "description": "Above this, something is there to measure: a reading at or under it is quiet. A number, or the option that holds it. Left out, anything above the least it can read counts. The hub keeps a short summary of what a meter read while it was above this, and nothing for the rest of the time.",
             "type": [
               "number",
               "string"

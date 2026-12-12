@@ -80,7 +80,7 @@
       }
     },
     "meters": {
-      "description": "Plugin to hub. What the device's meters read right now, by key. Only meters the driver's capabilities name. A reading outside a meter's range is taken as the nearest end of it. A driver sends them as often as the device does, up to about 20 times a second. The hub passes the newest on to screens that are showing them and to rules that compare them, and keeps nothing: a meter is never part of the state and never logged. One that is late is worth nothing, so nothing is sent again. Every meter is sent each time, changed or not: a rule takes one it has not heard for two seconds as unknown.",
+      "description": "Plugin to hub. What the device's meters read right now, by key. Only meters the driver's capabilities name. A reading outside a meter's range is taken as the nearest end of it. A driver sends them as often as the device does, up to about 20 times a second. The hub passes the newest on to screens that are showing them and to rules that compare them, and keeps none of them: a meter is never part of the state and never logged. Only a short summary of each half minute a meter was playing is kept. One that is late is worth nothing, so nothing is sent again. Every meter is sent each time, changed or not: a rule takes one it has not heard for two seconds as unknown.",
       "type": "object",
       "additionalProperties": false,
       "required": ["type", "values"],
