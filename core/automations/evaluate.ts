@@ -19,6 +19,11 @@ export interface At {
   key: string;
   /** When this value was written out from a name with a range: that name, for saying it to people. */
   of?: Ranged;
+  /**
+   * It is one of the device's meters, not a value it holds: what it reads right now, and unknown once the
+   * device has gone a moment without saying. A rule may compare it and nothing else.
+   */
+  meter?: true;
 }
 export type COperand = { value: Value } | { at: At };
 export type CCond =

@@ -127,8 +127,10 @@ meters apart from its values:
 - Every meter has a range: `min` and `max`, each a number or the option that holds it.
 - No name may be both a value and a meter.
 - A driver reports its meters in a `meters` message and never in its `state`.
-- The hub keeps none of it. A meter is not logged, is not part of what the device holds, cannot be set, and a
-  rule cannot read it.
+- The hub keeps none of it. A meter is not logged, is not part of what the device holds and cannot be set.
+- A rule may compare what a meter reads right now with a level: in a condition, or to wait for it to rise or
+  fall past one. It cannot save, copy, follow or link a meter. A meter the driver has stopped sending is
+  unknown to a rule within two seconds, so a driver sends every meter it has each time, changed or not.
 - A screen is sent a meter only while it says it is showing it. See Screen messages.
 
 ## Driver manifest

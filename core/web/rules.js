@@ -307,7 +307,29 @@ function drawRuleForm() {
       box.append(
         section("While", "", conditionList(rule, "while", "condition")),
         section("When it becomes true", "", stepList(rule, "do")),
-        section("When it stops being true", "Optional.", stepList(rule, "otherwise")),
+        section(
+          "When it stops being true",
+          "Optional.",
+          // What is read from a meter comes and goes many times a second. Held, it has to stay gone this long.
+          el(
+            "div",
+            { className: "rule-row rule-hold" },
+            word("Hold for"),
+            numberOf(
+              rule.hold,
+              (n) => (setOrDrop(rule, "hold", n || undefined), ruleChanged()),
+              "Hold seconds",
+              {
+                min: 0,
+                max: 3600,
+                placeholder: "0",
+                className: "rule-short",
+              },
+            ),
+            word("s after it stops"),
+          ),
+          stepList(rule, "otherwise"),
+        ),
       );
     } else if (type === "link") {
       if (!Array.isArray(rule.link)) rule.link = [{ key: "" }, { key: "" }];

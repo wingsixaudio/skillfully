@@ -956,6 +956,10 @@ button:disabled {
   border: 1px solid var(--rail);
   border-radius: var(--round-card);
 }
+/* How long a while rule holds on: set apart from the steps it sits above by the gap between two steps. */
+.rule-hold {
+  margin-bottom: 8px;
+}
 .rule-row input,
 .rule-row select,
 .rule-list > select {

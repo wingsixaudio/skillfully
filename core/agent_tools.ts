@@ -240,7 +240,8 @@ class Pace {
 const METERS = "Live readings the device sends many times a second. The hub passes them to a screen that " +
   "is showing them and keeps none, so they are not among the device's values: read_values and find_values " +
   "do not find them, and you cannot say what one reads right now. A screen can show one by its name, with " +
-  "a number in place of each part in braces.";
+  "a number in place of each part in braces. A rule can compare one with a level, named the same way: " +
+  "automation_format says how.";
 
 /** What kind of value each of a device's values is. It follows from the name alone, so it is worked out once. */
 interface Kind {

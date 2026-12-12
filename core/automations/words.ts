@@ -172,8 +172,9 @@ export function sentence(c: Compiled, name: Namer): string {
   }
   const stops = c.cancel ? ` It stops if ${conditionWords(c.cancel, name)}.` : "";
   if (c.during) {
+    const ends = c.hold !== undefined ? `When that has ended for ${seconds(c.hold)}` : "When that ends";
     return `As soon as ${conditionWords(c.during, name)}: ${list(c.steps)}.` +
-      (c.otherwise.length ? ` When that ends: ${list(c.otherwise)}.` : "") + stops;
+      (c.otherwise.length ? ` ${ends}: ${list(c.otherwise)}.` : "") + stops;
   }
   // Triggers written out from one name with a range read the same, and are said once, as any of them.
   const said = [
@@ -227,7 +228,8 @@ export function parts(
   if (c.cancel) out.stops = conditionWords(c.cancel, name);
   out.steps = c.steps.map((s) => stepWords(s, name));
   if (c.during) {
-    out.during = conditionWords(c.during, name);
+    out.during = conditionWords(c.during, name) +
+      (c.hold !== undefined ? `, and for ${seconds(c.hold)} after it stops` : "");
     out.otherwise = c.otherwise.map((s) => stepWords(s, name));
     return out;
   }

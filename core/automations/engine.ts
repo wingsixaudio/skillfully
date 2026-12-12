@@ -74,6 +74,16 @@ export function scaleOf(n: number, scale: Scale): number {
 /** Timings a test may shorten. */
 /** How far apart the steps of a fade are sent, in milliseconds. The device's own pacing keeps the newest. */
 const FADE_STEP_MS = 33;
+/**
+ * A meter not heard from for this long reads as unknown. A device sends its meters many times a second, so
+ * one that has gone quiet this long has stopped saying, and a rule must not act on how loud something was.
+ */
+const METER_FRESH_MS = 2000;
+/**
+ * How long after a fade ends its last step may still be on its way to the device and back. For that long,
+ * a fade that takes over the same value knows that step as the hub's own and not as someone else's hand.
+ */
+const FADE_ECHO_MS = 2000;
 /** How far back the hub looks, when it starts, for schedules that came and went while it was off. */
 const MISSED_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -150,8 +160,12 @@ interface Fade {
   live: Live;
   actor: string;
   traceid: string;
+  /** Where it is going. */
+  to: number;
   end(): void;
 }
+/** What meters last read, by device and then name, and when each was heard. */
+type Heard = Map<string, Map<string, { level: number; at: number }>>;
 /** What a trigger remembers between looks. */
 interface Memory {
   was: Tri;
@@ -192,6 +206,10 @@ interface Live {
   skipped: { minute: number; count: number };
   /** The while form: what its condition last was, when the hub could tell. */
   during?: boolean;
+  /** The while form with `hold`: since when its condition has been false though it still counts as true. */
+  quiet?: number;
+  /** Calls off the look that is due when it has been false for long enough. */
+  letGo?: () => void;
   /** Some part of it asks what time it is, so it is looked at again every minute. */
   clocked: boolean;
   /** A relative link: where each of its values is meant to be, which may be past what the device holds. */
@@ -255,6 +273,11 @@ export class Automations {
   #watching = new Map<string, Map<string, Set<Live>>>();
   /** Since when each part that says `for` has been true. */
   #since = new WeakMap<object, number>();
+  /**
+   * What the meters that live rules read last read, by device and then name, and when. Only the newest of
+   * each, only for a meter some live rule names, and never written down.
+   */
+  #heard: Heard = new Map();
   #clock = new Clock();
   #paused = false;
   #pausedGroups = new Set<string>();
@@ -268,6 +291,8 @@ export class Automations {
   #leftAlone = false;
   /** Fades under way, by device and value. A newer fade of the same value takes the place of an older one. */
   #fades = new Map<string, Fade>();
+  /** Fades that ended a moment ago, by device and value: whose they were, and until when their last step may come back. */
+  #faded = new Map<string, { actor: string; traceid: string; until: number }[]>();
   #clockNow: () => Date;
 
   constructor(
@@ -326,6 +351,7 @@ export class Automations {
     devices.onReplaced(() => this.refresh(true));
     hubDevice.onTags(() => this.refresh(true));
     devices.onChange((source, values, cause) => this.#changed(source, values, cause));
+    devices.onMeters((source, values) => this.#hears(source, values));
     devices.onHealth((source) => this.#health(source));
     this.#missed();
     this.#timedAll();
@@ -366,6 +392,10 @@ export class Automations {
 
   #read: Read = (at) => {
     const source = this.deps.devices.source(at.device);
+    if (at.meter) {
+      const heard = source?.status === "running" ? this.#heard.get(at.device)?.get(at.key) : undefined;
+      return heard && performance.now() - heard.at <= METER_FRESH_MS ? heard.level : undefined;
+    }
     const held = source && source.status === "running" ? source.state.get(at.key) : undefined;
     // A rule reads plain values. A list is not one, so to a rule it is not there.
     return Array.isArray(held) ? undefined : held;
@@ -471,9 +501,10 @@ export class Automations {
     const ids = all.map((k) => k.id).join(" ");
     if (worldChanged || ids !== this.#ids) this.#settled.clear();
     this.#ids = ids;
-    const before = this.#live;
+    const before = this.#live, heard = this.#heard;
     this.#live = new Map();
     this.#watching = new Map();
+    this.#heard = new Map();
     this.#views = new Map();
     const values: Sets = { "automation/paused": this.#paused };
     const groups = new Set<string>();
@@ -523,7 +554,9 @@ export class Automations {
       for (const was of were) {
         if (!copies.some((c) => keyOf(c.label) === was.key)) this.#cancel(was, "Rule changed");
       }
-      for (const { label, compiled } of copies) this.#enliven(kept, keyOf(label), label, compiled, before);
+      for (const { label, compiled } of copies) {
+        this.#enliven(kept, keyOf(label), label, compiled, before, heard);
+      }
     }
     for (const was of before.values()) {
       if (!this.deps.store.get(was.kept.id)) this.#cancel(was, "Rule removed");
@@ -539,7 +572,23 @@ export class Automations {
   }
 
   /** Make one copy of a rule live, or let it carry on as it was. */
-  #enliven(kept: KeptRule, key: string, label: string, compiled: Compiled, before: Map<string, Live>): void {
+  #enliven(
+    kept: KeptRule,
+    key: string,
+    label: string,
+    compiled: Compiled,
+    before: Map<string, Live>,
+    heard: Heard,
+  ): void {
+    // The meters it reads are listened for from now on. What one was last heard to read is not forgotten.
+    for (const at of compiled.reads) {
+      if (!at.meter) continue;
+      let keys = this.#heard.get(at.device);
+      if (!keys) this.#heard.set(at.device, keys = new Map());
+      if (!keys.has(at.key)) {
+        keys.set(at.key, heard.get(at.device)?.get(at.key) ?? { level: 0, at: -Infinity });
+      }
+    }
     const was = before.get(key);
     // The same rule, naming the same things: it carries on as it was, timers and all.
     const same = was && was.kept.hash === kept.hash &&
@@ -732,6 +781,25 @@ export class Automations {
       // The while form acts on the two edges of its condition. While the hub cannot tell, it waits.
       const now = this.#is(live, live.c.during);
       if (now === null) return;
+      if (live.c.hold !== undefined && live.during === true) {
+        if (now) {
+          live.letGo?.();
+          live.quiet = live.letGo = undefined;
+        } else {
+          // It has stopped, and still counts as true until it has stayed stopped for as long as the rule
+          // holds on. It is looked at again the moment that is up.
+          const t = performance.now(), wait = live.c.hold * this.#second;
+          if (live.quiet === undefined) {
+            live.quiet = t;
+            live.letGo = this.#clock.after(
+              wait + 1,
+              () => this.#live.get(live.key) === live && this.#look(live),
+            );
+          }
+          if (t - live.quiet < wait) return;
+          live.quiet = live.letGo = undefined;
+        }
+      }
       const was = live.during;
       live.during = now;
       if (was === undefined || was === now) return;
@@ -774,12 +842,25 @@ export class Automations {
     if (fired) this.#fire(live, { why: triggerWords(fired, this.#name), cause: changed?.cause });
   }
 
+  /**
+   * Is this the fade's own doing? Its own steps are, and so is the last step of a fade of the same value that
+   * ended a moment ago, which can still be on its way back when the next fade has begun.
+   */
+  #ownTo(id: string, fade: Fade, by?: { actor?: string; traceid?: string }): boolean {
+    if (!by) return false;
+    if (by.actor === fade.actor && by.traceid === fade.traceid) return true;
+    const now = performance.now();
+    return !!this.#faded.get(id)?.some((f) =>
+      f.actor === by.actor && f.traceid === by.traceid && now < f.until
+    );
+  }
+
   #changed(source: Source, values: Values, cause?: Cause): void {
     if (this.#fades.size) {
       // Anyone else setting a value that is on its way somewhere ends its fade there. A person always wins.
       for (const key in values) {
-        const fade = this.#fades.get(`${source.id}\n${key}`);
-        if (fade && !(cause && cause.traceid === fade.traceid && cause.actor === fade.actor)) fade.end();
+        const id = `${source.id}\n${key}`, fade = this.#fades.get(id);
+        if (fade && !this.#ownTo(id, fade, cause)) fade.end();
       }
     }
     const keys = this.#watching.get(source.id);
@@ -794,6 +875,28 @@ export class Automations {
     if (!rules) return;
     const changed = { device: source.id, values, cause };
     // Every rule looks at the same moment before any of them acts on it.
+    for (const live of rules) if (this.#live.get(live.key) === live) this.#look(live, changed);
+  }
+
+  /**
+   * What a device's meters read, a few times a second. The ones a live rule reads are noted, and those rules
+   * look again. A hub with no such rule does nothing here but find that out.
+   */
+  #hears(source: Source, values: Record<string, number>): void {
+    const heard = this.#heard.get(source.id);
+    if (!heard) return;
+    const now = performance.now(), keys = this.#watching.get(source.id);
+    let rules: Set<Live> | undefined;
+    for (const key in values) {
+      const slot = heard.get(key);
+      if (!slot) continue;
+      slot.level = values[key];
+      slot.at = now;
+      const reading = keys?.get(key);
+      if (reading) { for (const live of reading) (rules ??= new Set()).add(live); }
+    }
+    if (!rules) return;
+    const changed = { device: source.id, values };
     for (const live of rules) if (this.#live.get(live.key) === live) this.#look(live, changed);
   }
 
@@ -1134,10 +1237,17 @@ export class Automations {
       live,
       actor,
       traceid: run.traceid,
+      to,
       end: () => {
+        if (over) return;
         over = true;
         wait?.();
         if (this.#fades.get(id) === fade) this.#fades.delete(id);
+        // Its last step may not be back from the device yet. Whatever fades this value next is told whose it was.
+        const now = performance.now();
+        const lately = (this.#faded.get(id) ?? []).filter((f) => f.until > now);
+        lately.push({ actor, traceid: run.traceid, until: now + FADE_ECHO_MS });
+        this.#faded.set(id, lately);
       },
     };
     const step = () => {
@@ -1147,7 +1257,7 @@ export class Automations {
       if (!source) return fade.end();
       // Someone else has just asked for this value and not been answered yet. It is theirs: the fade ends.
       const asking = source.asking?.(at.key);
-      if (asking && !(asking.actor === actor && asking.traceid === run.traceid)) return fade.end();
+      if (asking && !this.#ownTo(id, fade, asking)) return fade.end();
       const value = t >= 1 ? to : from + (to - from) * t;
       source.set(at.key, value, { actor, via: "automation", traceid: run.traceid, depth: run.depth }).then(
         (r) => {
@@ -1257,7 +1367,12 @@ export class Automations {
           run.waiting = false;
         }
       } else if ("save" in s) {
-        const listed = s.save.map((at) => ({ at, value: this.#read(at) }));
+        // A value the hub is in the middle of moving is saved as where it is going. Part of the way there
+        // is nowhere anyone put it, and putting that back later would leave it short.
+        const listed = s.save.map((at) => ({
+          at,
+          value: this.#fades.get(`${at.device}\n${at.key}`)?.to ?? this.#read(at),
+        }));
         if (!this.#saved.put(s.as, listed, live.kept.id, this.#clockNow())) {
           return `Nothing to save as "${s.as}": none of those values is known`;
         }

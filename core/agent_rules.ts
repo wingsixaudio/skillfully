@@ -119,7 +119,7 @@ export const RULE_FORMAT = `A rule is one JSON object. It takes one of four form
 { "kind": "automation", "name": "...", "note": "...", "group": "...", "when": [...], "if": {...}, "do": [...], "mode": "single", "cancel_when": {...} }
 
 2. Do one list of steps as soon as a condition is true, and another when that ends:
-{ "kind": "automation", "name": "...", "while": {...}, "do": [...], "otherwise": [...] }
+{ "kind": "automation", "name": "...", "while": {...}, "hold": 3, "do": [...], "otherwise": [...] }
 
 3. Keep one value equal to another, whenever that one changes:
 { "kind": "automation", "name": "...", "follow": { "key": K }, "set": { "key": K2 }, "scale": {...}, "min": n, "max": n, "if": {...} }
@@ -200,6 +200,17 @@ cancel_when   an optional condition. A run in the middle of its steps stops the 
 
 The while form acts on the two edges of its condition: "do" as soon as it is true, "otherwise" when that
 ends. It does not hold anything in place in between. While the hub cannot tell, it does neither.
+"hold" is optional, in seconds: once true, the condition counts as true until it has stayed false for that
+long, so "otherwise" waits for it. Use it whenever the condition can flicker, as anything read from a meter
+does.
+
+A meter is how loud something is right now: a device's meters are listed by the devices tool, apart from its
+values. A rule can name one where it compares: in a condition (">", ">=", "<", "<=", "between", and "for"),
+and in "rises_past" and "falls_past". Name it by the meter's name with a number in place of each part in
+braces. A meter cannot be set, saved, copied with "from", followed or linked, and "becomes" and "changes"
+do not apply to one. Sound is never steady: speech drops out between words, so a level is crossed many
+times a second. To act while something is loud, use the while form with "hold", and save what you are about
+to change so that "otherwise" can restore it. A meter the device has stopped sending is unknown.
 
 The follow form sets nothing when the hub starts. Each time the followed value changes, the other is set to
 it. It is not a run, so it may happen as often as the value moves.

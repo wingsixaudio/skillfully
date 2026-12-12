@@ -105,6 +105,8 @@ export interface Compiled {
   steps: CStep[];
   /** The while form: the condition, and what is done when it stops. */
   during?: CCond;
+  /** The while form: how many seconds it has to stay false before it counts as having stopped. */
+  hold?: number;
   otherwise: CStep[];
   /** A run stops the moment this is true. */
   cancel?: CCond;
@@ -153,8 +155,14 @@ export function compile(
   const say = (where: string, what: string) =>
     void (problems.length < 20 && problems.push(`${where}: ${what}`));
 
-  /** Find the value a name means. `use` says what the rule wants of it. */
-  const find = (where: string, ref: Ref, use: "read" | "write"): { at: At; kind?: string } => {
+  /**
+   * Find the value a name means. `use` says what the rule wants of it: to set it, to read what it holds, or
+   * only to compare how it stands right now with something. That last is all a meter can be used for.
+   */
+  const find = (where: string, ref: Ref, use: "read" | "write" | "level"): { at: At; kind?: string } => {
+    const has = (s: Source) =>
+      !!world.vocabulary.resolve(s.capabilities, ref.key) ||
+      !!world.vocabulary.meter(s.capabilities, ref.key);
     let source: Source | undefined;
     if (ref.device) {
       source = sources.find((s) => s.id === ref.device);
@@ -163,7 +171,7 @@ export function compile(
         return { at: { device: ref.device, key: ref.key } };
       }
     } else {
-      const having = sources.filter((s) => world.vocabulary.resolve(s.capabilities, ref.key));
+      const having = sources.filter(has);
       if (!having.length) {
         say(where, `no device has a value called ${ref.key}`);
         return { at: { device: "", key: ref.key } };
@@ -181,11 +189,24 @@ export function compile(
     const at: At = { device: source.id, key: ref.key, ...(of ? { of } : {}) };
     const found = world.vocabulary.resolve(source.capabilities, ref.key);
     if (!found) {
-      say(where, `${source.name} has no value called ${ref.key}`);
-      return { at };
+      const meter = world.vocabulary.meter(source.capabilities, ref.key);
+      if (!meter) {
+        say(where, `${source.name} has no value called ${ref.key}`);
+        return { at };
+      }
+      // A meter is how loud something is right now. There is nothing in it to keep, copy or set.
+      if (use !== "level") {
+        say(
+          where,
+          `${meter.def.title} (${ref.key}) is a meter. A rule can compare a meter with a level, or wait for ` +
+            `it to rise or fall past one. It cannot ${use === "write" ? "set" : "save, copy or follow"} one`,
+        );
+        return { at };
+      }
+      return { at: { ...at, meter: true }, kind: "number" };
     }
     if (world.exists?.(at) === false) say(where, `there is no ${ref.key} on ${source.name}`);
-    if (use === "read" && found.def.kind === "trigger") {
+    if (use !== "write" && found.def.kind === "trigger") {
       say(where, `${ref.key} is an action and has no value to read`);
     }
     if (found.def.kind === "list") {
@@ -208,7 +229,7 @@ export function compile(
     } else if (kind === "number" && typeof value !== "number") say(where, `${at.key} must be a number`);
   };
   const operand = (where: string, at: At, kind: string | undefined, o: Operand, exact: boolean): COperand => {
-    if (typeof o === "object") return { at: find(where, o, "read").at };
+    if (typeof o === "object") return { at: find(where, o, "level").at };
     if (exact) fits(where, at, kind, o);
     return { value: o };
   };
@@ -240,7 +261,7 @@ export function compile(
     if ("not" in c) return { how: "not", of: condition(`${where}.not`, c.not), ...timed };
     const leaf = c as Ref & Record<string, unknown>;
     const how = COMPARES.find((k) => k in leaf)!;
-    const { at, kind } = find(where, leaf, "read");
+    const { at, kind } = find(where, leaf, "level");
     const exact = how === "is" || how === "is_not";
     if (!exact && kind === "boolean") {
       say(where, `${at.key} is true or false, so it cannot be compared with ${how}`);
@@ -353,7 +374,7 @@ export function compile(
       };
     }
     if ("at" in t) return { how: "at", minute: minuteOf(t.at), ...dayNumbers(t.days) };
-    const { at, kind } = find(where, t, "read");
+    const { at, kind } = find(where, t, "rises_past" in t || "falls_past" in t ? "level" : "read");
     if ("rises_past" in t || "falls_past" in t) {
       if (kind === "boolean") {
         say(where, `${at.key} is true or false, so rises_past and falls_past do not apply`);
@@ -469,6 +490,7 @@ export function compile(
       ...(cond ? { cond } : {}),
       steps: doing,
       ...(during ? { during } : {}),
+      ...(during && rule.hold !== undefined ? { hold: rule.hold } : {}),
       otherwise,
       ...(cancel ? { cancel } : {}),
       ...(follow ? { follow } : {}),
