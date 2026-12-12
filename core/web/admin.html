@@ -30,6 +30,30 @@
           <h2>Devices</h2>
           <div id="homeDeviceList"></div>
         </section>
+        <section class="card" id="homeLog" hidden>
+          <h2>Recent activity</h2>
+          <div id="homeLogLines"></div>
+          <p class="more-link"><a href="/admin/log" data-go="1">View log</a></p>
+        </section>
+      </div>
+      <div class="place" data-place="log" hidden>
+        <header class="page-head">
+          <div>
+            <h1>Log</h1>
+            <p class="dim">What changed, who asked, and what went wrong. Newest first. Open a line to see the whole entry.</p>
+          </div>
+        </header>
+        <section class="card" id="secLog">
+          <div class="log-bar">
+            <div class="log-kinds" id="logKinds" role="group" aria-label="Show"></div>
+            <select id="logDevice" aria-label="Device"></select>
+          </div>
+          <div class="log-only" id="logOnly" hidden></div>
+          <div id="logLines"></div>
+          <p class="dim" id="logNone" hidden></p>
+          <button type="button" class="small quiet" id="logOlder" hidden>Load older</button>
+          <p class="msg" id="logMsg" role="status"></p>
+        </section>
       </div>
       <div class="place" data-place="people" hidden>
         <header class="page-head">
@@ -243,5 +267,6 @@
     <script src="/_hub/rules-pieces.js"></script>
     <script src="/_hub/rules-rows.js"></script>
     <script src="/_hub/rules.js"></script>
+    <script src="/_hub/log.js"></script>
   </body>
 </html>

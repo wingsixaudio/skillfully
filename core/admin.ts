@@ -15,7 +15,10 @@ import type { Links } from "./links.ts";
 import { aboutWords, advised, attemptWords, classify, grantWords } from "./asks.ts";
 import type { Config } from "./config.ts";
 import type { Devices } from "./devices.ts";
-import { newId } from "./log.ts";
+import { type Log, newId } from "./log.ts";
+import { LOG_KINDS, type LogKind, logPage } from "./log_view.ts";
+import { Names } from "./automations/naming.ts";
+import type { Capabilities } from "./capabilities.ts";
 import type { HubDevice } from "./hub_device.ts";
 import type { Automations } from "./automations/engine.ts";
 import { checkRule, type Ref } from "./automations/format.ts";
@@ -79,6 +82,9 @@ export interface AdminDeps {
   taken: (id: string) => boolean;
   /** The colors the hub can be shown in. */
   themes: Themes;
+  /** The record of everything that happened, for the page that shows it. */
+  log: Log;
+  capabilities: Capabilities;
 }
 
 export function adminApi(deps: AdminDeps) {
@@ -92,6 +98,7 @@ export function adminApi(deps: AdminDeps) {
     engine,
     hubDevice,
     links,
+    log,
     rules,
     screens,
     store,
@@ -998,6 +1005,30 @@ export function adminApi(deps: AdminDeps) {
     return refuse(404, "Not found.");
   }
 
+  /** A page of the log in words, as the address asks for it: which kind, about what, and from where back. */
+  const valueNames = new Names({ devices, capabilities: deps.capabilities });
+  function logAsked(asked: URLSearchParams) {
+    const kind = asked.get("kind") ?? "all";
+    const before = Number(asked.get("before"));
+    return {
+      ok: true,
+      ...logPage(log, {
+        device: (id) => devices.source(id)?.name,
+        value: (at) => valueNames.name(at),
+        person: (id) => (/^p_[a-z0-9]+$/.test(id) ? accounts.person(id)?.name : undefined),
+        rule: (id) => rules.get(id)?.rule.name,
+        screen: (id) => screens.all.get(id)?.manifest.name,
+      }, {
+        kind: (LOG_KINDS as readonly string[]).includes(kind) ? kind as LogKind : "all",
+        device: asked.get("device")?.slice(0, 80) || undefined,
+        rule: asked.get("rule")?.slice(0, 80) || undefined,
+        trace: asked.get("trace")?.slice(0, 80) || undefined,
+        before: Number.isFinite(before) && before > 0 ? before : undefined,
+        limit: Number(asked.get("limit")) || 50,
+      }),
+    };
+  }
+
   /** Answer one request under /admin/api/. The caller has already made sure a superuser is asking. */
   return async function handle(
     req: Request,
@@ -1011,6 +1042,9 @@ export function adminApi(deps: AdminDeps) {
         return await shelf(new URL(req.url).searchParams);
       }
       if (path === "all") return json(await overview(me, session), 200, { "cache-control": "no-store" });
+      if (path === "log") {
+        return json(logAsked(new URL(req.url).searchParams), 200, { "cache-control": "no-store" });
+      }
       if (path === "driver/try") return tryOut(new URL(req.url).searchParams);
       // What the files in the config folder would change. Reading only: applying is a change, made below.
       if (path === "config") {

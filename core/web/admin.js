@@ -5,6 +5,7 @@
 //   /admin/automations  Automations  rules the hub runs by itself
 //   /admin/people     People   who is on the team and what each can do
 //   /admin/hub        Hub      the hub's own settings
+// The log is part of Home with an address of its own, /admin/log. It is drawn by log.js.
 let people = [], roles = [], offered = [], drivers = [], tags = [], agents = [], meId = "";
 /** People the devices know who have no account yet. */
 let found = [];
@@ -71,6 +72,8 @@ function here() {
   }
   // The catalog is the page behind "Add a device": part of Devices, with an address of its own.
   if (place === "devices" && second === "add") return { place, device: "", page: "devices/add" };
+  // The log is behind "Recent activity" on Home: part of Home, with an address of its own.
+  if (first === "log") return { place: "", device: "", page: "log" };
   let device = "";
   try {
     device = place === "devices" ? decodeURIComponent(second) : "";
@@ -84,8 +87,11 @@ function showPlace() {
     if (a.dataset.place === place) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   }
-  document.title = PLACES[place] + " | Skillfully";
+  document.title = (page === "log" ? "Log" : PLACES[place]) + " | Skillfully";
   if (place === "hub") drawConfig();
+  // The log's own script is read after this one, and draws the page itself the first time.
+  if (page === "log" && typeof drawLog === "function") drawLog();
+  if (page === "" && typeof drawHomeLog === "function") drawHomeLog();
   if (page === "devices/add") drawCatalog();
   // On a page opened at a rule's address, the editor's script has not been read yet. It is opened once the
   // automations arrive (load), which is after.
@@ -95,7 +101,7 @@ function showPlace() {
 }
 // Moving between places changes the address and nothing else: no page is fetched again.
 function go(to) {
-  if (to !== location.pathname) history.pushState(null, "", to);
+  if (to !== location.pathname + location.search) history.pushState(null, "", to);
   showPlace();
   drawDrivers();
   scrollTo(0, 0);
@@ -109,7 +115,9 @@ document.addEventListener("click", (e) => {
   const a = e.target.closest ? e.target.closest("a[data-go]") : null;
   if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
-  go(new URL(a.href).pathname);
+  // What follows the question mark says what a page shows of itself, so it goes along.
+  const at = new URL(a.href);
+  go(at.pathname + at.search);
 });
 addEventListener("popstate", () => {
   showPlace();
@@ -212,6 +220,10 @@ async function load(onTimer) {
   drawAutomations(r.automations);
   drawPolicy(r.policy);
   drawThemes(r.themes || [], r.theme);
+  // The log names devices and automations, which have only now arrived.
+  if (
+    here().page === "log" && typeof drawLogBar === "function" && document.activeElement !== $("logDevice")
+  ) drawLogBar();
   // Reading every file is more work than the rest of this, so it is done less often.
   if (here().place === "hub" && Date.now() - configDrawn > 15000) drawConfig(onTimer === true);
 }
@@ -1001,6 +1013,7 @@ function drawAutomations(a) {
     }
     row.append(
       button("Watch", () => watchRule(v)),
+      button("Log", () => go("/admin/log?rule=" + encodeURIComponent(v.id))),
       button("Edit", () => go(ruleAt(v.id))),
       button("Remove", async () => done(await call("/admin/api/automation/remove", { id: v.id }))),
     );
@@ -2352,6 +2365,7 @@ function drawDevice(d, box) {
     s.append(
       el("h2", { textContent: d.name }),
       el("p", { className: "status " + kind, id: "deviceStatus", textContent: words }),
+      el("p", { className: "dim" }, link("/admin/log?device=" + encodeURIComponent(d.id), "View log")),
     );
     if (d.status === "quarantined") {
       s.append(button("Restart", async () => {

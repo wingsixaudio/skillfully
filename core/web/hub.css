@@ -1652,3 +1652,194 @@ details.more[open] > summary {
     grid-column: 1 / -1;
   }
 }
+
+/* The log: one line to an entry, newest first, a day under its date. A line opens to show the entry itself. */
+.log-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+.log-kinds,
+.log-only {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.log-kinds button.chip,
+.log-only button.chip {
+  margin: 0;
+}
+.log-only {
+  margin-top: 10px;
+}
+.log-only button.chip span {
+  margin-left: 3px;
+  font-size: var(--size-body);
+  line-height: 1;
+}
+.log-bar select {
+  width: 100%;
+}
+.logday {
+  margin: 20px 0 4px;
+  font-size: var(--size-small);
+  font-weight: 600;
+  color: var(--dim);
+}
+.logline {
+  border-top: 1px solid var(--rail);
+}
+.logday + .logline {
+  border-top: 0;
+}
+/* On a phone a line is three short rows: what happened and when, what to, and who. */
+.logline summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title time" "what what" "who who";
+  gap: 2px 12px;
+  align-items: baseline;
+  padding: 10px;
+  margin: 0 -10px;
+  border-radius: 8px;
+  cursor: pointer;
+  list-style: none;
+  transition: background-color .15s;
+}
+.logline summary::-webkit-details-marker {
+  display: none;
+}
+.logline summary:hover,
+.logline[open] summary {
+  background: var(--well);
+}
+.logline time,
+.logbrief time {
+  grid-area: time;
+  font-family: var(--mono);
+  font-size: var(--size-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.logline b {
+  grid-area: title;
+  font-weight: 600;
+}
+/* Trouble is marked where the eye goes down the page: the words that say what happened. */
+.logline.bad b,
+.logbrief.bad b {
+  color: var(--bad);
+}
+.logline .log-what {
+  grid-area: what;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+.logline .log-detail,
+.logline .log-who {
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+.logline .log-who {
+  grid-area: who;
+  font-size: var(--size-small);
+}
+.logline .log-who:empty,
+.logline .log-what:empty {
+  display: none;
+}
+.logbody {
+  padding: 10px 0 16px;
+}
+.logbody dl {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 10px;
+  font-size: var(--size-small);
+}
+.logbody dl div {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 10px;
+}
+.logbody dt {
+  color: var(--dim);
+}
+.logbody dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.logbody pre {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 340px;
+  overflow: auto;
+  font: var(--size-small)/1.55 var(--mono);
+  tab-size: 2;
+  background: var(--well);
+  border: 1px solid var(--rail);
+  border-radius: 8px;
+}
+#logOlder {
+  margin-top: 14px;
+}
+#logNone {
+  margin: 16px 0 0;
+}
+/* The last few lines, on Home. */
+a.line.logbrief {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title time" "what what";
+  gap: 2px 12px;
+}
+.logbrief b {
+  grid-area: title;
+  font-weight: 600;
+}
+.logbrief .log-what {
+  grid-area: what;
+  min-width: 0;
+  color: var(--dim);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.more-link {
+  margin: 12px 0 0;
+}
+/* What just happened is read across, so on a wide page it takes the row under the other cards. */
+@media (min-width: 1100px) {
+  .place[data-place=""] > #homeLog {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 700px) {
+  .log-bar select {
+    width: auto;
+    min-width: 180px;
+  }
+  /* At a desk a line is one row: when, what happened, what to, and who at the far end. */
+  .logline summary {
+    grid-template-columns: 92px minmax(150px, 210px) minmax(0, 1fr) minmax(0, auto);
+    grid-template-areas: "time title what who";
+    gap: 4px 14px;
+    padding: 9px 10px;
+  }
+  .logline .log-who {
+    text-align: right;
+    max-width: 240px;
+  }
+  .logbody {
+    padding-left: 106px;
+  }
+  a.line.logbrief {
+    grid-template-columns: minmax(130px, 200px) minmax(0, 1fr) auto;
+    grid-template-areas: "title what time";
+  }
+}

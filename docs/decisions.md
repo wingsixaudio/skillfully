@@ -1241,6 +1241,23 @@ usual case, and it is exactly what turning something down and bringing it back d
 fade ends, its steps are still known as the hub's own to whatever fades that value next. A person's hand still
 ends a fade at once. The test has the simulated board answer slowly, and fails without this.
 
+**A superuser can read the log on a page.** Everything is in the log, and until now the only ways to read it
+were to ask the agent or to type an address that answers in JSON. The first person to run a real board asked
+where the log was. It is at `/admin/log`: part of Home, which shows the last six lines and the way to the
+rest. Each entry is one line in words, newest first, a day under its date: what happened, to what, who asked
+and through what, and the heart of it, which is the change made or the reason it was not. A line opens to the
+entry itself, whole, so the words can always be checked against what was written. The words are made in the
+hub (`core/log_view.ts`) from the names it already has for devices, values, people, rules and screens. The
+kinds of entry people meet most are named there. Any other kind is said from its own type, so an entry added
+to the hub later is still shown, and none is hidden for want of a name. It narrows to changes, problems,
+automations, devices, people or the agent, to one device, to one automation with what that automation did, and
+to one request. The address says what is shown, so a device's page and each automation link straight to their
+own part of it. A request is one line, what became of it: the line that only says it was asked is shown with
+the rest of its own request and nowhere else. It reads a page of fifty at a time, the newest thousand from
+memory and the rest from the disk, and never more than twenty thousand entries for one page. It keeps itself
+current while it is looked at, and a line someone has open stays open. Nothing here writes to the log or takes
+anything out of it. Not built: searching the log for words, and choosing a date.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

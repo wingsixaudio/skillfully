@@ -279,6 +279,8 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
     taken,
     themes,
     updates,
+    log,
+    capabilities,
   });
 
   const publicRule = (superuser: boolean) => {
