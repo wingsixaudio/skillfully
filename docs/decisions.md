@@ -1093,6 +1093,14 @@ say, and a meter's definition has no place for it yet. There is a canvas of inpu
 offered when a device says it has them. Not done: that place in the definition. The real-browser test sees a
 meter move and fall. That it empties when readings stop was checked by hand.
 
+**The agent is told a device has meters.** The agent learned what a device has from what the hub holds of it,
+and the hub holds nothing of a meter. On the first real board, asked to build a screen, it said the hub does
+not receive the board's meters, which was wrong: it could not see them. Its list of devices now names a
+device's meters apart from its values, from what the device says it sends: what each measures, its unit and
+range, and how many. It is told with them that none is kept, so it cannot say what one reads right now, and
+that a screen can show one by its name. Not done: a way for the agent to learn what a meter has been reading,
+which is the summary by the minute still to be built.
+
 **The hub reads and writes files through `node:fs`.** The people who make Deno have said its development ends
 about a year after October 2026, so the hub has to be able to leave it. Leaving in one step would mean
 changing the web server, the way drivers are started and held to their limits, and every file call at once,
