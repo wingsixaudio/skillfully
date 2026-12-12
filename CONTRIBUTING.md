@@ -228,7 +228,7 @@ Nobody pushes to `main`, including the maintainers. Every change is a pull reque
 3. The checks run on it by themselves, on machines you do not control:
    - formatting and lint
    - every plugin through the hub's own checker
-   - every test, on Linux and macOS (Windows is run and reported, and does not yet block)
+   - every test, on Linux, macOS and Windows
    - every driver against the contract
    - a real browser, Chrome and WebKit, that sets up a hub from nothing and then has a screen try every way
      out of its sandbox
