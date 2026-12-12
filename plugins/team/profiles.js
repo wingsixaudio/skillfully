@@ -33,7 +33,9 @@
     strip: "Mute and fader",
     bus: "Sends",
     ears: "Sends into the ears",
-    preamp: "Preamp",
+    // Said as what it is. A board has a group of its own it calls "preamp", which is something else: trim and
+    // low cut. The two sat one above the other under the same word.
+    preamp: "Gain and phantom power",
     "bus-strip": "Mute and fader",
   };
   /** Where a setting can be, in the order they are shown: an input, a bus they hear, another section. */

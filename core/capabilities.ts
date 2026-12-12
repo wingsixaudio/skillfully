@@ -298,9 +298,9 @@ export class Capabilities {
       // written for a later version of the definition. Said as that, since "update the hub" is what helps.
       const unknown = Object.keys(options ?? {}).filter((o) => !cap.knows(o));
       if (unknown.length) {
-        return `it needs a newer version of Skillfully: its "${name}" capability uses "${
-          unknown[0]
-        }", which this hub's definition of "${name}" does not have`;
+        // What to do comes before the detail: the detail is for whoever wrote the plugin.
+        return `it needs a newer version of Skillfully. Update Skillfully in Settings, then try again. ` +
+          `Detail: "${name}" uses "${unknown[0]}", which this version does not have`;
       }
       const problem = cap.optionsProblem(options);
       if (problem) return `its "${name}" capability does not fit the definition: ${problem}`;
