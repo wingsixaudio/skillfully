@@ -18,11 +18,6 @@ const STILL: Record<string, string> = {
   "Deno.Command": "node:child_process, once a driver's limits do not come from this runtime's flags",
   "Deno.ChildProcess": "node:child_process",
   "Deno.execPath": "node:process, with the two above",
-  // The web server and the connections screens and drivers keep open.
-  "Deno.serve": "node:http",
-  "Deno.HttpServer": "node:http",
-  "Deno.NetAddr": "node:http",
-  "Deno.upgradeWebSocket": "a WebSocket server that is not this runtime's",
   // Which version of the runtime this is, for an update that needs a newer one. It changes when the
   // runtime does.
   "Deno.version": "the next runtime's own version",

@@ -17,6 +17,7 @@ import {
 } from "../contract/mod.ts";
 import { fromFileUrl, here, realPath, toFileUrl } from "./paths.ts";
 import { runtimeOf } from "./runtimes.ts";
+import { OPEN, serve, type Server, type Socket, upgrade } from "./serve.ts";
 
 export async function loadManifest(dir: string): Promise<Manifest> {
   let raw: unknown;
@@ -255,38 +256,48 @@ const MAX_MESSAGE_CHARS = 8_000_000;
 
 /** The one door. Plugins connect here and nowhere else; phones never do. */
 export class PluginGateway {
-  readonly port: number;
-  #server: Deno.HttpServer<Deno.NetAddr>;
-  #expected = new Map<string, (r: { socket: WebSocket; hello: Hello }) => void>();
+  #expected = new Map<string, (r: { socket: Socket; hello: Hello }) => void>();
 
-  constructor() {
-    this.#server = Deno.serve({ hostname: "127.0.0.1", port: 0, onListen: () => {} }, (req) => {
-      if (new URL(req.url).pathname !== "/plugin" || req.headers.get("upgrade") !== "websocket") {
+  private constructor(readonly port: number, private server: Server) {}
+
+  /** Open the door, on a port of this computer's choosing that only this computer can reach. */
+  static async open(): Promise<PluginGateway> {
+    // The door is made before the server is, so the server's handler has something to hand sockets to.
+    let gateway: PluginGateway | undefined;
+    const server = await serve({ hostname: "127.0.0.1", port: 0 }, (req) => {
+      if (new URL(req.url).pathname !== "/plugin" || req.headers.get("upgrade") !== "websocket" || !gateway) {
         return new Response("not found", { status: 404 });
       }
-      const { socket, response } = Deno.upgradeWebSocket(req);
-      const timer = setTimeout(() => socket.close(4408, "no hello"), 3000);
-      socket.onmessage = (e) => {
-        clearTimeout(timer);
-        socket.onmessage = null;
-        let parsed: unknown;
-        try {
-          parsed = JSON.parse(e.data);
-        } catch {
-          return socket.close(4400, "not JSON");
-        }
-        const hello = checkMessage<Hello>(parsed, ["hello"]);
-        const claim = hello.ok ? this.#expected.get(hello.value.token) : undefined;
-        if (!hello.ok || !claim) return socket.close(4401, "hello refused");
-        this.#expected.delete(hello.value.token);
-        claim({ socket, hello: hello.value });
-      };
+      const { socket, response } = upgrade(req);
+      gateway.#greet(socket);
       return response;
     });
-    this.port = this.#server.addr.port;
+    return gateway = new PluginGateway(server.port, server);
   }
 
-  expect(token: string, timeoutMs: number): Promise<{ socket: WebSocket; hello: Hello }> {
+  /** Wait for the first thing a new connection says. It has to be the hello of a plugin that is expected. */
+  #greet(socket: Socket): void {
+    const timer = setTimeout(() => socket.close(4408, "no hello"), 3000);
+    socket.onclose = () => clearTimeout(timer);
+    socket.onmessage = (e) => {
+      clearTimeout(timer);
+      socket.onmessage = null;
+      socket.onclose = null;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(e.data as string);
+      } catch {
+        return socket.close(4400, "not JSON");
+      }
+      const hello = checkMessage<Hello>(parsed, ["hello"]);
+      const claim = hello.ok ? this.#expected.get(hello.value.token) : undefined;
+      if (!hello.ok || !claim) return socket.close(4401, "hello refused");
+      this.#expected.delete(hello.value.token);
+      claim({ socket, hello: hello.value });
+    };
+  }
+
+  expect(token: string, timeoutMs: number): Promise<{ socket: Socket; hello: Hello }> {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.#expected.delete(token);
@@ -304,7 +315,7 @@ export class PluginGateway {
   }
 
   async close(): Promise<void> {
-    await this.#server.shutdown();
+    await this.server.close();
   }
 }
 
@@ -316,14 +327,14 @@ export interface ProcessEvents {
 
 export class PluginProcess {
   #child: Deno.ChildProcess;
-  #socket: WebSocket;
+  #socket: Socket;
   #stopping = false;
   readonly exited: Promise<void>;
   readonly pid: number;
 
   private constructor(
     child: Deno.ChildProcess,
-    socket: WebSocket,
+    socket: Socket,
     readonly hello: Hello,
     events: ProcessEvents,
     stderr: { done: Promise<void>; text: () => string },
@@ -400,7 +411,7 @@ export class PluginProcess {
         `${manifest.id} stopped before saying hello (exit ${s.code}): ${stderr.trim().slice(-600)}`,
       );
     });
-    let link: { socket: WebSocket; hello: Hello };
+    let link: { socket: Socket; hello: Hello };
     try {
       link = await Promise.race([gateway.expect(token, opts.helloTimeoutMs ?? 10000), early]);
     } catch (err) {
@@ -442,7 +453,7 @@ export class PluginProcess {
     if (!checked.ok) {
       throw new Error(`the hub tried to send a message outside the contract: ${checked.problem}`);
     }
-    if (this.#socket.readyState !== WebSocket.OPEN) return false;
+    if (this.#socket.readyState !== OPEN) return false;
     this.#socket.send(JSON.stringify(m));
     return true;
   }

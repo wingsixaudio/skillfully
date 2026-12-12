@@ -1137,6 +1137,41 @@ Not decided by this: when a driver can also be a WebAssembly component, which ca
 it and needs nothing from the operating system. The box does not wait for it. And not done: any of the above.
 This entry is the plan the remaining steps are held to.
 
+**The web server is `node:http`, and the WebSocket protocol is the hub's own.** The second step off the
+runtime. `core/serve.ts` is now the one place the hub meets a server: a request comes in as the web's own
+Request, an answer goes out as its Response, and a connection that stays open is a small Socket with the six
+things the hub ever did with one. The same file was run by Node itself, unchanged, as a check that it is tied
+to no runtime.
+
+No runtime the hub could run on has a WebSocket server the others share. The library everyone uses for one was
+tried first and taken out again. As it loads it reads two settings from the program's surroundings, and a hub
+is started by a small program that is not itself updated, with a fixed list of what the hub may read there. A
+hub that used the library could not be started by a launcher already installed, and the tests that update an
+installed hub said so. So the protocol is in `core/websocket.ts`: the handshake, and frames in and out, with
+no compression and nothing on top. It has not changed since 2011. It is tested a byte at a time, on its own,
+and against this runtime's own client and against bytes no real client would send.
+
+Four things the old server did without being asked are now written down and tested, because the hub leaned on
+each of them. What a connection hears is handed over one message at a time, each in a turn of its own: three
+messages that arrive together used to be dealt with one after another, and a test of the agent failed when
+they were not. A connection whose other end has gone quiet is asked every half minute whether it is there, and
+closed when it does not answer. A request whose host could be read as somewhere else, or as part of a path, is
+refused before the hub sees it. And stopping the hub tells every open connection that it is going.
+
+Measured once each way with the load tool, the hub is no slower on it. Not done: holding back what is sent to
+a screen too slow to take it, which the old server did not do either, and running the protocol's public test
+suite against it. What the hub still uses of its runtime alone is starting a driver, asking which version the
+runtime is, and one scratch folder.
+
+**A team never edits a file or sets a variable to run the hub.** The project's owner set this on December 12,
+2026: every permission and every setting is asked for and given on a screen, and if that takes a small program
+beside the hub to hold what the operating system wants held, then there is one. It is already how the hub
+works: what a driver may reach is approved on its device's page, a device's secrets are typed there, and the
+program that starts the hub is given no settings by the team. It rules out, for what is still to be built, a
+certificate dropped in a folder, a service installed by hand, and a box for a driver that somebody has to set
+up. What is chosen today by whatever starts the hub, and not yet on a screen, is the port it listens on and
+whether other computers on the network can reach it.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

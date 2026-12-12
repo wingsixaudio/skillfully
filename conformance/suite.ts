@@ -96,7 +96,7 @@ export async function runConformance(dir: string, opts: ConformanceOptions = {})
     }
   };
 
-  const gateway = new PluginGateway();
+  const gateway = await PluginGateway.open();
   let proc: PluginProcess;
   try {
     proc = await PluginProcess.start({

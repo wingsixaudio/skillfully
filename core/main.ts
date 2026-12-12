@@ -129,8 +129,9 @@ if (hub.accounts.claimCode && !home) {
 // address to open, and the code its first owner needs, which nobody is watching a terminal to read.
 const status = home ? `${home}/status.json` : null;
 if (status) {
+  // Written beside it and moved into place, so whoever reads it never finds it half written.
   await fs.writeFile(
-    status,
+    `${status}.part`,
     JSON.stringify({
       pid: process.pid,
       port: hub.port,
@@ -141,6 +142,7 @@ if (status) {
     }) + "\n",
     { mode: 0o600 },
   );
+  await fs.rename(`${status}.part`, status);
 }
 
 async function leave(code: number) {

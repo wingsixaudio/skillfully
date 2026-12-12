@@ -32,6 +32,7 @@ import { adminPage, authPage, fontFile, notePage, pageFile, pagePolicy, shellPag
 import { realPath } from "./paths.ts";
 import { inspectPlugin } from "./plugins.ts";
 import { PluginGateway } from "./process.ts";
+import { serve } from "./serve.ts";
 import { Registry } from "./registry.ts";
 import { type Screen, Screens } from "./screens.ts";
 import { bringToShape } from "./shape.ts";
@@ -129,7 +130,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
   const accounts = new Accounts(db, log);
   const approvals = new Approvals(db, log);
   const capabilities = await Capabilities.load(opts.capabilitiesDir ?? CAPABILITIES_DIR);
-  const gateway = new PluginGateway();
+  const gateway = await PluginGateway.open();
   const skills = new Map<string, { manifest: SkillManifest; dir: string }>();
 
   if (shaped.from !== shaped.to) {
@@ -312,9 +313,9 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
     ],
   });
 
-  const server = Deno.serve(
-    { hostname: opts.hostname ?? "127.0.0.1", port: opts.port ?? 0, onListen: () => {} },
-    async (req, info) => {
+  const server = await serve(
+    { hostname: opts.hostname ?? "127.0.0.1", port: opts.port ?? 0 },
+    async (req, sender) => {
       const url = new URL(req.url);
       const origin = `${url.protocol}//${url.host}`;
       const secure = url.protocol === "https:";
@@ -336,7 +337,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
             "cache-control": "no-store",
           },
         });
-      const from = info.remoteAddr.hostname;
+      const from = sender.address;
 
       // --- A screen's connection, opened by the hub's shell page on the screen's behalf ---
       if (path === "/ws") {
@@ -527,7 +528,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
   );
 
   return {
-    port: server.addr.port,
+    port: server.port,
     log,
     accounts,
     agent,
@@ -556,7 +557,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
       await devices.stop();
       await config.settled();
       await hubDevice.settled();
-      await server.shutdown();
+      await server.close();
       await gateway.close();
       if (!dataDir && runDir) await fs.rm(runDir, { recursive: true }).catch(() => {});
       log.append({ type: "skillfully.hub.stopped", source: "core" });
