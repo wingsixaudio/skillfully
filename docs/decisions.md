@@ -1163,6 +1163,18 @@ a screen too slow to take it, which the old server did not do either, and runnin
 suite against it. What the hub still uses of its runtime alone is starting a driver, asking which version the
 runtime is, and one scratch folder.
 
+**The hub starts programs in one place, which already works the other way under Node.** `core/run.ts` is now
+the only file in the hub that starts a program: a driver, and the few small tools the hub leans on. A test
+fails if anything else does. The plan was to put it on `node:child_process` and be done. On the runtime the
+hub has today that cannot be used: each time it starts a program it reads a setting from the hub's
+surroundings that an installed launcher does not let the hub read, the same wall the WebSocket library hit. So
+the file starts programs this runtime's own way while it is on this runtime, and the Node way otherwise, and
+both are held to the same promises. The Node way is not left as untested code for the day of the move: a new
+check, `tests/node_test.ts`, runs the files that have already moved under Node itself, unchanged, where Node
+is on the computer. Today that is the web server, its open connections and starting programs. Each file that
+moves is added to it. Not done: the launcher, which stands alone and is replaced whole when the runtime is.
+What a driver is started with is still this runtime's flags.
+
 **A team never edits a file or sets a variable to run the hub.** The project's owner set this on December 12,
 2026: every permission and every setting is asked for and given on a screen, and if that takes a small program
 beside the hub to hold what the operating system wants held, then there is one. It is already how the hub

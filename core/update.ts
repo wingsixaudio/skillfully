@@ -19,6 +19,7 @@
 
 import * as fs from "node:fs/promises";
 import type { Log } from "./log.ts";
+import { run } from "./run.ts";
 import { verify } from "./signing.ts";
 
 /**
@@ -278,12 +279,7 @@ export class Updates {
       await fs.mkdir(part, { recursive: true });
       const file = `${part}.tgz`;
       await fs.writeFile(file, pack);
-      const tar = await new Deno.Command("tar", {
-        args: ["-xzf", file, "-C", part],
-        stdout: "null",
-        stderr: "piped",
-      })
-        .output();
+      const tar = await run("tar", ["-xzf", file, "-C", part], { stderr: "kept" });
       await fs.rm(file).catch(() => {});
       const inside = tar.success
         ? await fs.readFile(`${part}/bundle.json`, "utf8").then(JSON.parse).catch(() => null)

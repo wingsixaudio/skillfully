@@ -13,17 +13,24 @@ import { assertEquals } from "./assert.ts";
 const FOLDERS = ["core", "launcher", "conformance"];
 
 const STILL: Record<string, string> = {
-  // Starting a driver. The flags a driver is started with are this runtime's, so this moves with the
-  // sandbox, and with it where the runtime's own program is.
-  "Deno.Command": "node:child_process, once a driver's limits do not come from this runtime's flags",
-  "Deno.ChildProcess": "node:child_process",
-  "Deno.execPath": "node:process, with the two above",
+  // Starting a program. Kept to core/run.ts, which says why, and to the launcher, which stands alone and
+  // is replaced whole when the runtime is.
+  "Deno.Command": "gone with this runtime: core/run.ts already starts programs the other way under Node",
+  "Deno.ChildProcess": "gone with this runtime",
+  "Deno.execPath": "gone with the launcher",
   // Which version of the runtime this is, for an update that needs a newer one. It changes when the
   // runtime does.
   "Deno.version": "the next runtime's own version",
   // The one file call left. Finding the system's scratch folder any other way asks for a permission the
   // hub is not started with.
   "Deno.makeTempDir": "node:fs, once the hub's own permissions are not this runtime's flags",
+};
+
+/** Names that may be used in these files and in no others. */
+const KEPT_TO: Record<string, string[]> = {
+  "Deno.Command": ["core/run.ts", "launcher/launch.ts"],
+  "Deno.ChildProcess": ["core/run.ts"],
+  "Deno.execPath": ["launcher/launch.ts"],
 };
 
 async function sources(dir: string): Promise<string[]> {
@@ -39,14 +46,20 @@ async function sources(dir: string): Promise<string[]> {
 Deno.test("the hub uses nothing of its runtime alone but what is on the list", async () => {
   const root = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
   const used = new Map<string, string>();
+  const strayed: string[] = [];
   for (const folder of FOLDERS) {
     for (const path of await sources(`${root}${folder}`)) {
       const text = await fs.readFile(path, "utf8");
+      const where = path.slice(root.length).replaceAll("\\", "/");
       for (const [name] of text.matchAll(/\bDeno\.[A-Za-z]+/g)) {
-        if (!used.has(name)) used.set(name, path.slice(root.length));
+        if (!used.has(name)) used.set(name, where);
+        if (KEPT_TO[name] && !KEPT_TO[name].includes(where) && !strayed.includes(`${name} in ${where}`)) {
+          strayed.push(`${name} in ${where}`);
+        }
       }
     }
   }
+  assertEquals(strayed, [], "a program is started through core/run.ts, and nowhere else");
   // Where a new one was found, so it is quick to look at.
   const added = [...used].filter(([name]) => !(name in STILL)).map(([name, where]) => `${name} in ${where}`);
   assertEquals(added, [], "use node: or a web standard instead, which every runtime has");

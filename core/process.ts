@@ -17,6 +17,7 @@ import {
 } from "../contract/mod.ts";
 import { fromFileUrl, here, realPath, toFileUrl } from "./paths.ts";
 import { runtimeOf } from "./runtimes.ts";
+import { ownProgram, run, type Running, start } from "./run.ts";
 import { OPEN, serve, type Server, type Socket, upgrade } from "./serve.ts";
 
 export async function loadManifest(dir: string): Promise<Manifest> {
@@ -155,21 +156,15 @@ export async function inspectImports(dir: string, manifest: DriverManifest): Pro
   hubProvidedReal ??= await Promise.all(
     HUB_PROVIDED.map(async (p) => (await realPath(p)) + (p.endsWith("/") ? "/" : "")),
   );
-  const out = await new Deno.Command(Deno.execPath(), {
-    args: [
-      "info",
-      "--json",
-      "--no-config",
-      "--no-lock",
-      "--no-remote",
-      "--no-npm",
-      toFileUrl(`${dir}/${manifest.entry}`),
-    ],
-    clearEnv: true,
-    env: childEnv(),
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
+  const out = await run(ownProgram(), [
+    "info",
+    "--json",
+    "--no-config",
+    "--no-lock",
+    "--no-remote",
+    "--no-npm",
+    toFileUrl(`${dir}/${manifest.entry}`),
+  ], { only: true, env: childEnv(), stdout: "kept", stderr: "kept" });
   if (!out.success) {
     const why = new TextDecoder().decode(out.stderr).trim().slice(-400);
     throw new Error(`${manifest.id}: its imports could not be read: ${why}`);
@@ -214,11 +209,7 @@ export async function usageOf(pid: number): Promise<Usage | null> {
     if (process.platform === "linux") {
       // Read through a small helper program: the runtime will not let the hub open /proc
       // itself without being given every permission there is.
-      const out = await new Deno.Command("cat", {
-        args: [`/proc/${pid}/statm`, `/proc/${pid}/stat`],
-        stdout: "piped",
-        stderr: "null",
-      }).output();
+      const out = await run("cat", [`/proc/${pid}/statm`, `/proc/${pid}/stat`], { stdout: "kept" });
       if (!out.success) return null;
       const [statm, stat] = new TextDecoder().decode(out.stdout).split("\n");
       const pages = Number(statm.split(" ")[1]);
@@ -244,11 +235,7 @@ export function parsePs(text: string): Usage | null {
 /** The same reading through `ps`, for systems without /proc (macOS, the BSDs). */
 export async function usageViaPs(pid: number): Promise<Usage | null> {
   // Each column gets its own -o. On macOS a header given with "=" swallows the rest of the argument.
-  const out = await new Deno.Command("ps", {
-    args: ["-o", "rss=", "-o", "time=", "-p", String(pid)],
-    stdout: "piped",
-    stderr: "null",
-  }).output();
+  const out = await run("ps", ["-o", "rss=", "-o", "time=", "-p", String(pid)], { stdout: "kept" });
   return out.success ? parsePs(new TextDecoder().decode(out.stdout)) : null;
 }
 
@@ -326,14 +313,14 @@ export interface ProcessEvents {
 }
 
 export class PluginProcess {
-  #child: Deno.ChildProcess;
+  #child: Running;
   #socket: Socket;
   #stopping = false;
   readonly exited: Promise<void>;
   readonly pid: number;
 
   private constructor(
-    child: Deno.ChildProcess,
+    child: Running,
     socket: Socket,
     readonly hello: Hello,
     events: ProcessEvents,
@@ -358,7 +345,7 @@ export class PluginProcess {
       if (checked.ok) events.onMessage(checked.value);
       else events.onInvalid(checked.problem);
     };
-    this.exited = child.status.then(async (s) => {
+    this.exited = child.ended.then(async (s) => {
       await stderr.done;
       try {
         socket.close();
@@ -390,22 +377,19 @@ export class PluginProcess {
     }
     const token = crypto.randomUUID();
     const args = denoArgs(manifest, opts.dir, opts, gateway.port, token);
-    const child = new Deno.Command(Deno.execPath(), {
-      args,
-      clearEnv: true, // the plugin inherits nothing from the hub's environment
+    const child = start(ownProgram(), args, {
+      only: true, // the plugin inherits nothing from the hub's environment
       env: childEnv(opts.audit ? { DENO_AUDIT_PERMISSIONS: opts.audit } : {}),
-      stdin: "null",
-      stdout: "null",
-      stderr: "piped",
-    }).spawn();
+      stderr: "kept",
+    });
 
     let stderr = "";
     const pump = (async () => {
       const dec = new TextDecoder();
-      for await (const chunk of child.stderr) stderr = (stderr + dec.decode(chunk)).slice(-4000);
+      for await (const chunk of child.errors) stderr = (stderr + dec.decode(chunk)).slice(-4000);
     })();
 
-    const early = child.status.then(async (s) => {
+    const early = child.ended.then(async (s) => {
       await pump;
       throw new Error(
         `${manifest.id} stopped before saying hello (exit ${s.code}): ${stderr.trim().slice(-600)}`,
@@ -416,10 +400,8 @@ export class PluginProcess {
       link = await Promise.race([gateway.expect(token, opts.helloTimeoutMs ?? 10000), early]);
     } catch (err) {
       gateway.forget(token);
-      try {
-        child.kill("SIGKILL");
-      } catch { /* already gone */ }
-      await child.status;
+      child.kill("SIGKILL");
+      await child.ended;
       throw err;
     }
     early.catch(() => {}); // from here on, exits are reported through onExit
@@ -427,7 +409,7 @@ export class PluginProcess {
     if (link.hello.id !== manifest.id || link.hello.version !== manifest.version) {
       link.socket.close(4403, "identity does not match the manifest");
       child.kill("SIGKILL");
-      await child.status;
+      await child.ended;
       throw new Error(
         `${manifest.id}: said hello as ${link.hello.id}@${link.hello.version}, but its manifest says ${manifest.id}@${manifest.version}`,
       );
