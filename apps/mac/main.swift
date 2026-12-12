@@ -245,18 +245,44 @@ final class Hub {
 func stopLeftover() {
   guard let old = json(home.appendingPathComponent("status.json")), let pid = old["pid"] as? Int, pid > 1
   else { return }
+  let command = commandOf(pid)
+  // Only ever a hub of this folder: a number in a file is not reason enough to stop a stranger.
+  guard command.contains("core/main.ts") && command.contains("--home=\(home.path)") else { return }
+  kill(pid_t(pid), SIGTERM)
+  for _ in 0..<50 where kill(pid_t(pid), 0) == 0 { usleep(100_000) }
+  if kill(pid_t(pid), 0) == 0 { kill(pid_t(pid), SIGKILL) }
+}
+
+/// What a running program was started as, or nothing when there is no such program.
+func commandOf(_ pid: Int) -> String {
   let ps = Process()
   ps.executableURL = URL(fileURLWithPath: "/bin/ps")
   ps.arguments = ["-p", String(pid), "-o", "command="]
   let out = Pipe()
   ps.standardOutput = out
-  guard (try? ps.run()) != nil else { return }
+  guard (try? ps.run()) != nil else { return "" }
   ps.waitUntilExit()
-  let command = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-  // Only ever a hub of this folder: a number in a file is not reason enough to stop a stranger.
-  guard command.contains("core/main.ts") && command.contains("--home=\(home.path)") else { return }
+  return String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+}
+
+/// Another copy of this app still open on the same folder: most often the old one, left running when a newer
+/// one was downloaded and opened. Two copies each keep a hub going and each stop the other's, and whichever
+/// answers the browser is a matter of luck. So there is one. The copy already open is asked to quit the way
+/// the Mac asks an app to, which stops its hub first, and this one waits for it to go before it starts.
+func quitOtherCopy() {
+  let mine = Int(ProcessInfo.processInfo.processIdentifier)
+  defer {
+    try? fm.createDirectory(at: home, withIntermediateDirectories: true)
+    write("app.pid", String(mine))
+  }
+  guard let pid = Int(read("app.pid").trimmingCharacters(in: .whitespacesAndNewlines)), pid > 1, pid != mine,
+    kill(pid_t(pid), 0) == 0
+  else { return }
+  // Only ever a copy of this app: a number in a file is not reason enough to stop a stranger.
+  let name = URL(fileURLWithPath: args[0]).lastPathComponent
+  guard commandOf(pid).contains("/Contents/MacOS/\(name)") else { return }
   kill(pid_t(pid), SIGTERM)
-  for _ in 0..<50 where kill(pid_t(pid), 0) == 0 { usleep(100_000) }
+  for _ in 0..<200 where kill(pid_t(pid), 0) == 0 { usleep(100_000) }
   if kill(pid_t(pid), 0) == 0 { kill(pid_t(pid), SIGKILL) }
 }
 
@@ -367,6 +393,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   var login: NSButton!
 
   func applicationDidFinishLaunching(_ note: Notification) {
+    quitOtherCopy()
     installBundled()
     stopLeftover()
 

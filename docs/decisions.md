@@ -1258,6 +1258,22 @@ memory and the rest from the disk, and never more than twenty thousand entries f
 current while it is looked at, and a line someone has open stays open. Nothing here writes to the log or takes
 anything out of it. Not built: searching the log for words, and choosing a date.
 
+**Three things the first day with a real board tripped on.** None is new work. Each is a place where the hub
+knew what was wrong and did not say it, or let two things stand where there should be one.
+
+- _Two copies of the Mac app._ A newer copy was downloaded and opened with the old one still running. Each
+  kept a hub going and stopped the other's, and the page in the browser was answered by whichever was up. The
+  app now keeps its own process number in its folder. A copy that starts while another is open on the same
+  folder asks that one to quit, the way the Mac asks, which stops its hub first, and waits for it to go. It
+  checks that the number is a copy of this app before it asks. A check on GitHub's Mac opens the app twice and
+  holds that there is one app and one hub afterwards.
+- _"It needs a newer version of Skillfully."_ A driver written for a later hub was refused with the reason
+  first and nothing to do about it. It now says to update Skillfully in Settings and try again, and the detail
+  comes after.
+- _"Preamp" twice._ A profile's settings are grouped, and the hub's group for a preamp's gain and phantom
+  power sat above a group a board calls "preamp" itself, which is trim and low cut. The hub's group is now
+  called what it holds: "Gain and phantom power".
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

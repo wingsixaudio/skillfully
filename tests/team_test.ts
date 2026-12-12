@@ -90,7 +90,7 @@ Deno.test("what a board reports is read under names that say whose it is, by pla
   type Place = { where: string; at: number; from: number; groups: Group[] };
   const shown: Place[] = T.sections(both, { inputs: [9, 1], ears: [2] });
   assertEquals(shown.map((p) => [p.where, p.at, p.from, p.groups.map((g) => g.title).join("|")]), [
-    ["in", 1, 9, "Mute and fader|Sends|Sends into the ears|Preamp|eq|send|strip"],
+    ["in", 1, 9, "Mute and fader|Sends|Sends into the ears|Gain and phantom power|eq|send|strip"],
     ["in", 2, 1, "Mute and fader|Sends|Sends into the ears"],
     ["ear", 1, 2, "From the other inputs"],
   ]);
@@ -114,7 +114,7 @@ Deno.test("what a board reports is read under names that say whose it is, by pla
       ["strip", "Mute and fader", 3],
       ["bus", "Sends", 2],
       ["ears", "Sends into the ears", 5],
-      ["preamp", "Preamp", 2],
+      ["preamp", "Gain and phantom power", 2],
       ["own/eq", "eq", 3],
       ["own/send", "send", 1],
       ["own/strip", "strip", 1],

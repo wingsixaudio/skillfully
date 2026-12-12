@@ -38,6 +38,9 @@ does opening Skillfully again.
 Quitting stops the hub. If the app is ever forced to quit, the hub stops with it, so there is never a hub
 running with nothing to stop it. If the hub stops by itself, the app starts it again.
 
+Opening a second copy of the app, most often a newer one just downloaded while the old one is still open,
+makes the copy already open quit first. There is one app and one hub, and it is the one just opened.
+
 Nothing has to be installed first. The app carries what the hub runs on and one version of the hub, so it
 starts with no internet.
 

@@ -1932,10 +1932,10 @@ async def main():
             check("inputs are picked by number, each with its name, and the button says what will be read", await tf.locator("#makeInputs button").count() == 48 and "Input 3" in await tf.locator("#makeInputs button[data-n='3']").inner_text() and await tf.locator("#makeEars button").count() == 16 and await tf.locator("#makeRead").inner_text() == "Read input 3")
             groups = [t.strip() for t in await tf.locator("#makeGroups label").all_inner_texts()]
             checked = await tf.locator("#makeGroups input:checked").evaluate_all("els => els.map(e => e.value)")
-            check("the groups offered are the ones the board has for that input, its own under its own names", groups == ["Mute and fader (2)", "Sends (48)", "Preamp (2)", "dynamics (2)", "eq (3)", "strip (1)"], str(groups))
+            check("the groups offered are the ones the board has for that input, its own under its own names", groups == ["Mute and fader (2)", "Sends (48)", "Gain and phantom power (2)", "dynamics (2)", "eq (3)", "strip (1)"], str(groups))
             check("how a channel sounds is kept unless unchecked; its level and its preamp only when asked for", checked == ["own/dynamics", "own/eq", "own/strip"], str(checked))
             await tf.locator("#makeGroups label", has_text="Mute and fader").locator("input").check()
-            await tf.locator("#makeGroups label", has_text="Preamp").locator("input").check()
+            await tf.locator("#makeGroups label", has_text="Gain and phantom power").locator("input").check()
             await tf.locator("#makeRead").click()
             await tf.locator("#oneName", has_text="White Schecter").wait_for()
             read = await tf.locator("#oneRead").inner_text()
@@ -2096,7 +2096,7 @@ async def main():
             await tf.locator("#makeRead", has_text="Read 2 inputs and bus 5").wait_for()
             groups = [t.strip() for t in await tf.locator("#makeGroups label").all_inner_texts()]
             checked = await tf.locator("#makeGroups input:checked").evaluate_all("els => els.map(e => e.value)")
-            check("with two inputs and a bus picked, each group is offered once for all of it, the mix among them", groups == ["Mute and fader (4)", "Sends (90)", "Sends into the ears (150)", "Preamp (4)", "dynamics (4)", "eq (6)", "strip (2)", "Bus mute and fader (2)", "Bus dynamics (2)", "Bus eq (3)", "Bus strip (1)"], str(groups))
+            check("with two inputs and a bus picked, each group is offered once for all of it, the mix among them", groups == ["Mute and fader (4)", "Sends (90)", "Sends into the ears (150)", "Gain and phantom power (4)", "dynamics (4)", "eq (6)", "strip (2)", "Bus mute and fader (2)", "Bus dynamics (2)", "Bus eq (3)", "Bus strip (1)"], str(groups))
             check("and the mix in their ears, with how the bus itself is set, is kept unless unchecked", checked == ["ears", "own/dynamics", "own/eq", "own/strip", "bus-own/dynamics", "bus-own/eq", "bus-own/strip"], str(checked))
             if shots: await owner.screenshot(path=f"{shots}/33-team-new-profile.png", full_page=True)
             await tf.locator("#makeRead").click()
