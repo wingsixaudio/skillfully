@@ -144,6 +144,23 @@ Deno.test("the agent answers by looking, and everything it did is on the record 
   assertEquals(holds("console/input/{input}/mute").take_care, undefined);
   assert(listed[0].about.startsWith("A mixing console"));
   assertEquals(listed[0].holds[0].can_be_set, undefined, "a name is read, not set");
+  // Meters are not among what a device holds, since none is kept. They are listed apart, from what the
+  // device says it sends, with what they are: or nobody asking would know the device has any.
+  assertEquals(listed[0].meters.map((m: { meter: string; count: number }) => [m.meter, m.count]), [
+    ["console/input/{input}/meter", 48],
+    ["console/bus/{bus}/meter", 16],
+  ]);
+  const meter = listed[0].meters[0];
+  assertEquals([meter.title, meter.unit, typeof meter.min, typeof meter.max], [
+    "Input meter",
+    "dB",
+    "number",
+    "number",
+  ]);
+  assert(listed[0].about_meters.includes("keeps none") && listed[0].about_meters.includes("read_values"));
+  assertEquals(holds("console/input/{input}/meter"), undefined);
+  // A device with none says nothing of them.
+  assertEquals([listed[1].meters, listed[1].about_meters], [undefined, undefined]);
   // It is told which slots there are and which the person asking has, since a canvas is written with them.
   assert(first.body.system.includes("The slots used on this hub: ears. The person asking has: none set."));
   assertEquals(results(third)[0].read, { device: "sim-console", values: { [NAME_3]: "Input 3" }, more: 0 });

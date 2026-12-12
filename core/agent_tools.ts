@@ -88,7 +88,8 @@ export function toolsFor(l: Looking): Tool[] {
         "kinds of value it holds: what each is, its unit and range where it has one, whether it can be set " +
         "or is a button to press, and how many there are. A kind of value is a name with braces " +
         "around each part that varies, a number or a name" + (eg ? `, such as ${eg.shape}` : "") +
-        ". Start here when you do not know what is connected.",
+        ". Where a device sends meters, they are listed apart: what each measures, its unit and range, and " +
+        "how many there are. Start here when you do not know what is connected.",
       input: { type: "object", properties: {}, additionalProperties: false },
     },
     {
@@ -235,6 +236,12 @@ class Pace {
   }
 }
 
+/** What a model is told about meters, wherever a device has some. */
+const METERS = "Live readings the device sends many times a second. The hub passes them to a screen that " +
+  "is showing them and keeps none, so they are not among the device's values: read_values and find_values " +
+  "do not find them, and you cannot say what one reads right now. A screen can show one by its name, with " +
+  "a number in place of each part in braces.";
+
 /** What kind of value each of a device's values is. It follows from the name alone, so it is worked out once. */
 interface Kind {
   shape: string;
@@ -342,6 +349,26 @@ export async function look(l: Looking, name: string, input: Record<string, unkno
           if (button) tally(button);
         }
       }
+      // Meters are not among what a device holds: they come many times a second and none is kept. So they
+      // are listed from what the device says it sends, or nobody asking would know they are there.
+      const metered = new Map<string, Record<string, unknown> & { count: number }>();
+      for (const m of l.capabilities.metersPromised(h.capabilities)) {
+        if (pace.due()) await pace.rest();
+        if (!see(m.key)) continue;
+        const shape = `${m.key.slice(0, m.key.indexOf("/"))}/${m.def.key}`;
+        const had = metered.get(shape);
+        if (had) had.count++;
+        else {
+          metered.set(shape, {
+            title: m.def.title,
+            ...(m.def.description ? { about: m.def.description.slice(0, 240) } : {}),
+            ...(m.def.unit ? { unit: m.def.unit } : {}),
+            min: m.min,
+            max: m.max,
+            count: 1,
+          });
+        }
+      }
       out.push({
         id: h.id,
         name: h.name,
@@ -355,6 +382,12 @@ export async function look(l: Looking, name: string, input: Record<string, unkno
         hub: h.mode === "act" ? "may change it" : "is only watching it",
         values: count,
         holds: [...held].slice(0, 60).map(([values, about]) => ({ values, ...about })),
+        ...(metered.size
+          ? {
+            meters: [...metered].slice(0, 20).map(([meter, about]) => ({ meter, ...about })),
+            about_meters: METERS,
+          }
+          : {}),
       });
     }
     return {
