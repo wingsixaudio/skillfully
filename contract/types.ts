@@ -142,6 +142,21 @@ export interface ValueDef {
   caution?: string;
 }
 
+/**
+ * What a device is doing right now, as a number that never stops moving: how loud an input is. It is not a
+ * value. A driver reports it in a meters message and never in its state, and the hub keeps none of it.
+ */
+export interface MeterDef {
+  key: string;
+  title: string;
+  description?: string;
+  unit?: string;
+  bounds?: Record<string, string>;
+  min: number | string;
+  max: number | string;
+  when?: string;
+}
+
 export interface CapabilityDef {
   capability: string;
   version: number;
@@ -149,6 +164,7 @@ export interface CapabilityDef {
   description: string;
   options: Record<string, unknown>;
   values: ValueDef[];
+  meters?: MeterDef[];
 }
 
 // --- Messages: driver to hub ---
@@ -164,6 +180,11 @@ export interface State {
   type: "state";
   full: boolean;
   values: Values;
+}
+/** What the device's meters read right now. Shown and never kept. */
+export interface Meters {
+  type: "meters";
+  values: Record<string, number>;
 }
 export interface PluginEvent {
   type: "event";
@@ -208,7 +229,16 @@ export interface Filled {
   type: "filled";
   values: Record<string, Value>;
 }
-export type FromPlugin = Hello | State | PluginEvent | Result | Health | SettingsForm | Keep | Filled;
+export type FromPlugin =
+  | Hello
+  | State
+  | Meters
+  | PluginEvent
+  | Result
+  | Health
+  | SettingsForm
+  | Keep
+  | Filled;
 
 // --- Messages: hub to driver ---
 
@@ -240,6 +270,7 @@ export type ToPlugin = Welcome | Command | Resync | ModeNotice | Shutdown;
 export const FROM_PLUGIN = [
   "hello",
   "state",
+  "meters",
   "event",
   "result",
   "health",

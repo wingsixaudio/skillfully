@@ -43,6 +43,11 @@ export interface PluginLink {
   changed(values: Values): void;
   /** Report everything again, when which values exist has changed. A value left out is gone. */
   replaced(): void;
+  /**
+   * Say what the device's meters read right now. As often as the device does, up to about 20 times a second.
+   * A meter is never part of the state: the hub shows it to whoever is looking and keeps none of it.
+   */
+  meters(values: Record<string, number>): void;
   /** Say what settings this driver takes, when that is only known once it is running. */
   settings(fields: SettingsField[]): void;
   event(name: string, data?: Record<string, unknown>): void;
@@ -133,6 +138,9 @@ export function runPlugin(identity: { id: string; version: string }, handlers: P
     },
     replaced: () => {
       if (started) send({ type: "state", full: true, values: handlers.fullState() });
+    },
+    meters: (values) => {
+      if (started && Object.keys(values).length) send({ type: "meters", values });
     },
     settings: (fields) => send({ type: "settings", fields }),
     keep: (data) => send({ type: "keep", data }),

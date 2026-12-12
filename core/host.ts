@@ -95,6 +95,11 @@ const STRIKES_FORGOTTEN_MS = 10 * 60 * 1000;
 const LOG_BURST = 100;
 const LOG_PER_SECOND = 20;
 const MAX_EVENT_DATA_CHARS = 4000;
+/**
+ * Meters are passed on this often at most, each time with the newest reading of each. A driver may send
+ * them faster. What came in between is gone, which is all a late reading of a meter is worth.
+ */
+const METERS_EVERY_MS = 50;
 /** How a list is named in the log: by how long it is, never by what is in it. */
 const rowCount = (rows: Row[]): string => (rows.length === 1 ? "1 row" : `${rows.length} rows`);
 
@@ -145,6 +150,12 @@ export class PluginHost implements Source {
   #checking = false;
   #readyWaiters: (() => void)[] = [];
   #changeListeners = new Set<(values: Values, cause?: Cause) => void>();
+  #meterListeners = new Set<(values: Record<string, number>) => void>();
+  /** The newest reading of each meter since they were last passed on. Nothing else of a meter is kept. */
+  #meters = new Map<string, number>();
+  #metersDue?: Timer;
+  /** It has been said once, since this start, that it sent meters it does not have. */
+  #metersRefused = false;
   #healthListeners = new Set<() => void>();
 
   constructor(
@@ -218,6 +229,10 @@ export class PluginHost implements Source {
   }
   onHealth(l: () => void): void {
     this.#healthListeners.add(l);
+  }
+  /** What its meters read, the newest of each, a few times a second while it is sending them. */
+  onMeters(l: (values: Record<string, number>) => void): void {
+    this.#meterListeners.add(l);
   }
 
   /** Start the plugin. Never throws for a plugin that fails: it is logged and retried, and the hub carries on. */
@@ -355,6 +370,8 @@ export class PluginHost implements Source {
     switch (m.type) {
       case "state":
         return this.#onState(m.full, m.values);
+      case "meters":
+        return this.#onMeters(m.values);
       case "result":
         return this.#onResult(m.id, m.values, m.errors);
       case "health":
@@ -396,6 +413,45 @@ export class PluginHost implements Source {
           },
         });
     }
+  }
+
+  /**
+   * Meter readings. Each is held to what the driver's capabilities say it has: a reading for a meter it
+   * does not have is dropped, and one outside the meter's range is taken as the nearest end of it. They are
+   * not part of the state, not logged and not kept. The newest of each is passed on a few times a second.
+   */
+  #onMeters(values: Record<string, number>): void {
+    // A driver that has not yet said what it holds has nothing to show.
+    if (this.status !== "running") return;
+    let refused = 0;
+    for (const [key, reading] of Object.entries(values)) {
+      const found = this.vocabulary.meter(this.manifest.capabilities, key);
+      if (!found) {
+        refused++;
+        continue;
+      }
+      this.#meters.set(key, Math.min(found.max, Math.max(found.min, reading)));
+    }
+    if (refused && !this.#metersRefused) {
+      // Said once for each start, not twenty times a second.
+      this.#metersRefused = true;
+      this.#plog({
+        type: "skillfully.plugin.invalid",
+        source: this.#source,
+        data: {
+          problem: "it sent readings for meters that its manifest does not declare; they were ignored",
+        },
+      });
+    }
+    if (this.#meters.size) this.#metersDue ??= setTimeout(() => this.#passMeters(), METERS_EVERY_MS);
+  }
+
+  #passMeters(): void {
+    this.#metersDue = undefined;
+    if (!this.#meters.size || this.status !== "running") return this.#meters.clear();
+    const values = Object.fromEntries(this.#meters);
+    this.#meters.clear();
+    for (const l of this.#meterListeners) l(values);
   }
 
   #onState(full: boolean, values: Values): void {
@@ -787,6 +843,12 @@ export class PluginHost implements Source {
   #become(status: HostStatus): void {
     if (this.status === status) return;
     this.status = status;
+    if (status !== "running") {
+      clearTimeout(this.#metersDue);
+      this.#metersDue = undefined;
+      this.#meters.clear();
+      this.#metersRefused = false;
+    }
     for (const l of this.#healthListeners) l();
   }
 

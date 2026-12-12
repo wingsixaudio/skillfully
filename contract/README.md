@@ -104,6 +104,33 @@ else for it. The definition says only what the value is. What to do with a time 
 screen shows it in the time zone of whoever is looking, a countdown counts to it, a rule runs before or after
 it.
 
+### Meters
+
+A meter is what a device is doing right now: how loud an input is, how hard a compressor is working. It never
+stops moving, and a reading a moment old is worth nothing. So a meter is not a value. A definition lists its
+meters apart from its values:
+
+```json
+"meters": [
+  {
+    "key": "input/{input}/meter",
+    "title": "Input meter",
+    "unit": "dB",
+    "when": "meter",
+    "bounds": { "input": "inputs" },
+    "min": "meter.min",
+    "max": "meter.max"
+  }
+]
+```
+
+- Every meter has a range: `min` and `max`, each a number or the option that holds it.
+- No name may be both a value and a meter.
+- A driver reports its meters in a `meters` message and never in its `state`.
+- The hub keeps none of it. A meter is not logged, is not part of what the device holds, cannot be set, and a
+  rule cannot read it.
+- A screen is sent a meter only while it says it is showing it. See Screen messages.
+
 ## Driver manifest
 
 ```json
@@ -140,15 +167,22 @@ A driver and the hub exchange JSON messages over a local WebSocket.
 
 From the driver:
 
-| Message  | When                                                             | Carries                                                               |
-| -------- | ---------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `hello`  | First, always                                                    | contract version, id, version, and the one-time token the hub gave it |
-| `state`  | After the welcome, on a resync, and whenever the device changes  | `full` (everything, or only what changed) and `values` by key         |
-| `result` | Once for each command                                            | `values` read back from the device, and `errors`                      |
-| `health` | After the welcome, on every change, and at least every 5 seconds | `ok`, `degraded` or `down`, with a reason                             |
-| `event`  | When something happens that is not a value                       | a name and optional data                                              |
-| `keep`   | When it learns something it needs again next time it starts      | `data`, an object of its own, at most 64,000 characters as JSON       |
-| `filled` | When it has filled in some of its own settings                   | `values` by setting id                                                |
+| Message  | When                                                                            | Carries                                                               |
+| -------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `hello`  | First, always                                                                   | contract version, id, version, and the one-time token the hub gave it |
+| `state`  | After the welcome, on a resync, and whenever the device changes                 | `full` (everything, or only what changed) and `values` by key         |
+| `meters` | As often as the device says what its meters read, up to about 20 times a second | `values`: what each meter reads now, by key                           |
+| `result` | Once for each command                                                           | `values` read back from the device, and `errors`                      |
+| `health` | After the welcome, on every change, and at least every 5 seconds                | `ok`, `degraded` or `down`, with a reason                             |
+| `event`  | When something happens that is not a value                                      | a name and optional data                                              |
+| `keep`   | When it learns something it needs again next time it starts                     | `data`, an object of its own, at most 64,000 characters as JSON       |
+| `filled` | When it has filled in some of its own settings                                  | `values` by setting id                                                |
+
+`meters` is for a device's meters, and only for them. Send every meter each time, at the pace the device gives
+them. The hub passes the newest readings on about 20 times a second, to the screens showing them, and drops
+the rest: a driver that sends faster is not ahead, and one that sends slower is fine. A reading outside the
+meter's range is taken as the nearest end of it. A reading for a meter the driver's capabilities do not name
+is dropped, and the log says so once.
 
 A driver stores nothing itself: it cannot write a file. What it can only learn while running, and needs again,
 it asks the hub to keep. The usual case is pairing, where a device hands over something to show next time. The
@@ -206,6 +240,8 @@ From the hub:
 - Gives each driver a budget of log entries (100 at once, 20 a second after that). Past the budget the hub
   records how many entries it left out.
 - Records a change of many values in one message, such as a scene recall, as one log entry.
+- Keeps nothing of a meter. The newest reading of each is passed on at most every 50 milliseconds to the
+  screens that are showing it. It is never logged and never part of what the device holds.
 
 ## Screen manifest
 
@@ -256,17 +292,17 @@ A screen runs in a sandbox and talks to the hub by `postMessage` to the page aro
 
 From the screen:
 
-| Message                                          | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `{ type: "ready" }`                              | The screen has loaded. The hub answers with `hello` and the state.                                                                                                                                                                                                                                                                                                                                                               |
-| `{ type: "set", plugin, key, value, ref }`       | Ask for a value to be set. The person needs an ability that allows writing that key.                                                                                                                                                                                                                                                                                                                                             |
-| `{ type: "set-many", plugin, values, try, ref }` | Ask for many values to be set as one act: `values` is value name to what it should become, up to 1,000. Each is held to the same checks as a `set`, and one that fails does not stop the rest. They go to the device together and share one trace in the log. With `try: true` nothing is sent: the answer says what each would change.                                                                                          |
-| `{ type: "watch", keys }`                        | Say which values the screen is showing: `keys` is device id to a list of value names. A star stands for any one part, and `"**"` alone is everything. It takes the place of any watch before it. The hub answers with a `state` for each device named, `full: true`, holding those values, and from then on sends only changes to them. Asking for a value that is not the person's to see gets nothing. Any screen may send it. |
-| `{ type: "log", limit, ref }`                    | Ask for recent log entries. The person needs an ability that allows `log`, and gets entries about values they can already see.                                                                                                                                                                                                                                                                                                   |
-| `{ type: "docs", ref }`                          | Ask for this screen's documents. The person needs an ability that allows `documents`. A screen that keeps many need not be sent them all: add `names: true` for their names alone, or `ids: [...]` (200 names at most) for the ones named.                                                                                                                                                                                       |
-| `{ type: "doc-put", id, doc, ref }`              | Keep a document, whole, under a name. The person needs an ability that allows writing `documents`, or that document by name.                                                                                                                                                                                                                                                                                                     |
-| `{ type: "doc-remove", id, ref }`                | Remove a document. The same ability as keeping it.                                                                                                                                                                                                                                                                                                                                                                               |
-| `{ type: "agent", do, input }`                   | Talk to the hub's agent. The person needs an ability that allows `agent`. `do` is `open` (show me my conversation, and what happens in it from now on), `run` (ask something: `input` is an AG-UI `RunAgentInput`, of which only the newest user message is read), `stop`, or `new` (start over).                                                                                                                                |
+| Message                                          | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{ type: "ready" }`                              | The screen has loaded. The hub answers with `hello` and the state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `{ type: "set", plugin, key, value, ref }`       | Ask for a value to be set. The person needs an ability that allows writing that key.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `{ type: "set-many", plugin, values, try, ref }` | Ask for many values to be set as one act: `values` is value name to what it should become, up to 1,000. Each is held to the same checks as a `set`, and one that fails does not stop the rest. They go to the device together and share one trace in the log. With `try: true` nothing is sent: the answer says what each would change.                                                                                                                                                                                                                                                                     |
+| `{ type: "watch", keys }`                        | Say which values the screen is showing: `keys` is device id to a list of value names. A star stands for any one part, and `"**"` alone is everything. It takes the place of any watch before it. The hub answers with a `state` for each device named, `full: true`, holding those values, and from then on sends only changes to them. Asking for a value that is not the person's to see gets nothing. A meter may be named in a watch like a value, whole or with a star, and is then sent in `meters` messages for as long as the watch stands. `"**"` does not ask for meters. Any screen may send it. |
+| `{ type: "log", limit, ref }`                    | Ask for recent log entries. The person needs an ability that allows `log`, and gets entries about values they can already see.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `{ type: "docs", ref }`                          | Ask for this screen's documents. The person needs an ability that allows `documents`. A screen that keeps many need not be sent them all: add `names: true` for their names alone, or `ids: [...]` (200 names at most) for the ones named.                                                                                                                                                                                                                                                                                                                                                                  |
+| `{ type: "doc-put", id, doc, ref }`              | Keep a document, whole, under a name. The person needs an ability that allows writing `documents`, or that document by name.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `{ type: "doc-remove", id, ref }`                | Remove a document. The same ability as keeping it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `{ type: "agent", do, input }`                   | Talk to the hub's agent. The person needs an ability that allows `agent`. `do` is `open` (show me my conversation, and what happens in it from now on), `run` (ask something: `input` is an AG-UI `RunAgentInput`, of which only the newest user message is read), `stop`, or `new` (start over).                                                                                                                                                                                                                                                                                                           |
 
 To the screen:
 
@@ -277,6 +313,7 @@ To the screen:
 | `{ type: "hello", screen, me, abilities, reach, plugins, capabilities }`              | Who is signed in (`id`, `name`, `slots`), the abilities they were granted, the drivers they may see and the definitions of their kinds of device. `reach` is what this person may read and may change: `{ read, write }`, each a capability name to key patterns, with `*` for any one part and `**` for everything. It is for showing what is not theirs to touch. The hub decides again on every `set`.                                                                                                                                                                                                                                  |
 | `{ type: "plugins", plugins }`                                                        | The same list, when a driver's status or mode changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `{ type: "state", plugin, full, values }`                                             | Values, limited to what this person may see and, once the screen has sent a `watch`, to what it asked for. `full: true` is the whole of what the screen is told about that device and takes the place of what it had.                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `{ type: "meters", plugin, values }`                                                  | What the meters this screen is watching read right now, by name, about 20 times a second at most while the device is sending them. Only meters the person may read. A meter that stops arriving has not gone to nothing: the device stopped saying, so a screen should stop showing a reading it has not been sent for a second or so. The definitions in `hello` list each kind of device's meters under `meters`, with their range.                                                                                                                                                                                                      |
 | `{ type: "ack", ref, ok, value, requested, adjusted }` or `{ ..., ok: false, error }` | The answer to a `set`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `{ type: "ack-many", ref, plugin, traceid, values }`                                  | The answer to a `set-many`. `values` is value name to what a `set` of it would have been answered, in the order asked, with `before`: what it held, for a person who may read it. That is what putting everything back needs. After `try: true` it has `tried: true` and no trace, and each value is `{ ok, would, now, changes }`, with `caution` where the kind of device says setting it needs care, or `{ ok: false, error }`. `held` says once why nothing could be sent at all, such as a device in Listen. Asking first says what the kind of device allows. The device itself may still adjust or refuse a value when it is asked. |
 | `{ type: "log", ref, entries }`                                                       | The answer to a `log`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -350,5 +387,7 @@ deno task conformance path/to/driver
 
 The test reads the capability definitions to work out what the driver promised, then checks it: every promised
 value present and of the right kind, numbers in range, read-back honest, each value answered once, unknown and
-read-only keys refused. **It writes to the device**, using one number and one on/off value per capability, and
-puts them back afterward. Never run it against equipment that is in use.
+read-only keys refused. A driver whose capabilities name meters is checked for those too: a reading for every
+one, each inside its range, none it does not have, and not much more than 20 messages a second. **It writes to
+the device**, using one number and one on/off value per capability, and puts them back afterward. Never run it
+against equipment that is in use.

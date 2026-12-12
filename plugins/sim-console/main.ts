@@ -124,6 +124,33 @@ function settle(
 
 let answerDelayMs = 0;
 
+/** How often the pretend board says what its meters read. A real one says so 10 to 20 times a second. */
+const METERS_MS = 200;
+let metering: ReturnType<typeof setInterval> | undefined;
+
+/**
+ * What a meter reads: nothing at all while its strip is muted or its fader is all the way down, and
+ * otherwise a signal 18 dB under the fader that breathes a little, each strip in its own time.
+ */
+function reading(strip: string, n: number, range: { min: number; max: number }, seconds: number): number {
+  const fader = board.get(`${strip}/fader`) as number;
+  if (board.get(`${strip}/mute`) === true || fader <= cap.fader.min) return range.min;
+  const breath = 4 * Math.sin(seconds * 3 + n);
+  return Math.round(clamp(fader - 18 + breath, range.min, range.max) * 10) / 10;
+}
+
+function meters(): Record<string, number> {
+  const seconds = performance.now() / 1000;
+  const out: Record<string, number> = {};
+  for (let i = 1; i <= cap.inputs; i++) {
+    out[`console/input/${i}/meter`] = reading(`console/input/${i}`, i, cap.meter, seconds);
+  }
+  for (let b = 1; b <= cap.buses; b++) {
+    out[`console/bus/${b}/meter`] = reading(`console/bus/${b}`, b, cap.bus.meter, seconds);
+  }
+  return out;
+}
+
 const link = runPlugin(manifest, {
   start(settings) {
     answerDelayMs = Number(settings.answerDelayMs ?? 0);
@@ -147,6 +174,11 @@ const link = runPlugin(manifest, {
       }, recall.afterMs);
     }
     link.event("console.connected", { model: "simulated" });
+    metering = setInterval(() => link.meters(meters()), METERS_MS);
+  },
+
+  stop() {
+    clearInterval(metering);
   },
 
   fullState(): Values {

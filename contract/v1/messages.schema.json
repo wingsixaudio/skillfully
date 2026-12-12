@@ -79,6 +79,22 @@
         "values": { "$ref": "#/$defs/holds" }
       }
     },
+    "meters": {
+      "description": "Plugin to hub. What the device's meters read right now, by key. Only meters the driver's capabilities name. A reading outside a meter's range is taken as the nearest end of it. A driver sends them as often as the device does, up to about 20 times a second. The hub passes the newest on to screens that are showing them and keeps nothing: a meter is never part of the state and never logged. One that is late is worth nothing, so nothing is sent again.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "values"],
+      "properties": {
+        "type": { "const": "meters" },
+        "values": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 4096,
+          "propertyNames": { "$ref": "#/$defs/key" },
+          "additionalProperties": { "type": "number" }
+        }
+      }
+    },
     "event": {
       "description": "Plugin to hub. Something happened that is not a value, such as the device connecting.",
       "type": "object",
