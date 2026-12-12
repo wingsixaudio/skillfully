@@ -117,6 +117,7 @@ function logLine(l) {
 function drawLogLines() {
   const box = $("logLines");
   box.innerHTML = "";
+  box.removeAttribute("aria-busy");
   let day = "";
   for (const l of logHas.lines) {
     const on = logDay(new Date(l.time));
@@ -178,6 +179,7 @@ function drawLogBar() {
 async function drawLog(older) {
   const asked = logAsked(), key = JSON.stringify(asked);
   if (!older) drawLogBar();
+  $("logLines").setAttribute("aria-busy", "true");
   const r = await call(logQuery(asked, older && logHas.before ? { before: String(logHas.before) } : {}));
   // Asked for something else while this was on its way: that answer is the one to draw.
   if (key !== JSON.stringify(logAsked()) || here().page !== "log") return;
@@ -185,6 +187,8 @@ async function drawLog(older) {
   say("logMsg", "");
   logHas = { lines: older ? [...logHas.lines, ...r.lines] : r.lines, before: r.before, asked: key };
   drawLogLines();
+  // What is on the page now answers this address. Until then it still shows what the last one asked for.
+  $("secLog").dataset.shows = location.search;
 }
 
 /** Look for what has been logged since, and put it on top. Nothing that is there is drawn again. */
