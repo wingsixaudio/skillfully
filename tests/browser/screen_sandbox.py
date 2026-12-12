@@ -9,7 +9,7 @@ By hand, against a hub that nobody has claimed yet:
     BROWSER=chromium python3 tests/browser/screen_sandbox.py http://127.0.0.1:8099 <code> [folder for screenshots]
 Set CHROME_PATH to use a Chrome that is already installed. Exits 0 when every check passes.
 """
-import asyncio, json, os, sys, urllib.request
+import asyncio, json, os, re, sys, urllib.request
 from playwright.async_api import async_playwright
 
 base, claim = sys.argv[1].rstrip("/"), sys.argv[2]
@@ -959,7 +959,8 @@ async def main():
                     {"type": "choice", "at": [3, 3, 2, 1], "key": "switch/outlet/4/on", "options": [{"value": True, "title": "On"}, {"value": False, "title": "Off"}], "title": "Outlet 4"},
                     {"type": "countdown", "at": [1, 4, 4, 2], "until": soon, "title": "Starts"},
                     {"type": "goto", "at": [1, 6, 2, 1], "page": "Lights", "color": "blue"},
-                    {"type": "meter", "at": [3, 6, 2, 1], "key": "console/input/2/meter", "title": "In 2"}]},
+                    {"type": "meter", "at": [3, 6, 2, 1], "key": "console/input/2/meter", "title": "In 2"},
+                    {"type": "meter", "at": [1, 7, 1, 4], "key": "console/input/2/meter", "title": "Up"}]},
                 {"name": "Lights", "pieces": [{"type": "goto", "at": [1, 1, 2, 1], "page": "Main", "title": "Back"}]}]}, f)
         await owner.goto(base + "/s/canvas")
         cv = owner.frame_locator("#screen")
@@ -967,7 +968,7 @@ async def main():
         await choose(cv, "every-piece")
         await cv.locator("#board .updown").wait_for()
         await owner.wait_for_timeout(600)
-        check("every new kind of piece is drawn, and none says it cannot be used", await cv.locator("#board .piece").count() == 8 and await cv.locator("#board .piece.off").count() == 0, f"{await cv.locator('#board .piece').count()} drawn, {await cv.locator('#board .piece.off').count()} off")
+        check("every new kind of piece is drawn, and none says it cannot be used", await cv.locator("#board .piece").count() == 9 and await cv.locator("#board .piece.off").count() == 0, f"{await cv.locator('#board .piece').count()} drawn, {await cv.locator('#board .piece.off').count()} off")
         lamp_power = (await state(lamp_id)).get("generic/reading/power")
         check("a light is lit while its value is what lights it", ("lit" in (await cv.locator("#board .light").get_attribute("class"))) == (lamp_power == "on"), f"{lamp_power} {await cv.locator('#board .light').get_attribute('class')}")
         preset = cv.locator("#board .choice", has_text="Preset")
@@ -984,7 +985,7 @@ async def main():
         check("a stepper takes it down by a step, from what the device holds", (await meter_num.inner_text()).strip() == "80" and (await cv.locator("#board .updown .num").inner_text()).strip() == "80", await meter_num.inner_text())
         # One of the device's own meters. Its readings are not values: they come several times a second, and
         # the hub passes them on only because this canvas is showing one.
-        live = cv.locator("#board .meter.live")
+        live = cv.locator("#board .meter.live.across")
         cf = next(f for f in owner.frames if "/screens/canvas/" in f.url)
         READ = """() => { const m = document.querySelector('#board .meter.live'); const t = getComputedStyle(m.querySelector('.fill')).transform;
           return { num: m.querySelector('.num').textContent, scale: t === 'none' ? null : Number(t.slice(7, -1).split(',')[0]), peak: !m.querySelector('.peak').hidden, now: m.getAttribute('aria-valuenow') }; }"""
@@ -1005,6 +1006,23 @@ async def main():
               await live.count() == 1 and len(seen) >= 6 and all(-23 <= float(g["num"][:-3]) <= -13 and 0.3 < g["scale"] < 0.99 and g["peak"] and g["now"] == g["num"][:-3] for g in seen)
               and len({g["scale"] for g in seen}) > 1 and await live.get_attribute("role") == "meter", str(seen[-3:] or loud))
         check("what a meter reads is never among the values the hub holds", "console/input/2/meter" not in await state("sim-console"))
+        # The same meter standing up. However narrow it is, its number is whole in it and its bar stays in the middle.
+        STANDING = """() => { const m = document.querySelector('#board .meter.live.up'), n = m.querySelector('.num'), a = m.getBoundingClientRect(), t = m.querySelector('.track').getBoundingClientRect();
+          return { num: n.textContent, cut: n.scrollWidth > n.clientWidth, off: Math.abs((t.left + t.width / 2) - (a.left + a.width / 2)), wide: a.width }; }"""
+        async def standing():
+            got = []
+            for _ in range(12):
+                got.append(await cf.evaluate(STANDING)); await owner.wait_for_timeout(150)
+            return got
+        roomy = await standing()
+        check("a standing meter with room gives its number to a tenth, with no unit, and never cut short",
+              all(re.fullmatch(r"-\d+\.\d", g["num"]) and not g["cut"] and g["off"] < 0.6 for g in roomy), str(roomy[-2:]))
+        await cf.evaluate("() => { document.querySelector('#board .meter.live.up').style.width = '32px'; }")
+        await owner.wait_for_timeout(400)
+        narrow = await standing()
+        check("one too narrow for that gives whole numbers instead: nothing is cut off, and the bar stays in the middle of it",
+              all(re.fullmatch(r"-\d+", g["num"]) and not g["cut"] and g["off"] < 0.6 and g["wide"] < 33 for g in narrow), str(narrow[-2:]))
+        await cf.evaluate("() => { document.querySelector('#board .meter.live.up').style.width = ''; }")
         await cf.evaluate(ASK, ["sim-console", "console/input/2/mute", True])
         for _ in range(50):
             got = await cf.evaluate(READ)

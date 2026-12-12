@@ -647,6 +647,17 @@
       font-size: var(--size-caption);
       overflow-wrap: break-word;
     }
+    /* Standing up there is one column, as wide as the piece and no wider whatever number is written in it:
+       a number too long for it must not push the track off the middle. */
+    .slider.up,
+    .meter.up {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .slider.up .num,
+    .meter.up .num {
+      justify-self: stretch;
+      overflow: hidden;
+    }
     .slider.across {
       grid-template-columns: 1fr auto;
       grid-template-rows: auto 1fr;
@@ -2006,6 +2017,17 @@
       const METER_HOLD_MS = 1500;
       /** With no reading for this long there is nothing to show: a meter that has stopped must not look live. */
       const METER_QUIET_MS = 1500;
+      /**
+       * Tells a standing meter when the room for its number has changed: when it is laid out or resized, never
+       * while it is drawing.
+       */
+      const fitting = new WeakMap();
+      const rooms = new ResizeObserver((all) => {
+        for (const { target } of all) {
+          if (target.isConnected) fitting.get(target)?.();
+          else rooms.unobserve(target);
+        }
+      });
 
       // A number shown as a bar. Nothing can be changed from it: it is for looking at.
       function meter(p) {
@@ -2058,6 +2080,25 @@
         let top = null, topAt = 0; // the highest of the last moment
         let drawn = "", said = "";
         const scale = (n) => (up ? "scaleY(" : "scaleX(") + C.toPlace(n, r).toFixed(4) + ")";
+        // Standing up, a meter is as narrow as a fader: the number alone fits, and its unit is said. It is
+        // written as finely as there is room for at its longest, so it is never cut short, and always with as
+        // many figures after the point, so it does not shift about as the level moves.
+        let places = 1;
+        const figures = (n) => (Math.round(n * 10 ** places) / 10 ** places || 0).toFixed(places);
+        if (up) {
+          const fit = () => {
+            if (!num.isConnected) return;
+            const was = num.textContent;
+            const fine = [r.min, r.max].map((n) => n.toFixed(1)).sort((a, b) => b.length - a.length)[0];
+            num.textContent = fine;
+            places = num.scrollWidth > num.clientWidth ? 0 : 1;
+            num.textContent = top === null ? was : figures(top);
+          };
+          fitting.set(num, fit);
+          rooms.observe(num);
+          // The typeface for numbers can load after the meter is drawn, and its figures are a different width.
+          document.fonts?.ready.then(fit);
+        }
         const empty = () => {
           heard = at = top = null;
           fill.style.transform = drawn = "";
@@ -2088,8 +2129,7 @@
             const words = shown(tidy, t.info);
             if (words !== said) {
               said = words;
-              // Standing up, a meter is as narrow as a fader: the number alone fits, and its unit is said.
-              num.textContent = up ? String(tidy) : words;
+              num.textContent = up ? figures(top) : words;
               e.setAttribute("aria-valuenow", tidy);
               e.setAttribute("aria-valuetext", words);
             }
