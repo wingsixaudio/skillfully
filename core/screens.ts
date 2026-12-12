@@ -15,7 +15,7 @@ import type { Source } from "./source.ts";
 import { type Log, type LogEntry, newId } from "./log.ts";
 import { Reach } from "./reach.ts";
 import type { Talks, Tell } from "./talk.ts";
-import { readWatch, type Watch, watches } from "./watching.ts";
+import { names, readWatch, type Watch, watches } from "./watching.ts";
 
 export interface Screen {
   manifest: ScreenManifest;
@@ -77,6 +77,28 @@ export class Screens {
           const mine = this.#only(c, values, watch);
           text = Object.keys(mine).length
             ? JSON.stringify({ type: "state", plugin: host.id, full: false, values: mine })
+            : null;
+          said.set(same, text);
+        }
+        if (text && c.socket.readyState === WebSocket.OPEN) c.socket.send(text);
+      }
+    });
+    // A device's meters go to the screens that have said they are showing them, and to no one else. They
+    // are held to what a person may read like any value. Nothing here is kept or logged.
+    devices.onMeters((host, values) => {
+      const said = new Map<string, string | null>();
+      for (const c of this.#connections) {
+        const watch = c.watch?.get(host.id);
+        if (!watch || !approvals.allowed(c.screen.id, host.id)) continue;
+        const same = `${c.access.readsAs}\n${c.watchId}`;
+        let text = said.get(same);
+        if (text === undefined) {
+          const mine: Record<string, number> = {};
+          for (const [key, reading] of Object.entries(values)) {
+            if (names(watch, key) && c.access.canRead(key)) mine[key] = reading;
+          }
+          text = Object.keys(mine).length
+            ? JSON.stringify({ type: "meters", plugin: host.id, values: mine })
             : null;
           said.set(same, text);
         }
@@ -169,7 +191,10 @@ export class Screens {
     return Object.fromEntries(
       this.deps.capabilities.list().filter((d) =>
         visible.some((h) => d.capability in h.capabilities) && c.access.sees(d.capability)
-      ).map((d) => [d.capability, { title: d.title, values: d.values }]),
+      ).map((d) => [
+        d.capability,
+        { title: d.title, values: d.values, ...(d.meters?.length ? { meters: d.meters } : {}) },
+      ]),
     );
   }
   /** A driver as a screen, or the hub's own pages, are told about it. */

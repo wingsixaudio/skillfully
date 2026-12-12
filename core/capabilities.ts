@@ -13,6 +13,7 @@ import {
   type CommandError,
   explain,
   type FieldDef,
+  type MeterDef,
   type Row,
   type Value,
   type ValueDef,
@@ -76,14 +77,40 @@ export interface Resolved {
   max?: number;
 }
 
+/** A meter a driver has, and the range it reads within. */
+export interface Metered {
+  capability: string;
+  def: MeterDef;
+  min: number;
+  max: number;
+}
+
+/** Every path a name with numbered parts stands for, counting each part up to what the options say. */
+function pathsOf(parts: string[], bounds: Record<string, string> | undefined, options: Options): string[] {
+  let paths = [""];
+  for (const part of parts) {
+    if (!part.startsWith("{")) {
+      paths = paths.map((p) => (p ? `${p}/${part}` : part));
+      continue;
+    }
+    const bound = bounds?.[part.slice(1, -1)];
+    const most = bound ? option(options, bound) : 1;
+    const n = typeof most === "number" ? most : 1;
+    paths = paths.flatMap((p) => Array.from({ length: n }, (_, i) => (p ? `${p}/${i + 1}` : `${i + 1}`)));
+  }
+  return paths;
+}
+
 export class Capability {
   // deno-lint-ignore no-explicit-any
   #checkOptions: any;
   #templates: { def: ValueDef; parts: string[] }[];
+  #meters: { def: MeterDef; parts: string[] }[];
 
   constructor(readonly def: CapabilityDef) {
     this.#checkOptions = ajv.compile(def.options);
     this.#templates = def.values.map((v) => ({ def: v, parts: v.key.split("/") }));
+    this.#meters = (def.meters ?? []).map((m) => ({ def: m, parts: m.key.split("/") }));
   }
 
   get name(): string {
@@ -148,18 +175,49 @@ export class Capability {
       // for some of what it counts. A trigger holds nothing to report.
       if (t.def.names?.length || t.def.sometimes || t.def.kind === "trigger") continue;
       const range = this.#range(t.def, options);
-      let paths = [""];
-      for (const part of t.parts) {
-        if (!part.startsWith("{")) {
-          paths = paths.map((p) => (p ? `${p}/${part}` : part));
+      for (const path of pathsOf(t.parts, t.def.bounds, options)) out.push({ path, def: t.def, ...range });
+    }
+    return out;
+  }
+
+  /** A meter's range for a driver that declared these options. Undefined when it has no such meter. */
+  #reads(def: MeterDef, options: Options): { min: number; max: number } | undefined {
+    if (def.when && !option(options, def.when)) return undefined;
+    const read = (v: number | string) => (typeof v === "string" ? option(options, v) : v);
+    const min = read(def.min), max = read(def.max);
+    return typeof min === "number" && typeof max === "number" && min < max ? { min, max } : undefined;
+  }
+
+  /** Find the meter a path names, for a driver that declared these options. Null when it has no such meter. */
+  meter(options: Options, path: string): Metered | null {
+    const parts = path.split("/");
+    next: for (const t of this.#meters) {
+      if (t.parts.length !== parts.length) continue;
+      const range = this.#reads(t.def, options);
+      if (!range) continue;
+      for (let i = 0; i < parts.length; i++) {
+        const want = t.parts[i];
+        if (!want.startsWith("{")) {
+          if (want !== parts[i]) continue next;
           continue;
         }
-        const bound = t.def.bounds?.[part.slice(1, -1)];
-        const most = bound ? option(options, bound) : 1;
-        const n = typeof most === "number" ? most : 1;
-        paths = paths.flatMap((p) => Array.from({ length: n }, (_, i) => (p ? `${p}/${i + 1}` : `${i + 1}`)));
+        if (!/^[1-9][0-9]{0,4}$/.test(parts[i])) continue next;
+        const bound = t.def.bounds?.[want.slice(1, -1)];
+        const most = bound ? option(options, bound) : undefined;
+        if (typeof most === "number" && Number(parts[i]) > most) continue next;
       }
-      for (const path of paths) out.push({ path, def: t.def, ...range });
+      return { capability: this.name, def: t.def, ...range };
+    }
+    return null;
+  }
+
+  /** Every meter a driver with these options promises to send. */
+  metersPromised(options: Options): { path: string; def: MeterDef; min: number; max: number }[] {
+    const out: { path: string; def: MeterDef; min: number; max: number }[] = [];
+    for (const t of this.#meters) {
+      const range = this.#reads(t.def, options);
+      if (!range) continue;
+      for (const path of pathsOf(t.parts, t.def.bounds, options)) out.push({ path, def: t.def, ...range });
     }
     return out;
   }
@@ -204,6 +262,17 @@ export class Capabilities {
           );
         }
       }
+      // A meter is told from a value by its name alone, so no name may be both.
+      const valueKeys = new Set(checked.value.values.map((v) => v.key.replace(/\{[a-z]+\}/g, "{}")));
+      const meterKeys = new Set<string>();
+      for (const m of checked.value.meters ?? []) {
+        const shape = m.key.replace(/\{[a-z]+\}/g, "{}");
+        if (valueKeys.has(shape)) {
+          throw new Error(`${dir}/${name}: "${m.key}" is given as both a value and a meter`);
+        }
+        if (meterKeys.has(shape)) throw new Error(`${dir}/${name}: the meter "${m.key}" is given twice`);
+        meterKeys.add(shape);
+      }
       if (`${checked.value.capability}.json` !== name) {
         throw new Error(`${dir}/${name} defines ${checked.value.capability}; the file name must match`);
       }
@@ -247,6 +316,16 @@ export class Capabilities {
     const options = declared[name];
     const cap = this.#byName.get(name);
     return options && cap ? cap.resolve(options, key.slice(slash + 1)) : null;
+  }
+
+  /** Find the meter a full key (capability/path) names for a driver that declared these capabilities. */
+  meter(declared: Record<string, Options>, key: string): Metered | null {
+    const slash = key.indexOf("/");
+    if (slash < 1) return null;
+    const name = key.slice(0, slash);
+    const options = declared[name];
+    const cap = this.#byName.get(name);
+    return options && cap ? cap.meter(options, key.slice(slash + 1)) : null;
   }
 
   /**
@@ -311,6 +390,20 @@ export class Capabilities {
         def: p.def,
         ...(p.min !== undefined ? { min: p.min } : {}),
         ...(p.max !== undefined ? { max: p.max } : {}),
+      }))
+    );
+  }
+
+  /** Every meter a driver that declared these capabilities promises to send, by full key, with its range. */
+  metersPromised(
+    declared: Record<string, Options>,
+  ): { key: string; def: MeterDef; min: number; max: number }[] {
+    return Object.entries(declared).flatMap(([name, options]) =>
+      (this.#byName.get(name)?.metersPromised(options) ?? []).map((m) => ({
+        key: `${name}/${m.path}`,
+        def: m.def,
+        min: m.min,
+        max: m.max,
       }))
     );
   }

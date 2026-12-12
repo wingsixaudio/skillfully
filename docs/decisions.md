@@ -1065,6 +1065,20 @@ from a device that stopped by itself. It works for any device, not only the simu
 on is confirmed like enabling control, since either changes what screens and rules can reach. It is in the
 device's config file as `on`: a file can turn a device off, and turning one on from a file is asked about.
 
+**Meters are not values.** A board's meters change twenty times a second on every channel, for as long as it
+is switched on. As values they would have been logged, kept, sent to every screen and handed to every rule,
+none of which a meter is for. So the contract has a second thing beside a value. A capability's definition
+lists its meters apart from its values, each with a range, and a driver reports them in a message of their
+own. The hub checks each reading against what the driver's capabilities say it has, takes one outside its
+range as the nearest end of it, and holds only the newest of each until they are next passed on, at most every
+50 milliseconds. A driver that sends faster is thinned. Nothing of a meter is logged or kept, a rule cannot
+read one, and nothing sets one. A screen is sent a meter only while it names it in its watch, whole or with a
+star: asking for every value of a device is not asking for its meters, since a screen that lists a device's
+values is not drawing them. What a person may read holds for meters as for values. A late reading is never
+sent again, so a screen that stops being sent a meter should stop showing it. Left for later: telling a driver
+that nobody is looking so that it can stop asking its device, a rule that waits for a level, and a piece on a
+canvas that draws one.
+
 **The hub reads and writes files through `node:fs`.** The people who make Deno have said its development ends
 about a year after October 2026, so the hub has to be able to leave it. Leaving in one step would mean
 changing the web server, the way drivers are started and held to their limits, and every file call at once,
@@ -1201,4 +1215,5 @@ not decided by this. Drivers, the tests and the tools that build a release are n
   and still paired. No module has driven real equipment through the hub in a check, and nobody has yet paired
   the Android TV module with a real television through the hub.
 - More than a handful of phones at once.
-- Meters. The contract has no message for them yet.
+- Meters from a real board. The simulated board sends them, and no screen that comes with the hub draws them
+  yet.

@@ -1,0 +1,27 @@
+{
+  "kind": "driver",
+  "id": "meterer",
+  "name": "Meterer (test fixture)",
+  "description": "Sends meter readings far faster than they can be shown, some outside their range and some for meters it does not have, so the hub's handling of each can be seen.",
+  "version": "0.0.1",
+  "contract": "1",
+  "runtime": "deno",
+  "entry": "main.ts",
+  "capabilities": {
+    "console": {
+      "inputs": 2,
+      "buses": 1,
+      "level": {
+        "min": -90,
+        "max": 10
+      },
+      "meter": {
+        "min": -60,
+        "max": 0
+      }
+    }
+  },
+  "settings": {
+    "type": "object"
+  }
+}

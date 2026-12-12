@@ -70,8 +70,11 @@ export async function runConformance(dir: string, opts: ConformanceOptions = {})
     return checks;
   }
   const promised = capabilities.promised(manifest.capabilities);
+  const meters = capabilities.metersPromised(manifest.capabilities);
 
   const inbox: Msg[] = [];
+  /** Every meters message it sent, with when it came. They never stop, so they are kept apart from the rest. */
+  const metered: { at: number; values: Record<string, number> }[] = [];
   const invalid: string[] = [];
   let waiters: (() => void)[] = [];
   let exit: { code: number; expected: boolean } | undefined;
@@ -105,7 +108,11 @@ export async function runConformance(dir: string, opts: ConformanceOptions = {})
       granted: manifest.permissions?.network ?? [],
       gateway,
       events: {
-        onMessage: (m) => (inbox.push(m), wake()),
+        onMessage: (m) => {
+          if (m.type === "meters") metered.push({ at: Date.now(), values: m.values });
+          else inbox.push(m);
+          wake();
+        },
         onInvalid: (p) => (invalid.push(p), wake()),
         onExit: (info) => ((exit = info), wake()),
       },
@@ -216,6 +223,47 @@ export async function runConformance(dir: string, opts: ConformanceOptions = {})
     // --- Health ---
     check("it reports health after the welcome", !!(await take<Health>((m) => m.type === "health", 3000)));
     check("it reports health again within 5 s", !!(await take<Health>((m) => m.type === "health", 5500)));
+
+    // --- Meters ---
+    // By now it has been running for several seconds, which is long enough for any meter to have been read.
+    if (meters.length || metered.length) {
+      const sent = new Map<string, number[]>();
+      for (const m of metered) {
+        for (const [key, reading] of Object.entries(m.values)) {
+          sent.set(key, [...(sent.get(key) ?? []), reading]);
+        }
+      }
+      const unknown = [...sent.keys()].filter((k) => !capabilities.meter(manifest.capabilities, k));
+      check(
+        "every meter reading it sends is for a meter its manifest declares",
+        unknown.length === 0,
+        `${unknown.length} that it does not declare, for example ${unknown.slice(0, 3).join(", ")}`,
+      );
+      const never = meters.filter((m) => !sent.has(m.key)).map((m) => m.key);
+      check(
+        `it sends a reading for all ${meters.length} meters the manifest promises`,
+        never.length === 0,
+        `${never.length} never sent, for example ${never.slice(0, 3).join(", ")}`,
+      );
+      const outside = meters.filter((m) => sent.get(m.key)?.some((r) => r < m.min || r > m.max)).map((m) =>
+        m.key
+      );
+      check(
+        "every meter reading is inside the meter's range",
+        outside.length === 0,
+        `${outside.length} outside, for example ${outside.slice(0, 3).join(", ")}`,
+      );
+      // The busiest second, so a burst is not hidden by a quiet stretch.
+      const busiest = Math.max(
+        0,
+        ...metered.map((m, i) => metered.filter((n, j) => j >= i && n.at - m.at < 1000).length),
+      );
+      check(
+        "it sends meters no more than about 20 times a second",
+        busiest <= 25,
+        `${busiest} messages in one second`,
+      );
+    }
 
     // --- Resync ---
     check("it answers a resync with a full state within 2 s", !!(await freshState()));

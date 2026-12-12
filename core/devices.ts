@@ -51,6 +51,7 @@ export class Devices {
   /** What holds values and is not a driver: the hub's own device. */
   #others = new Map<string, Source>();
   #onChange = new Set<(source: Source, values: Values, cause?: Cause) => void>();
+  #onMeters = new Set<(source: Source, values: Record<string, number>) => void>();
   #onHealth = new Set<(source: Source) => void>();
   #onReplaced = new Set<(id: string) => void>();
 
@@ -72,6 +73,10 @@ export class Devices {
   /** Something changed, on a driver or on the hub's own device. With why, when the hub knows. */
   onChange(l: (source: Source, values: Values, cause?: Cause) => void): void {
     this.#onChange.add(l);
+  }
+  /** What a driver's meters read: the newest of each, a few times a second. Shown, and kept nowhere. */
+  onMeters(l: (source: Source, values: Record<string, number>) => void): void {
+    this.#onMeters.add(l);
   }
   /** A driver's status or health changed, or what it is asking for did. */
   onHealth(l: (source: Source) => void): void {
@@ -162,6 +167,9 @@ export class Devices {
     });
     host.onChange((values, cause) => {
       for (const l of this.#onChange) l(host, values, cause);
+    });
+    host.onMeters((values) => {
+      for (const l of this.#onMeters) l(host, values);
     });
     host.onHealth(() => {
       for (const l of this.#onHealth) l(host);

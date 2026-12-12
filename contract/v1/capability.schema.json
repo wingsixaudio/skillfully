@@ -316,6 +316,67 @@
           }
         ]
       }
+    },
+    "meters": {
+      "description": "What the device is doing right now, as numbers that never stop moving: how loud an input is, how hard a compressor is working. A meter is not a value. A driver reports it in a meters message and never in its state. The hub shows it to a screen that asks and keeps none of it: it is not logged, a rule cannot read it, and nothing sets it.",
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "title",
+          "min",
+          "max"
+        ],
+        "properties": {
+          "key": {
+            "description": "The meter's name. A part in braces is a number counted from 1. It may not be the name of a value.",
+            "type": "string",
+            "pattern": "^(\\{[a-z]+\\}|[a-z][a-z0-9-]*)(/(\\{[a-z]+\\}|[a-z][a-z0-9-]*)){0,8}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 12
+          },
+          "bounds": {
+            "description": "For each part in braces, the option that says how many there are.",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9.]*$"
+            }
+          },
+          "min": {
+            "description": "The least it can read: a number, or the option that holds it. A reading outside the range is shown as the nearest end of it.",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "max": {
+            "description": "The most it can read: a number, or the option that holds it.",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "when": {
+            "description": "The option that must be set for this meter to exist.",
+            "type": "string"
+          }
+        }
+      }
     }
   }
 }

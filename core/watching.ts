@@ -55,7 +55,16 @@ export function readWatch(given: unknown): { watch: Map<string, Watch>; id: stri
 
 /** Is this value one the screen asked for? */
 export function watches(w: Watch, key: string): boolean {
-  if (w.all || w.exact.has(key)) return true;
+  return w.all || names(w, key);
+}
+
+/**
+ * Did the screen ask for this by its name, whole or with stars? Asking for everything does not count. A
+ * meter is passed on only when it was asked for like this: it moves many times a second, and a screen that
+ * wants all of a device's values has not said it is drawing its meters.
+ */
+export function names(w: Watch, key: string): boolean {
+  if (w.exact.has(key)) return true;
   if (!w.patterns.length) return false;
   const parts = key.split("/");
   next: for (const p of w.patterns) {
