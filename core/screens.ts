@@ -14,6 +14,7 @@ import type { Devices } from "./devices.ts";
 import type { Source } from "./source.ts";
 import { type Log, type LogEntry, newId } from "./log.ts";
 import { Reach } from "./reach.ts";
+import { OPEN, type Socket, upgrade } from "./serve.ts";
 import type { Talks, Tell } from "./talk.ts";
 import { names, readWatch, type Watch, watches } from "./watching.ts";
 
@@ -23,7 +24,7 @@ export interface Screen {
 }
 
 interface Connection {
-  socket: WebSocket;
+  socket: Socket;
   screen: ScreenManifest;
   person: Person;
   access: Access;
@@ -39,8 +40,8 @@ const capabilityOf = (key: string) => key.slice(0, key.indexOf("/"));
 /** The most values one act may set. More than this is done in parts, which also lets a screen show how far it is. */
 const SET_MANY_MOST = 1000;
 
-const tell = (ws: WebSocket, m: unknown) => {
-  if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m));
+const tell = (ws: Socket, m: unknown) => {
+  if (ws.readyState === OPEN) ws.send(JSON.stringify(m));
 };
 
 export class Screens {
@@ -80,7 +81,7 @@ export class Screens {
             : null;
           said.set(same, text);
         }
-        if (text && c.socket.readyState === WebSocket.OPEN) c.socket.send(text);
+        if (text && c.socket.readyState === OPEN) c.socket.send(text);
       }
     });
     // A device's meters go to the screens that have said they are showing them, and to no one else. They
@@ -102,7 +103,7 @@ export class Screens {
             : null;
           said.set(same, text);
         }
-        if (text && c.socket.readyState === WebSocket.OPEN) c.socket.send(text);
+        if (text && c.socket.readyState === OPEN) c.socket.send(text);
       }
     });
     devices.onHealth(() => this.tellPlugins());
@@ -230,7 +231,7 @@ export class Screens {
       const watch = c.watch.get(h.id);
       if (!watch) continue;
       if (watch.all) {
-        if (c.socket.readyState === WebSocket.OPEN) c.socket.send(this.#everything(c, h));
+        if (c.socket.readyState === OPEN) c.socket.send(this.#everything(c, h));
         continue;
       }
       const values: Values = {};
@@ -306,7 +307,7 @@ export class Screens {
   connect(req: Request, me: Person, screen: ScreenManifest): Response {
     const access = this.accessFor(me, screen);
     if (access.empty) return new Response("this screen is not one of yours", { status: 403 });
-    const { socket, response } = Deno.upgradeWebSocket(req);
+    const { socket, response } = upgrade(req);
     // A screen that asks for what it shows is sent no values until it has asked.
     const c: Connection = {
       socket,
@@ -445,7 +446,7 @@ export class Screens {
         text = JSON.stringify(doc ? { type: "doc", id, doc, write } : { type: "doc", id, gone: true });
         said.set(write, text);
       }
-      if (other.socket.readyState === WebSocket.OPEN) other.socket.send(text);
+      if (other.socket.readyState === OPEN) other.socket.send(text);
     }
   }
 
@@ -468,7 +469,7 @@ export class Screens {
   /** Does this person have this screen open somewhere right now? */
   isAt(person: string, screen: string): boolean {
     for (const c of this.#connections) {
-      if (c.person.id === person && c.screen.id === screen && c.socket.readyState === WebSocket.OPEN) {
+      if (c.person.id === person && c.screen.id === screen && c.socket.readyState === OPEN) {
         return true;
       }
     }
@@ -527,7 +528,7 @@ export class Screens {
       doc ? { type: "doc-proposed", id, doc } : { type: "doc-proposed", id, gone: true, saved },
     );
     for (const c of this.#connections) {
-      if (c.person.id === person && c.screen.id === screen && c.socket.readyState === WebSocket.OPEN) {
+      if (c.person.id === person && c.screen.id === screen && c.socket.readyState === OPEN) {
         c.socket.send(text);
       }
     }
@@ -668,7 +669,7 @@ export class Screens {
     if (m.type === "agent") {
       if (!c.access.sees(AGENT) || !this.talks) return;
       c.hears ??= (event) => {
-        if (c.socket.readyState !== WebSocket.OPEN) return false;
+        if (c.socket.readyState !== OPEN) return false;
         c.socket.send(JSON.stringify({ type: "agent", event }));
         return true;
       };

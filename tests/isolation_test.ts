@@ -16,7 +16,7 @@ Deno.test("a plugin that declares nothing can reach nothing but the hub", async 
 
   // The rogue is added after the hub is up, so it can be told the phones' port.
   const hub2 = await hubWith([{ dir: SIM, mode: "act" }], dbPath);
-  const gateway = new PluginGateway();
+  const gateway = await PluginGateway.open();
   const rogue = new PluginHost(
     (await loadManifest(`${FIXTURES}/rogue`)) as DriverManifest,
     `${FIXTURES}/rogue`,
@@ -66,7 +66,7 @@ Deno.test("a plugin that declares nothing can reach nothing but the hub", async 
 });
 
 Deno.test("the plugin door turns away anyone without a token the hub just issued", async () => {
-  const gateway = new PluginGateway();
+  const gateway = await PluginGateway.open();
   const closeCode = (first: unknown) =>
     new Promise<number>((resolve) => {
       const ws = new WebSocket(`ws://127.0.0.1:${gateway.port}/plugin`);
