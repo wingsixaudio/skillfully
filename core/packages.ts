@@ -5,6 +5,7 @@
 // it puts the plugin's files in the hub's data folder and nothing else: what the hub then lets it do is
 // the hub's own record (registry.ts), never a file in the plugin's folder.
 
+import * as fs from "node:fs/promises";
 import { createHash } from "node:crypto";
 import type { DriverManifest } from "../contract/types.ts";
 import { checkManifest } from "../contract/mod.ts";
@@ -152,7 +153,7 @@ export async function writePackage(
   } = {},
 ): Promise<Written> {
   const root = `${dataDir.replace(/[\\/]$/, "")}/plugins`;
-  const exists = async (path: string) => !!(await Deno.stat(path).catch(() => null));
+  const exists = async (path: string) => !!(await fs.stat(path).catch(() => null));
   const start = pkg.idStart.slice(0, 58);
   let id = start;
   for (let n = 2; opts.taken?.(id) || await exists(`${root}/${id}`); n++) id = `${start}-${n}`;
@@ -181,10 +182,10 @@ export async function writePackageTo(
       throw new Error(`the package holds a file this hub will not write: ${f.path.slice(0, 80)}`);
     }
     const path = `${dir}/${f.path}`;
-    await Deno.mkdir(path.slice(0, path.lastIndexOf("/")), { recursive: true });
-    await Deno.writeFile(path, f.data);
+    await fs.mkdir(path.slice(0, path.lastIndexOf("/")), { recursive: true });
+    await fs.writeFile(path, f.data);
   }
-  await Deno.writeTextFile(`${dir}/plugin.json`, JSON.stringify(checked.value, null, 2) + "\n");
+  await fs.writeFile(`${dir}/plugin.json`, JSON.stringify(checked.value, null, 2) + "\n");
   return { id, dir, manifest: checked.value };
 }
 

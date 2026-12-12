@@ -6,6 +6,7 @@
 //
 // Everything else about a driver is decided on the admin page and kept in the hub's own record of it.
 
+import * as fs from "node:fs/promises";
 import { type PluginConfig, startHub } from "./hub.ts";
 import { NewerData } from "./shape.ts";
 import { here } from "./paths.ts";
@@ -22,7 +23,7 @@ const home = Deno.args.find((a) => a.startsWith("--home="))?.slice(7).replace(/[
 const dataDir = Deno.args.find((a) => a.startsWith("--data="))?.slice(7) ??
   (home ? `${home}/data` : `${root}/data`);
 // A packed version says which one it is. A hub run from its source says nothing, and is not updated.
-const running: Version | null = await Deno.readTextFile(`${root}/bundle.json`).then((t) => {
+const running: Version | null = await fs.readFile(`${root}/bundle.json`, "utf8").then((t) => {
   const v = JSON.parse(t);
   return Number.isInteger(v.number) && typeof v.commit === "string" && typeof v.built === "string"
     ? { number: v.number, commit: v.commit, built: v.built }
@@ -38,8 +39,8 @@ const act = new Set(
 async function folders(root: string): Promise<PluginConfig[]> {
   const found: PluginConfig[] = [];
   try {
-    for await (const entry of Deno.readDir(root)) {
-      if (entry.isDirectory) {
+    for (const entry of await fs.readdir(root, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
         found.push({
           dir: `${root}/${entry.name}`,
           ...(act.has(entry.name) ? { mode: "act" as const } : {}),
@@ -62,7 +63,7 @@ function store(): { storeUrl: string; storeKeys: string[] } {
   return other ? { storeUrl: other, storeKeys: keys } : { storeUrl: STORE_URL, storeKeys: STORE_KEYS };
 }
 
-await Deno.mkdir(dataDir, { recursive: true });
+await fs.mkdir(dataDir, { recursive: true });
 const hub = await startHub({
   dbPath: `${dataDir.replace(/[\\/]$/, "")}/skillfully.db`,
   hostname: lan ? "0.0.0.0" : "127.0.0.1",
@@ -124,7 +125,7 @@ if (hub.accounts.claimCode && !home) {
 // address to open, and the code its first owner needs, which nobody is watching a terminal to read.
 const status = home ? `${home}/status.json` : null;
 if (status) {
-  await Deno.writeTextFile(
+  await fs.writeFile(
     status,
     JSON.stringify({
       pid: Deno.pid,
@@ -139,7 +140,7 @@ if (status) {
 }
 
 async function leave(code: number) {
-  if (status) await Deno.remove(status).catch(() => {});
+  if (status) await fs.rm(status).catch(() => {});
   await hub.stop();
   Deno.exit(code);
 }

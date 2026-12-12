@@ -1,6 +1,7 @@
 // Running a plugin as its own process, limited to what its manifest declares.
 // Nothing here knows what a plugin is for. That lives in host.ts.
 
+import * as fs from "node:fs/promises";
 import {
   checkManifest,
   checkMessage,
@@ -19,7 +20,7 @@ import { runtimeOf } from "./runtimes.ts";
 export async function loadManifest(dir: string): Promise<Manifest> {
   let raw: unknown;
   try {
-    raw = JSON.parse(await Deno.readTextFile(`${dir}/plugin.json`));
+    raw = JSON.parse(await fs.readFile(`${dir}/plugin.json`, "utf8"));
   } catch (err) {
     throw new Error(`${dir}/plugin.json cannot be read: ${(err as Error).message}`);
   }

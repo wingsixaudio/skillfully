@@ -3,6 +3,7 @@
 // read-back, enforces the plugin's mode, restarts it when it dies, and writes
 // all of that to the log.
 
+import * as fs from "node:fs/promises";
 import type {
   DriverManifest,
   FromPlugin,
@@ -266,7 +267,7 @@ export class PluginHost implements Source {
       // Checked before anything is started: a grant that cannot be filled in is a reason not to start.
       const network = resolveNetwork(this.granted, this.settings, this.#how);
       if (this.tuning.auditPath) {
-        await Deno.writeFile(this.tuning.auditPath, new Uint8Array());
+        await fs.writeFile(this.tuning.auditPath, new Uint8Array());
         this.#auditAt = 0;
       }
       this.#proc = await PluginProcess.start({
@@ -826,7 +827,7 @@ export class PluginHost implements Source {
     if (!path) return;
     let bytes: Uint8Array;
     try {
-      bytes = await Deno.readFile(path);
+      bytes = new Uint8Array(await fs.readFile(path));
     } catch {
       return;
     }
@@ -865,7 +866,7 @@ export class PluginHost implements Source {
     }
     // The file is the runtime's scratch paper. Once read, a long one is cleared.
     if (bytes.length > 512 * 1024 && this.#auditAt === bytes.length) {
-      await Deno.truncate(path, 0).then(() => (this.#auditAt = 0), () => {});
+      await fs.truncate(path, 0).then(() => (this.#auditAt = 0), () => {});
     }
     if (asked) { for (const l of this.#healthListeners) l(); }
   }

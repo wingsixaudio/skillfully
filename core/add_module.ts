@@ -4,6 +4,7 @@
 //   deno task add-module module.tgz --set host=192.168.1.50
 // The package is the .tgz file Companion itself installs. Start the hub afterward.
 
+import * as fs from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { networkNotes, readPackage, writePackage } from "./packages.ts";
 import { here } from "./paths.ts";
@@ -37,8 +38,8 @@ for (let i = 0; i < Deno.args.length; i++) {
 }
 
 try {
-  const pkg = await readPackage(await Deno.readFile(file));
-  await Deno.mkdir(dataDir, { recursive: true });
+  const pkg = await readPackage(new Uint8Array(await fs.readFile(file)));
+  await fs.mkdir(dataDir, { recursive: true });
   const db = new DatabaseSync(`${dataDir.replace(/[\\/]$/, "")}/skillfully.db`);
   const done = await writePackage(pkg, dataDir);
   // The folder holds the plugin. What it is set to and may reach is the hub's own record of it.

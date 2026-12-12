@@ -15,6 +15,8 @@
 //
 //   deno run --allow-read --allow-write=<home> --allow-run launcher/launch.ts --home=<home> [-- hub flags]
 
+import * as fs from "node:fs/promises";
+
 const RESTART = 75;
 const arg = (name: string) => Deno.args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const home = arg("home")?.replace(/[\\/]$/, "");
@@ -23,13 +25,13 @@ if (!home) {
   Deno.exit(2);
 }
 const rest = Deno.args.includes("--") ? Deno.args.slice(Deno.args.indexOf("--") + 1) : [];
-const read = (file: string) => Deno.readTextFile(`${home}/${file}`).then((t) => t.trim()).catch(() => "");
+const read = (file: string) => fs.readFile(`${home}/${file}`, "utf8").then((t) => t.trim()).catch(() => "");
 const there = (version: string) =>
   /^[0-9]+-[0-9a-f]{7}$/.test(version) &&
-  Deno.stat(`${home}/versions/${version}/core/main.ts`).then(() => true).catch(() => false);
+  fs.stat(`${home}/versions/${version}/core/main.ts`).then(() => true).catch(() => false);
 const write = async (file: string, text: string) => {
-  await Deno.writeTextFile(`${home}/${file}.part`, text + "\n");
-  await Deno.rename(`${home}/${file}.part`, `${home}/${file}`);
+  await fs.writeFile(`${home}/${file}.part`, text + "\n");
+  await fs.rename(`${home}/${file}.part`, `${home}/${file}`);
 };
 
 let before = "";
@@ -68,7 +70,7 @@ for (;;) {
 
   if (code === RESTART) {
     const next = await read("next");
-    await Deno.remove(`${home}/next`).catch(() => {});
+    await fs.rm(`${home}/next`).catch(() => {});
     if (next && next !== version && await there(next)) {
       before = version;
       await write("current", next);
@@ -82,14 +84,14 @@ for (;;) {
     console.error(`Version ${version} stopped at once. Going back to ${before}.`);
     const number = version.split("-")[0];
     const kept = `${home}/backups/before-${number}.db`;
-    if (await Deno.stat(kept).then(() => true).catch(() => false)) {
-      await Deno.copyFile(`${home}/data/skillfully.db`, `${home}/backups/failed-${number}.db`).catch(
+    if (await fs.stat(kept).then(() => true).catch(() => false)) {
+      await fs.copyFile(`${home}/data/skillfully.db`, `${home}/backups/failed-${number}.db`).catch(
         () => {},
       );
       for (const tail of ["-wal", "-shm"]) {
-        await Deno.remove(`${home}/data/skillfully.db${tail}`).catch(() => {});
+        await fs.rm(`${home}/data/skillfully.db${tail}`).catch(() => {});
       }
-      await Deno.copyFile(kept, `${home}/data/skillfully.db`);
+      await fs.copyFile(kept, `${home}/data/skillfully.db`);
     }
     await write("current", before);
     await write("went-back", `${version} stopped at once on ${new Date().toISOString()}`);

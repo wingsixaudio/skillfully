@@ -3,6 +3,7 @@
 //   deno task check-plugin --all plugins      every plugin in a folder
 // Exits 0 when the hub would accept it.
 
+import * as fs from "node:fs/promises";
 import { Capabilities, CAPABILITIES_DIR } from "./capabilities.ts";
 import { inspectPlugin } from "./plugins.ts";
 import { runtimeOf } from "./runtimes.ts";
@@ -12,7 +13,9 @@ let dirs = Deno.args.filter((a) => !a.startsWith("--")).map((d) => d.replace(/[\
 if (Deno.args.includes("--all")) {
   const root = dirs[0] ?? "plugins";
   dirs = [];
-  for await (const entry of Deno.readDir(root)) if (entry.isDirectory) dirs.push(`${root}/${entry.name}`);
+  for (const entry of await fs.readdir(root, { withFileTypes: true })) {
+    if (entry.isDirectory()) dirs.push(`${root}/${entry.name}`);
+  }
   dirs.sort();
 }
 if (!dirs.length) {
