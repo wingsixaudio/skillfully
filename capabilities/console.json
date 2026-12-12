@@ -386,7 +386,8 @@
         "input": "inputs"
       },
       "min": "meter.min",
-      "max": "meter.max"
+      "max": "meter.max",
+      "playing": -60
     },
     {
       "key": "bus/{bus}/meter",
@@ -398,7 +399,8 @@
         "bus": "buses"
       },
       "min": "bus.meter.min",
-      "max": "bus.meter.max"
+      "max": "bus.meter.max",
+      "playing": -60
     }
   ]
 }

@@ -95,6 +95,7 @@ Deno.test("the agent answers by looking, and everything it did is on the record 
     "devices",
     "find_values",
     "read_values",
+    "meter_history",
     "automations",
     "read_automation",
     "automation_format",
@@ -318,6 +319,7 @@ Deno.test("what the agent reads is data: a name that gives orders is passed on a
       "devices",
       "find_values",
       "read_values",
+      "meter_history",
       "automations",
       "read_automation",
       "automation_format",
@@ -762,5 +764,76 @@ Deno.test("a request that runs past its time limit is stopped, and says which li
   );
   // What it had done by then goes with the failure, for the conversation to carry on from.
   assert(model.sent.length >= 2 && r.looked?.[0] === "Listed devices: Simulated board, Simulated switch");
+  await t.done();
+});
+
+Deno.test("the agent reads how loud things have been, from the summaries the hub keeps", async () => {
+  // An hour ago, on the half minute.
+  const T = Math.floor((Date.now() - 3_600_000) / 30_000) * 30_000;
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const stretch = { since: iso(T), until: iso(T + 120_000) };
+  const IN1 = "console/input/1/meter", IN3 = "console/input/3/meter";
+  const t = await withAgent((_sent, nth) =>
+    nth === 1
+      ? [
+        uses("meter_history", { device: "sim-console", ...stretch }),
+        uses("meter_history", { device: "sim-console", meter: "console/input/*/meter", ...stretch }),
+        uses("meter_history", { device: "sim-console", meter: IN1, every: "30s", ...stretch }),
+        uses("meter_history", { device: "sim-console", meter: "console/input/*/meter", every: "5m" }),
+        uses("meter_history", { device: "sim-console", since: "yesterday" }),
+        uses("meter_history", { device: "nowhere" }),
+      ]
+      : [says("Input 3 ran hotter.")]
+  );
+  const { hub, model } = t;
+  // What the board's meters read then, as the hub would have heard it: input 1 for two half minutes, input 3
+  // for one, and a bus.
+  const desk = hub.hosts.get("sim-console")!;
+  const heard = (at: number, values: Record<string, number>) => hub.meterHistory.hear(desk, values, T + at);
+  heard(0, { [IN1]: -20, [IN3]: -5, "console/bus/2/meter": -30 });
+  heard(1000, { [IN1]: -20, [IN3]: -7, "console/bus/2/meter": -30 });
+  heard(30_000, { [IN1]: -12, [IN3]: -80 });
+  hub.meterHistory.flush();
+
+  const r = await hub.engine.ask(person(hub, hub.owner), "Which input ran hotter an hour ago?");
+  assert(r.ok, JSON.stringify(r));
+  assertEquals(r.looked.slice(0, 3), [
+    "Looked at how loud 3 meters on Simulated board were",
+    "Looked at how loud 2 meters on Simulated board were",
+    "Looked at how loud one meter on Simulated board was over time",
+  ]);
+  // It is on offer beside the other ways of looking, and says what the numbers are.
+  const offered = model.sent[0].body.tools.find((x: { name: string }) => x.name === "meter_history");
+  assert(
+    /every 30 seconds it was playing/.test(offered.description) &&
+      /kept for 35 days/.test(offered.description),
+  );
+  const [all, inputs, steps, starred, when, nowhere] = results(model.sent[1]);
+  // One line for each meter that played, over the whole stretch.
+  assertEquals(all.read.meters.map((m: { meter: string }) => m.meter), ["console/bus/2/meter", IN1, IN3]);
+  const one = all.read.meters[1];
+  assertEquals([one.peak, one.first, one.last], [-12, iso(T), iso(T + 60_000)]);
+  assert(one.average < -12 && one.average > -20 && one.playing_seconds > 1.9, JSON.stringify(one));
+  assertEquals([all.read.meters[2].peak, all.read.meters[2].last], [-5, iso(T + 30_000)]);
+  // With what each kind of meter is measured in, and above what it counts as playing.
+  assertEquals(all.read.kinds[0], {
+    meter: "console/input/{input}/meter",
+    title: "Input meter",
+    unit: "dB",
+    min: -90,
+    max: 0,
+    playing_above: -60,
+  });
+  assertEquals(inputs.read.meters.map((m: { meter: string }) => m.meter), [IN1, IN3]);
+  // One meter, step by step.
+  assertEquals(steps.read.points.map((p: { at: string; peak: number }) => [p.at, p.peak]), [[iso(T), -20], [
+    iso(T + 30_000),
+    -12,
+  ]]);
+  assertEquals([steps.read.meter, steps.read.every, steps.read.more], [IN1, "30s", false]);
+  // In steps it is one meter or none, and a time is a time.
+  assert(starred.is_error && /must name exactly one meter/.test(starred.read));
+  assert(when.is_error && /since and until must be times/.test(when.read));
+  assert(nowhere.is_error);
   await t.done();
 });

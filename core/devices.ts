@@ -74,7 +74,7 @@ export class Devices {
   onChange(l: (source: Source, values: Values, cause?: Cause) => void): void {
     this.#onChange.add(l);
   }
-  /** What a driver's meters read: the newest of each, a few times a second. Shown, and kept nowhere. */
+  /** What a driver's meters read: the newest of each, a few times a second. Shown and summed up. None is kept. */
   onMeters(l: (source: Source, values: Record<string, number>) => void): void {
     this.#onMeters.add(l);
   }

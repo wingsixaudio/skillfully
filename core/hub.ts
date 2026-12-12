@@ -38,6 +38,7 @@ import { type Screen, Screens } from "./screens.ts";
 import { bringToShape } from "./shape.ts";
 import { Agent } from "./agent.ts";
 import { Engine, type EngineTuning } from "./engine.ts";
+import { MeterHistory, type MeterHistoryTuning } from "./meter_history.ts";
 import { Talks } from "./talk.ts";
 import { Themes, THEMES_DIR } from "./themes.ts";
 import { Updates, type UpdatesOptions } from "./update.ts";
@@ -74,6 +75,8 @@ export interface HubOptions {
   engine?: EngineTuning;
   /** Timings of the rules a test may shorten. */
   automations?: AutomationTuning;
+  /** How what meters read is summarized and for how long it is kept, for a test to shorten. */
+  meters?: MeterHistoryTuning;
   /** Start with every rule left alone: none fires and none can be run. */
   noAutomations?: boolean;
 }
@@ -109,6 +112,8 @@ export interface Hub {
   /** The rules the hub runs by itself, and where they are kept. */
   automations: Automations;
   rules: RuleStore;
+  /** What each meter read, as short summaries. */
+  meterHistory: MeterHistory;
   /** Drivers, by id. */
   hosts: Map<string, PluginHost>;
   screens: Map<string, Screen>;
@@ -253,7 +258,13 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
     get: () => kept.get(newest),
     set: (made) => kept.set(newest, made),
   }, opts.storeEverySeconds);
-  const engine = new Engine({ accounts, agent, automations, capabilities, log, rules, screens }, opts.engine);
+  // What meters read is summarized as it arrives. The readings themselves go no further than this.
+  const meterHistory = new MeterHistory(db, capabilities, opts.meters);
+  devices.onMeters((source, values) => meterHistory.hear(source, values));
+  const engine = new Engine(
+    { accounts, agent, automations, capabilities, log, meters: meterHistory, rules, screens },
+    opts.engine,
+  );
   screens.talks = new Talks({ agent, engine });
   const updates = new Updates({
     running: null,
@@ -548,11 +559,13 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
     hubDevice,
     automations,
     rules,
+    meterHistory,
     hosts,
     screens: screens.all,
     skills,
     async stop() {
       automations.stop();
+      meterHistory.stop();
       updates.stop();
       await engine.stop();
       screens.closeAll();

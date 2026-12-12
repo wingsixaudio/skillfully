@@ -112,6 +112,7 @@ Deno.test("the agent changes something only after the person's yes, and then exa
     "devices",
     "find_values",
     "read_values",
+    "meter_history",
     "automations",
     "read_automation",
     "automation_format",

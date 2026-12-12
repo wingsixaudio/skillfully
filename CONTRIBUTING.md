@@ -75,7 +75,8 @@ Rules a driver must keep (the conformance test checks them):
 - **Answer every value exactly once**, in `values` or in `errors`.
 - **Send a `state` message when something changes at the device.**
 - **Meters go in `meters`, never in `state`.** If the device has meters its capability names, pass on what
-  they read with `link.meters`, at the device's own pace. The hub thins them and keeps none of it.
+  they read with `link.meters`, at the device's own pace. The hub thins them and keeps none of the readings,
+  only a short summary.
 - **Store nothing.** Settings arrive when the hub starts you.
 - **Import only your own files** and `sdk/plugin.ts`. Nothing from the internet or npm at run time.
 

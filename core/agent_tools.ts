@@ -14,6 +14,7 @@ import type { Keeping } from "./agent_docs.ts";
 import type { Capabilities } from "./capabilities.ts";
 import type { Source } from "./source.ts";
 import type { Log, LogEntry } from "./log.ts";
+import type { MeterHistory } from "./meter_history.ts";
 import type { Ruling } from "./agent_rules.ts";
 import type { Tool } from "./model.ts";
 import { readWatch, watches } from "./watching.ts";
@@ -34,6 +35,8 @@ export interface Looking {
   entry(e: LogEntry): boolean;
   capabilities: Capabilities;
   log: Log;
+  /** What each meter read, as short summaries. Absent on a hub that keeps none. */
+  meters?: MeterHistory;
   /** What this run may do with the documents screens keep. */
   kept: Keeping;
   /** What this run may do with the rules the hub runs by itself. Absent on a hub that runs none. */
@@ -147,8 +150,57 @@ export function toolsFor(l: Looking): Tool[] {
       },
     },
   ];
+  if (l.meters) tools.push(history(l.meters));
   return l.readsLog ? [...tools, LOG] : tools;
 }
+
+/** The steps a meter's history can be asked for in, by what the agent writes. */
+const STEPS: Record<string, number> = {
+  "30s": 30_000,
+  "5m": 300_000,
+  "30m": 1_800_000,
+  "1h": 3_600_000,
+  "1d": 86_400_000,
+};
+
+const history = (kept: MeterHistory): Tool => ({
+  name: "meter_history",
+  description:
+    "How loud things have been. The hub keeps none of a meter's readings. It keeps a summary of each meter " +
+    `for every ${
+      Math.round(kept.windowMs / 1000)
+    } seconds it was playing: peak (the most it read), average ` +
+    "(the mean of what it read while playing) and playing_seconds (for how much of the time it was playing). " +
+    "A meter is playing while it reads above the level its kind of device counts as something being there, " +
+    "given as playing_above. A stretch with nothing playing keeps nothing, so a gap means silence or a hub " +
+    `that was not running, and this cannot tell you which. Summaries are kept for ${kept.keepDays} days. ` +
+    "Without every: one line for each meter that played between since and until, summed up over that whole " +
+    "time. Use it to compare inputs with each other, or one input between two stretches of time by asking " +
+    "twice. With every, and meter naming one meter: that meter step by step, for how its level moved. " +
+    "Times are ISO 8601. Left out, until is now and since is three hours before until. Say only what the " +
+    "numbers show. A peak near the top of the range is close to clipping. An average is a mean of meter " +
+    "readings, not loudness as an ear hears it.",
+  input: {
+    type: "object",
+    properties: {
+      device: { type: "string", description: "The device's id, from devices." },
+      meter: {
+        type: "string",
+        description: "Only this meter, by its name with a number in place of each part in braces. A star " +
+          "stands for any one part. Every meter of the device if left out.",
+      },
+      since: { type: "string", description: "From this time on." },
+      until: { type: "string", description: "Up to this time." },
+      every: {
+        type: "string",
+        enum: Object.keys(STEPS),
+        description: "Give one meter in steps this long. Needs meter to name exactly one.",
+      },
+    },
+    required: ["device"],
+    additionalProperties: false,
+  },
+});
 
 const LOG: Tool = {
   name: "read_log",
@@ -241,7 +293,7 @@ const METERS = "Live readings the device sends many times a second. The hub pass
   "is showing them and keeps none, so they are not among the device's values: read_values and find_values " +
   "do not find them, and you cannot say what one reads right now. A screen can show one by its name, with " +
   "a number in place of each part in braces. A rule can compare one with a level, named the same way: " +
-  "automation_format says how.";
+  "automation_format says how. How loud each has been is kept as short summaries: meter_history reads them.";
 
 /** What kind of value each of a device's values is. It follows from the name alone, so it is worked out once. */
 interface Kind {
@@ -455,6 +507,108 @@ export async function look(l: Looking, name: string, input: Record<string, unkno
       content: fitted(found, (values, cut) => ({ device: h.id, values, more: more + cut })),
       note: { ...note, found: found.length, more },
       words: `Searched ${h.name} for “${words.join(" ")}”: ${found.length + more} found`,
+    };
+  }
+
+  if (name === "meter_history" && l.meters) {
+    const h = device(input.device);
+    if (!h) return noDevice("meter_history");
+    const see = l.seer(h.id);
+    const time = (v: unknown, otherwise: number) => (v === undefined ? otherwise : Date.parse(String(v)));
+    const until = time(input.until, Date.now());
+    const since = time(input.since, until - 3 * 3_600_000);
+    if (!Number.isFinite(since) || !Number.isFinite(until) || since >= until) {
+      return no(
+        "since and until must be times like 2026-03-01T09:30:00-06:00, with since the earlier.",
+        { tool: "meter_history" },
+        "Asked for a stretch of time that is not one",
+      );
+    }
+    const wanted = input.meter === undefined ? undefined : text(input.meter, 200).split("/");
+    const named = (meter: string) => {
+      if (!wanted) return true;
+      const parts = meter.split("/");
+      return parts.length === wanted.length && wanted.every((w, i) => w === "*" || w === parts[i]);
+    };
+    const one = (n: number) => Math.round(n * 10) / 10;
+    const iso = (at: number) => new Date(at).toISOString();
+    // What each kind of meter is measured in, and above what it counts as playing.
+    const kinds = () => {
+      const seen = new Map<string, Record<string, unknown>>();
+      for (const m of l.capabilities.metersPromised(h.capabilities)) {
+        const shape = m.key.slice(0, m.key.indexOf("/") + 1) + m.def.key;
+        if (seen.has(shape) || !see(m.key)) continue;
+        seen.set(shape, {
+          meter: shape,
+          title: m.def.title,
+          ...(m.def.unit ? { unit: m.def.unit } : {}),
+          min: m.min,
+          max: m.max,
+          playing_above: m.playing,
+        });
+      }
+      return [...seen.values()];
+    };
+    if (input.every !== undefined) {
+      const step = STEPS[String(input.every)];
+      if (!step || !wanted || wanted.includes("*") || !see(wanted.join("/"))) {
+        return no(
+          "With every, meter must name exactly one meter you can see, and every must be one of " +
+            Object.keys(STEPS).join(", ") + ".",
+          { tool: "meter_history", device: h.id },
+          "Asked for one meter in steps without naming one",
+        );
+      }
+      const meter = wanted.join("/");
+      const points = l.meters.series(h.id, meter, since, until, step, 501);
+      const cut = points.length > 500;
+      return {
+        content: fitted(points.slice(0, 500), (kept, left) => ({
+          device: h.id,
+          meter,
+          every: input.every,
+          since: iso(since),
+          until: iso(until),
+          points: kept.map((p) => ({
+            at: iso(p.at),
+            peak: one(p.peak),
+            average: one(p.average),
+            playing_seconds: one(p.playing),
+          })),
+          more: left + (cut ? 1 : 0) > 0,
+          kinds: kinds(),
+          ...(points.length
+            ? {}
+            : { note: "Nothing was playing on it in that time, or the hub was not running." }),
+        })),
+        note: { tool: "meter_history", device: h.id, meter, points: points.length },
+        words: `Looked at how loud one meter on ${h.name} was over time`,
+      };
+    }
+    const rows = l.meters.totals(h.id, since, until).filter((r) => named(r.meter) && see(r.meter));
+    return {
+      content: fitted(rows, (kept, left) => ({
+        device: h.id,
+        since: iso(since),
+        until: iso(until),
+        meters: kept.map((r) => ({
+          meter: r.meter,
+          peak: one(r.peak),
+          average: one(r.average),
+          playing_seconds: one(r.playing),
+          first: iso(r.at),
+          last: iso(r.last),
+        })),
+        more: left,
+        kinds: kinds(),
+        ...(rows.length
+          ? {}
+          : { note: "Nothing you can see was playing in that time, or the hub was not running." }),
+      })),
+      note: { tool: "meter_history", device: h.id, found: rows.length },
+      words: `Looked at how loud ${rows.length} meter${rows.length === 1 ? "" : "s"} on ${h.name} ${
+        rows.length === 1 ? "was" : "were"
+      }`,
     };
   }
 

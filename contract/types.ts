@@ -144,7 +144,7 @@ export interface ValueDef {
 
 /**
  * What a device is doing right now, as a number that never stops moving: how loud an input is. It is not a
- * value. A driver reports it in a meters message and never in its state, and the hub keeps none of it.
+ * value. A driver reports it in a meters message and never in its state, and the hub keeps none of the readings, only a short summary of each stretch it was playing.
  */
 export interface MeterDef {
   key: string;
@@ -154,6 +154,12 @@ export interface MeterDef {
   bounds?: Record<string, string>;
   min: number | string;
   max: number | string;
+  /**
+   * Above this, something is there: a reading at or under it is quiet. A number, or the option that holds
+   * it. Left out, anything above the least it can read counts. The hub keeps a short summary of each meter
+   * for the time it was above this, and nothing for the rest.
+   */
+  playing?: number | string;
   when?: string;
 }
 
