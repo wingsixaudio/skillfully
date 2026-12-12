@@ -296,6 +296,16 @@
             : item.kind !== "trigger" && item.kind !== "list";
           if (fits) out.push({ ...item, plugin });
         }
+        // A device's meters are not among its values: they are listed from what the device says it has. Only
+        // a meter can draw one.
+        if (kind === "meter") {
+          for (const key of C.meters(host.defs(), plugin)) {
+            const info = C.describe(key, host.defs(), plugin);
+            if (!info || !host.sees(key)) continue;
+            const label = info.title + (info.which ? ", " + info.which : "");
+            out.push({ key, label, kind: "number", writable: false, plugin });
+          }
+        }
       }
       const rank = (i) => (i.first ? 0 : 2) + (kind === "toggle" && i.kind !== "boolean" ? 1 : 0);
       return out.sort((a, b) =>

@@ -451,7 +451,7 @@
           }
         },
         {
-          "title": "A number shown as a bar, which cannot be changed from here. Taller than wide, it stands up",
+          "title": "A number shown as a bar, which cannot be changed from here. Taller than wide, it stands up. Tied to one of a device's own meters, such as console/input/3/meter, it moves as the readings come",
           "type": "object",
           "additionalProperties": false,
           "required": [

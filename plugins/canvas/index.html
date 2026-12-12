@@ -642,7 +642,8 @@
       text-align: center;
       padding: 8px 2px;
     }
-    .slider.up .name {
+    .slider.up .name,
+    .meter.up .name {
       font-size: var(--size-caption);
       overflow-wrap: break-word;
     }
@@ -761,6 +762,48 @@
     }
     .meter .num {
       font-size: var(--size-small);
+    }
+    /* A meter of the device's own: it moves many times a second, so only what is cheap to draw is changed. */
+    .meter.live .num {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .meter.live.up .track {
+      width: 10px;
+    }
+    .meter.live.across .track {
+      height: 10px;
+    }
+    .meter.live .fill {
+      inset: 0;
+      border-radius: 0;
+      transition: none;
+      will-change: transform;
+    }
+    .meter.live.up .fill {
+      transform-origin: bottom;
+      transform: scaleY(0);
+    }
+    .meter.live.across .fill {
+      transform-origin: left;
+      transform: scaleX(0);
+    }
+    /* The highest it has been in the last moment: a line that stays while the bar falls away. */
+    .meter .peak {
+      position: absolute;
+      background: var(--text);
+    }
+    .meter.up .peak {
+      left: 0;
+      right: 0;
+      height: 2px;
+      margin-bottom: -1px;
+    }
+    .meter.across .peak {
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      margin-left: -1px;
     }
 
     /* A light */
@@ -1945,6 +1988,25 @@
       const standing = (p, t) =>
         p.sends ? (p.shows ? tie(p.shows.key, p.shows.device ?? p.device, p.missing) : null) : t;
 
+      // Meters that are moving. One painter draws them all, once a frame, and stops when none is left.
+      const moving = new Set();
+      let painting = 0;
+      function paintMeters(now) {
+        painting = 0;
+        for (const paint of moving) if (!paint(now)) moving.delete(paint);
+        if (moving.size) painting = requestAnimationFrame(paintMeters);
+      }
+      function move(paint) {
+        moving.add(paint);
+        painting ||= requestAnimationFrame(paintMeters);
+      }
+      /** How long a meter takes to fall from the top of its range to the bottom once the sound stops. */
+      const METER_FALL_MS = 1200;
+      /** How long the highest reading stays marked, and stays the number shown. */
+      const METER_HOLD_MS = 1500;
+      /** With no reading for this long there is nothing to show: a meter that has stopped must not look live. */
+      const METER_QUIET_MS = 1500;
+
       // A number shown as a bar. Nothing can be changed from it: it is for looking at.
       function meter(p) {
         const t = tie(p.key, p.device, p.missing);
@@ -1961,11 +2023,15 @@
         title(name, p, t);
         if (!t.plugin) return off(e, t);
         const info = t.info || {};
+        if (info.absent) {
+          return off(e, { short: "No meter", words: `${t.plugin.name} does not report this meter.` });
+        }
         const r = { min: p.min ?? info.min ?? 0, max: p.max ?? info.max ?? 100, unit: info.unit };
         e.setAttribute("role", "meter");
         e.setAttribute("aria-valuemin", r.min);
         e.setAttribute("aria-valuemax", r.max);
         calledBy(e, name);
+        if (info.meter) return live(e, t, r, { up, fill, track, num });
         t.watch((v) => {
           const n = asNumber(v);
           const at = n === null ? "0%" : C.toPlace(Math.min(r.max, Math.max(r.min, n)), r) * 100 + "%";
@@ -1973,6 +2039,69 @@
           else fill.style.width = at;
           num.textContent = n === null ? "—" : shown(n, info);
           if (n !== null) e.setAttribute("aria-valuenow", n);
+        });
+        return e;
+      }
+
+      /**
+       * A meter of the device's own, such as how loud an input is. Readings come many times a second and none
+       * is kept. The bar jumps up to a reading and falls away from it, the highest of the last moment stays
+       * marked and is the number shown, and when readings stop the meter is empty again.
+       */
+      function live(e, t, r, { up, fill, track, num }) {
+        const peak = el("i", { className: "peak", hidden: true });
+        track.append(peak);
+        e.classList.add("live");
+        const span = r.max - r.min;
+        let heard = null, heardAt = 0; // the newest reading, and when it came
+        let at = null, then = 0; // where the bar is drawn, and when it was last drawn
+        let top = null, topAt = 0; // the highest of the last moment
+        let drawn = "", said = "";
+        const scale = (n) => (up ? "scaleY(" : "scaleX(") + C.toPlace(n, r).toFixed(4) + ")";
+        const empty = () => {
+          heard = at = top = null;
+          fill.style.transform = drawn = "";
+          peak.hidden = true;
+          num.textContent = said = "—";
+          e.removeAttribute("aria-valuenow");
+          e.removeAttribute("aria-valuetext");
+        };
+        const paint = (now) => {
+          if (!e.isConnected) return false;
+          if (heard === null || now - heardAt > METER_QUIET_MS) {
+            empty();
+            return false;
+          }
+          const fallen = at === null ? r.min : at - span * (now - then) / METER_FALL_MS;
+          at = Math.max(heard, fallen, r.min);
+          then = now;
+          const next = scale(at);
+          if (next !== drawn) fill.style.transform = drawn = next;
+          if (top === null || heard >= top || now - topAt > METER_HOLD_MS) {
+            // Always a reading the device gave, never somewhere the falling bar happened to be.
+            top = heard;
+            topAt = now;
+            // At the bottom of its range there is nothing to mark.
+            peak.hidden = top <= r.min;
+            peak.style[up ? "bottom" : "left"] = (C.toPlace(top, r) * 100).toFixed(2) + "%";
+            const tidy = Math.round(top * 10) / 10;
+            const words = shown(tidy, t.info);
+            if (words !== said) {
+              said = words;
+              // Standing up, a meter is as narrow as a fader: the number alone fits, and its unit is said.
+              num.textContent = up ? String(tidy) : words;
+              e.setAttribute("aria-valuenow", tidy);
+              e.setAttribute("aria-valuetext", words);
+            }
+          }
+          return true;
+        };
+        t.watch((v) => {
+          const n = asNumber(v);
+          if (n === null) return;
+          heard = Math.min(r.max, Math.max(r.min, n));
+          heardAt = performance.now();
+          move(paint);
         });
         return e;
       }
@@ -2634,6 +2763,7 @@
           plugins: () => plugins,
           values: (plugin) => values.get(plugin) || new Map(),
           defs: () => defs,
+          sees: (key) => C.may(reach.read, key),
           slots: () => me.slots || {},
           draw,
           remove: (done) => {
@@ -2682,6 +2812,8 @@
         const starts = [];
         for (const s of STARTERS) {
           if (!plugins.some((p) => p.capabilities && s.needs in p.capabilities)) continue;
+          // One made of meters is offered only when a device says it has them.
+          if (s.meter && !plugins.some((p) => C.meters(defs, p).includes(s.meter))) continue;
           starts.push({ name: s.doc.name, about: s.about, id: s.id, doc: s.doc });
         }
         for (const plugin of plugins) {
@@ -2804,7 +2936,11 @@
         const keys = {};
         for (const plugin of plugins) {
           const mine = [...(shown[plugin.id] || []), ...more].sort();
-          if (mine.length) keys[plugin.id] = mine.includes("**") ? ["**"] : mine;
+          if (!mine.length) continue;
+          // Asking for everything does not ask for meters: the hub passes on only the ones asked for by name.
+          keys[plugin.id] = mine.includes("**")
+            ? ["**", ...mine.filter((k) => (C.describe(k, defs, plugin) || {}).meter)]
+            : mine;
         }
         const text = JSON.stringify(keys);
         if (text === told) return;
@@ -2911,6 +3047,12 @@
             // A starter made from a device's ready-made buttons can only be offered once they have arrived.
             if (!$("shelf").hidden) drawShelf();
             if (arr) arr.heard();
+          }
+        }
+        if (m.type === "meters") {
+          // Meters are shown as they come and kept nowhere: a piece drawing one is told, and that is all.
+          for (const [k, v] of Object.entries(m.values || {})) {
+            for (const fn of subs.get(m.plugin + "|" + k) || []) fn(v);
           }
         }
         if (m.type === "ack") {

@@ -199,6 +199,11 @@ Every piece has `type` and `at`. A piece tied to a device has a `key`, and may n
   ```
 - A **meter** shows a number as a bar and changes nothing. Its range is the device's, or `min` and `max`, or 0
   to 100. A number a device reports as words still works.
+- A meter can also be tied to **one of the device's own meters**, such as `console/input/3/meter`: how loud an
+  input is right now. These are not values. They come many times a second and nothing keeps them. The bar
+  jumps up to a reading and falls away from it, a line marks the highest of the last moment, and that highest
+  is the number shown. When readings stop, the meter is empty again within two seconds, so a meter never looks
+  live when it is not. A device that does not say it has the meter shows "No meter".
 - A **light** is lit while its value is `is` (`true` if left out). In `red` it is an on-air light. Taller than
   one row, the light is larger and its name is under it.
 - A **goto** button goes to the page named in `page`, as it is written in this canvas. It is how a canvas with
@@ -293,7 +298,8 @@ row of sources with the live one lit, camera presets, and a run sheet across thr
 
 ## What it cannot do yet
 
-- **Meters.** The hub has no message for them yet.
+- **Colors on a meter for how loud is too loud.** A meter is one color. Where the loud part starts is the
+  device's to say, and the hub's definition of a meter has no place for it yet.
 - **A button that acts on press and again on release**, for moving a camera while it is held.
 - **Companion's own button feedback.** A button is lit from a reading, with `lit`.
 - **Giving a role one canvas and not another.** Reach is set by the abilities above, for the whole screen.
