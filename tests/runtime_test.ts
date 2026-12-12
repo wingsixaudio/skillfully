@@ -2,8 +2,9 @@
 // here, by name, with what each waits for. The list can only get shorter: a use that is not on it fails this
 // test, and so does a name left on it that nothing uses any more.
 //
-// Files are not on it. The hub reads and writes them through node:fs, which every runtime it could move to
-// has.
+// Files are not on it, and neither is how the program is started and stopped. The hub reads and writes files
+// through node:fs, and reads its arguments, its environment and its signals through node:process. Every
+// runtime it could move to has both.
 
 import * as fs from "node:fs/promises";
 import { assertEquals } from "./assert.ts";
@@ -12,25 +13,19 @@ import { assertEquals } from "./assert.ts";
 const FOLDERS = ["core", "launcher", "conformance"];
 
 const STILL: Record<string, string> = {
-  // The program itself: how it was started, where it is running, and how it ends.
-  "Deno.args": "node:process, with the rest of this group",
-  "Deno.exit": "node:process",
-  "Deno.env": "node:process",
-  "Deno.pid": "node:process",
-  "Deno.build": "node:process",
-  "Deno.version": "node:process",
-  "Deno.execPath": "node:process",
-  "Deno.stdin": "node:process",
-  "Deno.addSignalListener": "node:process",
   // Starting a driver. The flags a driver is started with are this runtime's, so this moves with the
-  // sandbox.
+  // sandbox, and with it where the runtime's own program is.
   "Deno.Command": "node:child_process, once a driver's limits do not come from this runtime's flags",
   "Deno.ChildProcess": "node:child_process",
+  "Deno.execPath": "node:process, with the two above",
   // The web server and the connections screens and drivers keep open.
   "Deno.serve": "node:http",
   "Deno.HttpServer": "node:http",
   "Deno.NetAddr": "node:http",
   "Deno.upgradeWebSocket": "a WebSocket server that is not this runtime's",
+  // Which version of the runtime this is, for an update that needs a newer one. It changes when the
+  // runtime does.
+  "Deno.version": "the next runtime's own version",
   // The one file call left. Finding the system's scratch folder any other way asks for a permission the
   // hub is not started with.
   "Deno.makeTempDir": "node:fs, once the hub's own permissions are not this runtime's flags",

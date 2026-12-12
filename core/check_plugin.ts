@@ -3,14 +3,18 @@
 //   deno task check-plugin --all plugins      every plugin in a folder
 // Exits 0 when the hub would accept it.
 
+import process from "node:process";
 import * as fs from "node:fs/promises";
 import { Capabilities, CAPABILITIES_DIR } from "./capabilities.ts";
 import { inspectPlugin } from "./plugins.ts";
 import { runtimeOf } from "./runtimes.ts";
 
-let dirs = Deno.args.filter((a) => !a.startsWith("--")).map((d) => d.replace(/[\\/]$/, ""));
+/** What came after the program's own name on the command line. */
+const args = process.argv.slice(2);
+
+let dirs = args.filter((a) => !a.startsWith("--")).map((d) => d.replace(/[\\/]$/, ""));
 // --all <folder>: every plugin in a folder. Shells differ on what plugins/* means, so the hub lists it itself.
-if (Deno.args.includes("--all")) {
+if (args.includes("--all")) {
   const root = dirs[0] ?? "plugins";
   dirs = [];
   for (const entry of await fs.readdir(root, { withFileTypes: true })) {
@@ -22,7 +26,7 @@ if (!dirs.length) {
   console.error(
     "usage: deno task check-plugin <plugin folder> [more folders]\n       deno task check-plugin --all [plugins folder]",
   );
-  Deno.exit(2);
+  process.exit(2);
 }
 const capabilities = await Capabilities.load(CAPABILITIES_DIR);
 let failed = 0;
@@ -53,4 +57,4 @@ for (const dir of dirs) {
     console.log(`FAIL  ${dir}\n      ${(err as Error).message}`);
   }
 }
-Deno.exit(failed ? 1 : 0);
+process.exit(failed ? 1 : 0);

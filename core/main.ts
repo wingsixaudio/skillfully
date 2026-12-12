@@ -6,6 +6,7 @@
 //
 // Everything else about a driver is decided on the admin page and kept in the hub's own record of it.
 
+import process from "node:process";
 import * as fs from "node:fs/promises";
 import { type PluginConfig, startHub } from "./hub.ts";
 import { NewerData } from "./shape.ts";
@@ -13,14 +14,17 @@ import { here } from "./paths.ts";
 import { STORE_KEYS, STORE_URL } from "./store.ts";
 import { RESTART, type Version } from "./update.ts";
 
+/** What came after the program's own name on the command line. */
+const args = process.argv.slice(2);
+
 const root = here("..", import.meta.url).replace(/\/$/, "");
-const lan = Deno.args.includes("--lan");
-const portArg = Deno.args.find((a) => a.startsWith("--port="));
+const lan = args.includes("--lan");
+const portArg = args.find((a) => a.startsWith("--port="));
 // --data=<folder> keeps this hub's log and people somewhere other than ./data.
 // --home=<folder> is how an installed hub is started: the folder holds every version of the hub, its
 // data, and its backups. A hub started that way can be updated by its Update button.
-const home = Deno.args.find((a) => a.startsWith("--home="))?.slice(7).replace(/[\\/]$/, "");
-const dataDir = Deno.args.find((a) => a.startsWith("--data="))?.slice(7) ??
+const home = args.find((a) => a.startsWith("--home="))?.slice(7).replace(/[\\/]$/, "");
+const dataDir = args.find((a) => a.startsWith("--data="))?.slice(7) ??
   (home ? `${home}/data` : `${root}/data`);
 // A packed version says which one it is. A hub run from its source says nothing, and is not updated.
 const running: Version | null = await fs.readFile(`${root}/bundle.json`, "utf8").then((t) => {
@@ -33,7 +37,7 @@ const running: Version | null = await fs.readFile(`${root}/bundle.json`, "utf8")
 // A driver starts in Listen unless whoever starts the hub says otherwise. The simulators that come with
 // the hub are named in the hub task, so there is something to move on a first run.
 const act = new Set(
-  (Deno.args.find((a) => a.startsWith("--act="))?.slice(6) ?? "").split(",").filter(Boolean),
+  (args.find((a) => a.startsWith("--act="))?.slice(6) ?? "").split(",").filter(Boolean),
 );
 
 async function folders(root: string): Promise<PluginConfig[]> {
@@ -58,8 +62,8 @@ const plugins = [
 
 /** The store this hub reads, and the keys its list must be signed with. Another store brings its own key. */
 function store(): { storeUrl: string; storeKeys: string[] } {
-  const other = Deno.args.find((a) => a.startsWith("--store="))?.slice(8);
-  const keys = Deno.args.filter((a) => a.startsWith("--store-key=")).map((a) => a.slice(12)).filter(Boolean);
+  const other = args.find((a) => a.startsWith("--store="))?.slice(8);
+  const keys = args.filter((a) => a.startsWith("--store-key=")).map((a) => a.slice(12)).filter(Boolean);
   return other ? { storeUrl: other, storeKeys: keys } : { storeUrl: STORE_URL, storeKeys: STORE_KEYS };
 }
 
@@ -73,31 +77,31 @@ const hub = await startHub({
   // --store=<address> reads another store's list, and --store-key=<its public key> says who signs it.
   // --no-store uses none: devices are then added from files.
   // --store-every=<seconds> says how often its list is read again. Five minutes unless told otherwise.
-  ...(Deno.args.includes("--no-store") ? {} : store()),
+  ...(args.includes("--no-store") ? {} : store()),
   // --no-automations starts the hub with every rule left alone: none fires and none can be run. For a
   // hub whose rules are what is going wrong.
-  noAutomations: Deno.args.includes("--no-automations"),
-  storeEverySeconds: Number(Deno.args.find((a) => a.startsWith("--store-every="))?.slice(14)) || undefined,
+  noAutomations: args.includes("--no-automations"),
+  storeEverySeconds: Number(args.find((a) => a.startsWith("--store-every="))?.slice(14)) || undefined,
   updates: {
     home,
     running,
     // --updates=<address> and --update-key=<public key> point a hub at somewhere else that publishes
     // versions, for someone trying the release step out. --no-updates never looks.
-    ...(Deno.args.find((a) => a.startsWith("--updates="))
+    ...(args.find((a) => a.startsWith("--updates="))
       ? {
-        url: Deno.args.find((a) => a.startsWith("--updates="))!.slice(10),
-        packsFrom: Deno.args.find((a) => a.startsWith("--updates="))!.slice(10),
-        keys: Deno.args.filter((a) => a.startsWith("--update-key=")).map((a) => a.slice(13)),
+        url: args.find((a) => a.startsWith("--updates="))!.slice(10),
+        packsFrom: args.find((a) => a.startsWith("--updates="))!.slice(10),
+        keys: args.filter((a) => a.startsWith("--update-key=")).map((a) => a.slice(13)),
       }
       : {}),
-    ...(Deno.args.includes("--no-updates") ? { everyMs: 0 } : {}),
+    ...(args.includes("--no-updates") ? { everyMs: 0 } : {}),
     restart: () => void leave(RESTART),
   },
 }).catch((err) => {
   // Data from a newer hub: said plainly, with nothing after it that looks like a crash.
   if (err instanceof NewerData) {
     console.error(err.message);
-    Deno.exit(1);
+    process.exit(1);
   }
   throw err;
 });
@@ -128,7 +132,7 @@ if (status) {
   await fs.writeFile(
     status,
     JSON.stringify({
-      pid: Deno.pid,
+      pid: process.pid,
       port: hub.port,
       url: `http://127.0.0.1:${hub.port}`,
       version: running,
@@ -142,18 +146,18 @@ if (status) {
 async function leave(code: number) {
   if (status) await fs.rm(status).catch(() => {});
   await hub.stop();
-  Deno.exit(code);
+  process.exit(code);
 }
 const stop = () => leave(0);
 // --stay-with-app: the app that started the hub holds the hub's input open, and the hub stops when that
 // closes. An app that crashes or is forced to quit closes it without doing anything, so a hub never
 // outlives the only thing a person has for stopping it.
-if (Deno.args.includes("--stay-with-app")) {
-  (async () => {
-    const buf = new Uint8Array(64);
-    while ((await Deno.stdin.read(buf).catch(() => null)) !== null) { /* nothing is said this way */ }
-    await leave(0);
-  })();
+if (args.includes("--stay-with-app")) {
+  // Nothing is said this way. Whatever arrives is let go, and the end of it is the app going away.
+  process.stdin.on("data", () => {});
+  process.stdin.once("end", stop);
+  process.stdin.once("close", stop);
+  process.stdin.once("error", stop);
 }
-Deno.addSignalListener("SIGINT", stop);
-if (Deno.build.os !== "windows") Deno.addSignalListener("SIGTERM", stop); // Windows has no such signal
+process.on("SIGINT", stop);
+if (process.platform !== "win32") process.on("SIGTERM", stop); // Windows has no such signal

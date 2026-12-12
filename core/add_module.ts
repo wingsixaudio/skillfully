@@ -4,27 +4,31 @@
 //   deno task add-module module.tgz --set host=192.168.1.50
 // The package is the .tgz file Companion itself installs. Start the hub afterward.
 
+import process from "node:process";
 import * as fs from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { networkNotes, readPackage, writePackage } from "./packages.ts";
 import { here } from "./paths.ts";
 import { Registry } from "./registry.ts";
 
-const file = Deno.args.find((a) => !a.startsWith("--") && a.endsWith(".tgz"));
+/** What came after the program's own name on the command line. */
+const args = process.argv.slice(2);
+
+const file = args.find((a) => !a.startsWith("--") && a.endsWith(".tgz"));
 if (!file) {
   console.error("usage: deno task add-module <package.tgz> [--data=<folder>] [--set name=value ...] [--act]");
-  Deno.exit(2);
+  process.exit(2);
 }
-const dataDir = Deno.args.find((a) => a.startsWith("--data="))?.slice(7) ??
+const dataDir = args.find((a) => a.startsWith("--data="))?.slice(7) ??
   here("../data", import.meta.url);
 const settings: Record<string, unknown> = {};
-for (let i = 0; i < Deno.args.length; i++) {
-  if (Deno.args[i] !== "--set") continue;
-  const pair = Deno.args[++i] ?? "";
+for (let i = 0; i < args.length; i++) {
+  if (args[i] !== "--set") continue;
+  const pair = args[++i] ?? "";
   const eq = pair.indexOf("=");
   if (eq < 1) {
     console.error(`--set needs name=value, not "${pair}"`);
-    Deno.exit(2);
+    process.exit(2);
   }
   const text = pair.slice(eq + 1);
   // Numbers and true/false are taken as such; anything else stays text.
@@ -44,7 +48,7 @@ try {
   const done = await writePackage(pkg, dataDir);
   // The folder holds the plugin. What it is set to and may reach is the hub's own record of it.
   new Registry(db).put(done.id, {
-    mode: Deno.args.includes("--act") ? "act" : "listen",
+    mode: args.includes("--act") ? "act" : "listen",
     settings,
     granted: [],
     denied: [],
@@ -59,7 +63,7 @@ try {
   console.log(`Added ${done.manifest.name} ${done.manifest.version} as ${done.id}`);
   for (const note of networkNotes([])) console.log(`  - ${note}`);
   console.log(
-    Deno.args.includes("--act")
+    args.includes("--act")
       ? "Control enabled: people with permission can run its actions."
       : "Read-only: the hub monitors it and sends it nothing. Add --act to enable control.",
   );
@@ -71,5 +75,5 @@ try {
     ? `this command may only write to ./data. To use another folder, run it yourself with --allow-write=${dataDir}`
     : (err as Error).message;
   console.error(`Not added: ${outside}`);
-  Deno.exit(1);
+  process.exit(1);
 }
