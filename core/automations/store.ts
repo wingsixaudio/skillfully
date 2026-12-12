@@ -8,6 +8,7 @@
 //
 // Approved rules are off until switched on. Every one of these steps is in the log with who took it.
 
+import * as fs from "node:fs/promises";
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { stable } from "../config.ts";
@@ -128,22 +129,22 @@ export class RuleStore {
     if (!this.#dir) return new Map(this.#unfiled);
     const out = new Map<string, string>();
     try {
-      for await (const f of Deno.readDir(this.#dir)) {
-        if (!f.isFile || !f.name.endsWith(".json") || out.size >= MAX_RULES * 2) continue;
+      for (const f of await fs.readdir(this.#dir, { withFileTypes: true })) {
+        if (!f.isFile() || !f.name.endsWith(".json") || out.size >= MAX_RULES * 2) continue;
         const id = f.name.slice(0, -5);
         if (!RULE_ID.test(id)) continue;
-        const info = await Deno.stat(this.#path(id));
-        out.set(id, info.size > LIMITS.bytes ? "" : await Deno.readTextFile(this.#path(id)));
+        const info = await fs.stat(this.#path(id));
+        out.set(id, info.size > LIMITS.bytes ? "" : await fs.readFile(this.#path(id), "utf8"));
       }
     } catch { /* no folder yet: nothing proposed */ }
     return out;
   }
   async #write(id: string, text: string): Promise<void> {
     if (!this.#dir) return void this.#unfiled.set(id, text);
-    await Deno.mkdir(this.#dir, { recursive: true });
+    await fs.mkdir(this.#dir, { recursive: true });
     const beside = `${this.#path(id)}.${crypto.randomUUID().slice(0, 8)}.tmp`;
-    await Deno.writeTextFile(beside, text);
-    await Deno.rename(beside, this.#path(id));
+    await fs.writeFile(beside, text);
+    await fs.rename(beside, this.#path(id));
   }
 
   #read(id: string, text: string): Proposed {
@@ -269,7 +270,7 @@ export class RuleStore {
     this.#db.prepare("DELETE FROM automations WHERE id = ?").run(id);
     this.#kept.delete(id);
     this.#unfiled.delete(id);
-    if (this.#dir && RULE_ID.test(id)) await Deno.remove(this.#path(id)).catch(() => {});
+    if (this.#dir && RULE_ID.test(id)) await fs.rm(this.#path(id)).catch(() => {});
     this.#note("skillfully.automation.removed", id, who, before ? { name: before.rule.name } : {});
     this.#tell();
     return { ok: true };

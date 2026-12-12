@@ -3,6 +3,7 @@
 //   deno task check-theme --all themes      every theme in a folder
 // Exits 0 when the hub would use it. Says how readable each pair of colors is, pass or not.
 
+import * as fs from "node:fs/promises";
 import { checkTheme, colorsIn, measured } from "./themes.ts";
 import { here } from "./paths.ts";
 
@@ -10,8 +11,8 @@ let files = Deno.args.filter((a) => !a.startsWith("--"));
 if (Deno.args.includes("--all")) {
   const root = (files[0] ?? "themes").replace(/[\\/]$/, "");
   files = [];
-  for await (const f of Deno.readDir(root)) {
-    if (f.isFile && f.name.endsWith(".json")) files.push(`${root}/${f.name}`);
+  for (const f of await fs.readdir(root, { withFileTypes: true })) {
+    if (f.isFile() && f.name.endsWith(".json")) files.push(`${root}/${f.name}`);
   }
   files.sort();
 }
@@ -21,12 +22,12 @@ if (!files.length) {
   );
   Deno.exit(2);
 }
-const own = colorsIn(await Deno.readTextFile(here("./web/tokens.css", import.meta.url)));
+const own = colorsIn(await fs.readFile(here("./web/tokens.css", import.meta.url), "utf8"));
 let failed = 0;
 for (const file of files) {
   let candidate: unknown;
   try {
-    candidate = JSON.parse(await Deno.readTextFile(file));
+    candidate = JSON.parse(await fs.readFile(file, "utf8"));
   } catch (e) {
     console.log(
       `FAIL  ${file}\n      ${e instanceof SyntaxError ? "not JSON: " + e.message : "could not be read"}`,

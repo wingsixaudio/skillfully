@@ -14,6 +14,7 @@
 // Reach is the same as for a person: a document can be read or kept only by someone whose abilities on
 // that screen say so, and here that means the agent and the person asking, both.
 
+import * as fs from "node:fs/promises";
 import { DOCUMENT_FILE_MAX } from "./plugins.ts";
 import Ajv2020 from "ajv/dist/2020.js";
 import { explain } from "../contract/mod.ts";
@@ -132,8 +133,8 @@ export function formatOf(screen: Screen): Promise<Format> {
         if (!name || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(name)) return "";
         try {
           const path = `${screen.dir}/${name}`;
-          const info = await Deno.lstat(path);
-          return info.isFile && info.size <= most ? await Deno.readTextFile(path) : "";
+          const info = await fs.lstat(path);
+          return info.isFile() && info.size <= most ? await fs.readFile(path, "utf8") : "";
         } catch {
           return "";
         }

@@ -2,6 +2,7 @@
 // The hub and the `check-plugin` command both use this, so a contributor sees
 // exactly what the hub would say.
 
+import * as fs from "node:fs/promises";
 import type { Manifest } from "../contract/mod.ts";
 import { abilitiesProblem, ANY, DOCUMENTS, RESERVED } from "./access.ts";
 import type { Capabilities } from "./capabilities.ts";
@@ -19,7 +20,7 @@ export interface Inspected {
 
 async function isFile(path: string): Promise<boolean> {
   try {
-    return (await Deno.stat(path)).isFile;
+    return (await fs.stat(path)).isFile();
   } catch {
     return false;
   }
@@ -73,7 +74,7 @@ export async function inspectPlugin(
       );
     }
     // A screen has no network. Anything it tries to load from elsewhere will silently fail, so say so now.
-    const page = await Deno.readTextFile(`${real}/${manifest.entry}`);
+    const page = await fs.readFile(`${real}/${manifest.entry}`, "utf8");
     const outside = [...page.matchAll(/(?:src|href)\s*=\s*["'](https?:)?\/\/[^"']+["']/gi)].map((m) => m[0]);
     if (outside.length) {
       warnings.push(
@@ -84,7 +85,7 @@ export async function inspectPlugin(
     for (const [what, name] of Object.entries(manifest.documents ?? {})) {
       let text: string;
       try {
-        text = await Deno.readTextFile(`${real}/${name}`);
+        text = await fs.readFile(`${real}/${name}`, "utf8");
       } catch {
         throw new Error(
           `${manifest.id}: it names ${name} for its documents' ${what}, and there is no such file`,
@@ -115,7 +116,7 @@ export async function inspectPlugin(
   }
 
   // Agent Skills format: the file opens with a name and a description an agent can read.
-  const text = await Deno.readTextFile(`${real}/SKILL.md`);
+  const text = await fs.readFile(`${real}/SKILL.md`, "utf8");
   const front = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? "";
   if (!/^name:\s*\S/m.test(front) || !/^description:\s*\S/m.test(front)) {
     throw new Error(`${manifest.id}: SKILL.md must open with a name and a description`);

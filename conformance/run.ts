@@ -4,6 +4,7 @@
 //
 // WARNING: this writes to the device. Never run it against equipment that is in use.
 
+import * as fs from "node:fs/promises";
 import { report, runConformance } from "./suite.ts";
 
 const opt = (name: string) => Deno.args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -12,11 +13,11 @@ const opt = (name: string) => Deno.args.find((a) => a.startsWith(`--${name}=`))?
 if (Deno.args.includes("--all")) {
   const root = (Deno.args.find((a) => !a.startsWith("--")) ?? "plugins").replace(/\/$/, "");
   let failed = 0, tested = 0;
-  for await (const entry of Deno.readDir(root)) {
-    if (!entry.isDirectory) continue;
+  for (const entry of await fs.readdir(root, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
     let kind: unknown;
     try {
-      kind = JSON.parse(await Deno.readTextFile(`${root}/${entry.name}/plugin.json`)).kind;
+      kind = JSON.parse(await fs.readFile(`${root}/${entry.name}/plugin.json`, "utf8")).kind;
     } catch {
       continue;
     }

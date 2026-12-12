@@ -4,6 +4,7 @@
 // it was refused. A driver is always started from that record. Its manifest says what it asks for and
 // is never changed; a package's folder is written once and only ever removed whole.
 
+import * as fs from "node:fs/promises";
 import type { DriverManifest, Mode, Values } from "../contract/mod.ts";
 import type { Capabilities } from "./capabilities.ts";
 import { PluginHost, type Tuning } from "./host.ts";
@@ -271,7 +272,7 @@ export class Devices {
     const written = await writePackage(pkg, this.deps.dataDir!, { name: chosen.name, taken });
     // Checked on the way in like any plugin folder, and known from here on by where it really is.
     const { manifest, dir } = await inspectPlugin(written.dir, this.deps.capabilities).catch(async (err) => {
-      await Deno.remove(written.dir, { recursive: true }).catch(() => {});
+      await fs.rm(written.dir, { recursive: true }).catch(() => {});
       throw err;
     });
     if (manifest.kind !== "driver") throw new Error("the package is not a driver");
@@ -320,9 +321,9 @@ export class Devices {
     const was = this.record(id);
     const scratch = `${this.deps.dataDir!.replace(/[\\/]$/, "")}/run`;
     const staged = `${scratch}/update-${id}`, old = `${scratch}/old-${id}`;
-    await Deno.mkdir(scratch, { recursive: true });
-    await Deno.remove(staged, { recursive: true }).catch(() => {});
-    await Deno.remove(old, { recursive: true }).catch(() => {});
+    await fs.mkdir(scratch, { recursive: true });
+    await fs.rm(staged, { recursive: true }).catch(() => {});
+    await fs.rm(old, { recursive: true }).catch(() => {});
     let manifest: DriverManifest;
     try {
       await writePackageTo(pkg, staged, id, host.manifest.name);
@@ -330,27 +331,27 @@ export class Devices {
       if (checked.manifest.kind !== "driver") throw new Error("the package is not a driver");
       manifest = checked.manifest;
     } catch (err) {
-      await Deno.remove(staged, { recursive: true }).catch(() => {});
+      await fs.rm(staged, { recursive: true }).catch(() => {});
       throw err;
     }
     await host.stop();
     try {
       // Some systems hold on to a folder for a moment after the program in it has stopped.
-      await patiently(() => Deno.rename(host.dir, old));
-      await patiently(() => Deno.rename(staged, host.dir)).catch(async (err) => {
-        await patiently(() => Deno.rename(old, host.dir));
+      await patiently(() => fs.rename(host.dir, old));
+      await patiently(() => fs.rename(staged, host.dir)).catch(async (err) => {
+        await patiently(() => fs.rename(old, host.dir));
         throw err;
       });
     } catch {
       // What was there is still there, or was put back. Start it again as it was.
-      await Deno.remove(staged, { recursive: true }).catch(() => {});
+      await fs.rm(staged, { recursive: true }).catch(() => {});
       await this.#begin(this.#make(host.manifest, host.dir, was));
       for (const l of this.#onReplaced) l(id);
       throw new Error(
         "the new version could not be put in place, so the one that was running was started again",
       );
     }
-    await Deno.remove(old, { recursive: true }).catch(() => {});
+    await fs.rm(old, { recursive: true }).catch(() => {});
     registry.put(id, {
       ...was,
       granted: [...new Set([...was.granted, ...change.alsoGranted])],
@@ -384,7 +385,7 @@ export class Devices {
     this.hosts.delete(id);
     this.#tuning.delete(id);
     this.deps.registry.delete(id);
-    await Deno.remove(host.dir, { recursive: true }).catch(() => {});
+    await fs.rm(host.dir, { recursive: true }).catch(() => {});
     this.deps.log.append({
       type: "skillfully.plugin.removed",
       source: "core",

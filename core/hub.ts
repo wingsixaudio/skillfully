@@ -10,6 +10,7 @@
 //   admin.ts     a superuser's tools
 //   accounts.ts  people, roles and signing in
 
+import * as fs from "node:fs/promises";
 import { backup, DatabaseSync } from "node:sqlite";
 import type { SkillManifest } from "../contract/mod.ts";
 import { Accounts } from "./accounts.ts";
@@ -146,13 +147,13 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
 
   const dataDir = opts.dataDir?.replace(/[\\/]$/, "");
   const addedDir = dataDir ? `${dataDir}/plugins` : undefined;
-  if (addedDir) await Deno.mkdir(addedDir, { recursive: true });
+  if (addedDir) await fs.mkdir(addedDir, { recursive: true });
   // Scratch files the runtime writes for the hub to read. Nothing in here is kept. A hub with nowhere to
   // write still refuses what a driver was not allowed. It just cannot hear what was refused, to ask about it.
   const runDir = dataDir
     ? `${dataDir}/run`
     : await Deno.makeTempDir({ prefix: "skillfully-run-" }).catch(() => undefined);
-  if (runDir) await Deno.mkdir(runDir, { recursive: true });
+  if (runDir) await fs.mkdir(runDir, { recursive: true });
 
   const registry = new Registry(db);
   const devices: Devices = new Devices({
@@ -365,7 +366,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
             const real = await realPath(`${found.dir}/${file[2]}`);
             if (real.startsWith(found.dir + "/") && !real.endsWith("/plugin.json")) {
               const own = `${origin}/screens/${file[1]}/`;
-              return new Response(await Deno.readFile(real), {
+              return new Response(new Uint8Array(await fs.readFile(real)), {
                 headers: {
                   "content-type": TYPES[ext],
                   "content-security-policy":
@@ -557,7 +558,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
       await hubDevice.settled();
       await server.shutdown();
       await gateway.close();
-      if (!dataDir && runDir) await Deno.remove(runDir, { recursive: true }).catch(() => {});
+      if (!dataDir && runDir) await fs.rm(runDir, { recursive: true }).catch(() => {});
       log.append({ type: "skillfully.hub.stopped", source: "core" });
       db.close();
     },

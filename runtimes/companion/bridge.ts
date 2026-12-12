@@ -604,7 +604,7 @@ function filesElsewhereAreNotThere(): void {
 async function loadModule(): Promise<void> {
   let type = "commonjs";
   try {
-    type = JSON.parse(await Deno.readTextFile(`${packageDir}/package.json`)).type ?? "commonjs";
+    type = JSON.parse(await fs.promises.readFile(`${packageDir}/package.json`, "utf8")).type ?? "commonjs";
   } catch { /* no package.json: the old way, CommonJS */ }
   if (type === "module") await import(pathToFileURL(modulePath).href);
   else createRequire(pathToFileURL(modulePath).href)(modulePath);

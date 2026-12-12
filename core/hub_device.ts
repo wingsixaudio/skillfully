@@ -13,6 +13,7 @@
 // It runs inside the hub and is not sandboxed, because there is nothing in it to sandbox: it reaches no
 // network and runs nobody's code. What is in a tag is data.
 
+import * as fs from "node:fs/promises";
 import type { DatabaseSync } from "node:sqlite";
 import type { HealthStatus, Mode, Sets, Value, Values } from "../contract/mod.ts";
 import type { Capabilities } from "./capabilities.ts";
@@ -332,10 +333,10 @@ export class HubDevice implements Source {
       tags: Object.fromEntries(this.tags().map(({ name, ...rest }) => [name, rest])),
     });
     this.#writing = this.#writing.then(async () => {
-      await Deno.mkdir(`${dir}/config`, { recursive: true });
+      await fs.mkdir(`${dir}/config`, { recursive: true });
       const beside = `${dir}/config/tags.json.${crypto.randomUUID().slice(0, 8)}.tmp`;
-      await Deno.writeTextFile(beside, text);
-      await Deno.rename(beside, `${dir}/config/tags.json`);
+      await fs.writeFile(beside, text);
+      await fs.rename(beside, `${dir}/config/tags.json`);
     }).catch((err) => {
       this.#log.append({
         type: "skillfully.config.unwritten",

@@ -10,6 +10,7 @@
 // read and who may change a screen's documents is decided the way everything about a screen is: by what
 // the screen says it uses, and which of its abilities a person's roles switch on.
 
+import * as fs from "node:fs/promises";
 import { stable } from "./config.ts";
 
 export interface Doc {
@@ -56,8 +57,8 @@ export class Documents {
     if (!this.#dir) return [...(this.#held.get(screen)?.keys() ?? [])].sort((a, b) => a.localeCompare(b));
     const names: string[] = [];
     try {
-      for await (const f of Deno.readDir(`${this.#dir}/${screen}`)) {
-        if (f.isFile && !f.isSymlink && f.name.endsWith(".json") && ID.test(f.name.slice(0, -5))) {
+      for (const f of await fs.readdir(`${this.#dir}/${screen}`, { withFileTypes: true })) {
+        if (f.isFile() && !f.isSymbolicLink() && f.name.endsWith(".json") && ID.test(f.name.slice(0, -5))) {
           names.push(f.name);
         }
       }
@@ -71,9 +72,9 @@ export class Documents {
     if (!this.#dir) return this.#held.get(screen)?.get(id) ?? null;
     try {
       const path = `${this.#dir}/${screen}/${id}.json`;
-      const there = await Deno.lstat(path);
-      if (!there.isFile || there.size > MAX_BYTES) return null;
-      const doc = JSON.parse(await Deno.readTextFile(path));
+      const there = await fs.lstat(path);
+      if (!there.isFile() || there.size > MAX_BYTES) return null;
+      const doc = JSON.parse(await fs.readFile(path, "utf8"));
       return doc && typeof doc === "object" && !Array.isArray(doc) ? doc : null;
     } catch {
       return null; // not JSON, or gone in the meantime
@@ -124,16 +125,16 @@ export class Documents {
       return;
     }
     const dir = `${this.#dir}/${screen}`;
-    await Deno.mkdir(dir, { recursive: true });
+    await fs.mkdir(dir, { recursive: true });
     let there = 0, already = false;
-    for await (const f of Deno.readDir(dir)) {
+    for (const f of await fs.readdir(dir, { withFileTypes: true })) {
       if (f.name.endsWith(".json")) there++;
       if (f.name === `${id}.json`) already = true;
     }
     if (!already && there >= MAX_DOCS) throw new Error("this screen has as many documents as it can keep");
     const beside = `${dir}/${id}.json.${crypto.randomUUID().slice(0, 8)}.tmp`;
-    await Deno.writeTextFile(beside, stable(doc));
-    await Deno.rename(beside, `${dir}/${id}.json`);
+    await fs.writeFile(beside, stable(doc));
+    await fs.rename(beside, `${dir}/${id}.json`);
   }
 
   remove(screen: string, id: string): Promise<void> {
@@ -147,6 +148,6 @@ export class Documents {
       this.#held.get(screen)?.delete(id);
       return;
     }
-    await Deno.remove(`${this.#dir}/${screen}/${id}.json`).catch(() => {});
+    await fs.rm(`${this.#dir}/${screen}/${id}.json`).catch(() => {});
   }
 }

@@ -17,6 +17,7 @@
 //
 // A hub started from its source, by someone working on it, is not updated this way. It says so.
 
+import * as fs from "node:fs/promises";
 import type { Log } from "./log.ts";
 import { verify } from "./signing.ts";
 
@@ -272,44 +273,44 @@ export class Updates {
           "Download rejected: checksum mismatch.",
         );
       }
-      await Deno.remove(part, { recursive: true }).catch(() => {});
-      await Deno.remove(into, { recursive: true }).catch(() => {});
-      await Deno.mkdir(part, { recursive: true });
+      await fs.rm(part, { recursive: true }).catch(() => {});
+      await fs.rm(into, { recursive: true }).catch(() => {});
+      await fs.mkdir(part, { recursive: true });
       const file = `${part}.tgz`;
-      await Deno.writeFile(file, pack);
+      await fs.writeFile(file, pack);
       const tar = await new Deno.Command("tar", {
         args: ["-xzf", file, "-C", part],
         stdout: "null",
         stderr: "piped",
       })
         .output();
-      await Deno.remove(file).catch(() => {});
+      await fs.rm(file).catch(() => {});
       const inside = tar.success
-        ? await Deno.readTextFile(`${part}/bundle.json`).then(JSON.parse).catch(() => null)
+        ? await fs.readFile(`${part}/bundle.json`, "utf8").then(JSON.parse).catch(() => null)
         : null;
       if (!inside || inside.number !== l.number || inside.commit !== l.commit) {
-        await Deno.remove(part, { recursive: true }).catch(() => {});
+        await fs.rm(part, { recursive: true }).catch(() => {});
         return fail("unpack", "Could not unpack the update.");
       }
-      await Deno.rename(part, into);
+      await fs.rename(part, into);
 
       // The data as it is now, kept in case the new version is no good. Older copies make way.
-      await Deno.mkdir(`${home}/backups`, { recursive: true });
+      await fs.mkdir(`${home}/backups`, { recursive: true });
       const backup = `${home}/backups/before-${l.number}.db`;
-      await Deno.remove(backup).catch(() => {});
+      await fs.rm(backup).catch(() => {});
       await this.#o.backup(backup);
       const kept: string[] = [];
-      for await (const f of Deno.readDir(`${home}/backups`)) {
+      for (const f of await fs.readdir(`${home}/backups`, { withFileTypes: true })) {
         if (/^before-\d+\.db$/.test(f.name)) kept.push(f.name);
       }
       kept.sort((a, b) => Number(b.slice(7, -3)) - Number(a.slice(7, -3)));
-      for (const old of kept.slice(BACKUPS_KEPT)) await Deno.remove(`${home}/backups/${old}`).catch(() => {});
+      for (const old of kept.slice(BACKUPS_KEPT)) await fs.rm(`${home}/backups/${old}`).catch(() => {});
 
       // Said last, and in one small write: until this is there, nothing has changed.
-      await Deno.writeTextFile(`${home}/next.part`, name(l) + "\n");
-      await Deno.rename(`${home}/next.part`, `${home}/next`);
+      await fs.writeFile(`${home}/next.part`, name(l) + "\n");
+      await fs.rename(`${home}/next.part`, `${home}/next`);
     } catch (err) {
-      await Deno.remove(part, { recursive: true }).catch(() => {});
+      await fs.rm(part, { recursive: true }).catch(() => {});
       // Why, for whoever looks into it. It goes to the hub's own output, not to a page.
       console.error("update:", err);
       return fail("broken", "Update failed. Nothing was changed.");

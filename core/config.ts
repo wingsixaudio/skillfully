@@ -11,6 +11,7 @@
 //   - No secret is ever written to one. A setting is written only when the hub knows it is not a secret.
 //   - What is in a file is data. It is checked against a schema and never run, followed or trusted.
 
+import * as fs from "node:fs/promises";
 import schema from "../contract/v1/config.device.schema.json" with { type: "json" };
 import { ajv, explain } from "../contract/mod.ts";
 import { declared, grantWords } from "./asks.ts";
@@ -231,16 +232,16 @@ export class ConfigFiles {
     const files = new Map<string, DeviceFile>(), problems: Problem[] = [];
     const names: string[] = [];
     try {
-      for await (const f of Deno.readDir(`${this.dir}/devices`)) {
-        if (f.isFile && f.name.endsWith(".json")) names.push(f.name);
+      for (const f of await fs.readdir(`${this.dir}/devices`, { withFileTypes: true })) {
+        if (f.isFile() && f.name.endsWith(".json")) names.push(f.name);
       }
     } catch { /* no folder yet: nothing has been written */ }
     for (const name of names.sort().slice(0, MAX_FILES)) {
       const file = `devices/${name}`;
       const bad = (message: string) => problems.push({ file, message: message.slice(0, 300) });
       try {
-        const info = await Deno.lstat(`${this.dir}/${file}`);
-        if (!info.isFile || info.isSymlink) {
+        const info = await fs.lstat(`${this.dir}/${file}`);
+        if (!info.isFile() || info.isSymbolicLink()) {
           bad("this is not a plain file");
           continue;
         }
@@ -248,7 +249,7 @@ export class ConfigFiles {
           bad("this is larger than a device file can be");
           continue;
         }
-        const value = JSON.parse(await Deno.readTextFile(`${this.dir}/${file}`));
+        const value = JSON.parse(await fs.readFile(`${this.dir}/${file}`, "utf8"));
         if (!validate(value)) {
           bad(explain(validate.errors));
           continue;
@@ -270,7 +271,7 @@ export class ConfigFiles {
 
   async #readOne(id: string): Promise<DeviceFile | undefined> {
     try {
-      const value = JSON.parse(await Deno.readTextFile(this.#path(id)));
+      const value = JSON.parse(await fs.readFile(this.#path(id), "utf8"));
       return validate(value) && value.id === id ? value as DeviceFile : undefined;
     } catch {
       return undefined;
@@ -282,12 +283,12 @@ export class ConfigFiles {
     if (!ID.test(id)) return;
     const text = stable(file);
     try {
-      if ((await Deno.readTextFile(this.#path(id))) === text) return;
+      if ((await fs.readFile(this.#path(id), "utf8")) === text) return;
     } catch { /* not there yet */ }
-    await Deno.mkdir(`${this.dir}/devices`, { recursive: true });
+    await fs.mkdir(`${this.dir}/devices`, { recursive: true });
     const beside = `${this.#path(id)}.${crypto.randomUUID().slice(0, 8)}.tmp`;
-    await Deno.writeTextFile(beside, text);
-    await Deno.rename(beside, this.#path(id));
+    await fs.writeFile(beside, text);
+    await fs.rename(beside, this.#path(id));
   }
 
   /**
@@ -310,7 +311,7 @@ export class ConfigFiles {
     if (!file) {
       // A file that is there and does not pass is somebody's work in progress. It is reported, not replaced.
       try {
-        await Deno.lstat(this.#path(id));
+        await fs.lstat(this.#path(id));
         return;
       } catch { /* not there: write it */ }
       return await this.#write(id, now);
@@ -320,7 +321,7 @@ export class ConfigFiles {
   }
 
   async removed(id: string): Promise<void> {
-    if (ID.test(id)) await Deno.remove(this.#path(id)).catch(() => {});
+    if (ID.test(id)) await fs.rm(this.#path(id)).catch(() => {});
   }
 }
 

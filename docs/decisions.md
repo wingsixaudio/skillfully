@@ -1065,6 +1065,19 @@ from a device that stopped by itself. It works for any device, not only the simu
 on is confirmed like enabling control, since either changes what screens and rules can reach. It is in the
 device's config file as `on`: a file can turn a device off, and turning one on from a file is asked about.
 
+**The hub reads and writes files through `node:fs`.** The people who make Deno have said its development ends
+about a year after October 2026, so the hub has to be able to leave it. Leaving in one step would mean
+changing the web server, the way drivers are started and held to their limits, and every file call at once,
+with nothing to show which change broke what. So it goes a piece at a time, each piece working on the runtime
+the hub has now. Files are the first and the largest: 107 calls. `node:fs` is the same on every runtime the
+hub could move to, and on this one it is held to the same permissions as before. What the hub still uses of
+its runtime alone is listed by name in `tests/runtime_test.ts`, with what each waits for. A new use fails that
+test, and so does a name left on the list that nothing uses, so the list only gets shorter. What is left, in
+the order it can go: how the program reads its arguments and ends (`node:process`), the web server and its
+open connections, and starting drivers, which waits on how a driver is held to its limits once that is not
+this runtime's flags. Which runtime the hub moves to is not decided by this. Drivers, the tests and the tools
+that build a release are not on the list yet.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

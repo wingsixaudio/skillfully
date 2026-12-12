@@ -3,6 +3,7 @@
 // in the hub's own code names a capability a driver implements. The two the
 // hub implements itself, tags and device status, are named in hub_device.ts.
 
+import * as fs from "node:fs/promises";
 import { RESERVED } from "./access.ts";
 import { here } from "./paths.ts";
 import {
@@ -171,9 +172,11 @@ export class Capabilities {
   static async load(dir: string): Promise<Capabilities> {
     const all = new Capabilities();
     const names: string[] = [];
-    for await (const f of Deno.readDir(dir)) if (f.isFile && f.name.endsWith(".json")) names.push(f.name);
+    for (const f of await fs.readdir(dir, { withFileTypes: true })) {
+      if (f.isFile() && f.name.endsWith(".json")) names.push(f.name);
+    }
     for (const name of names.sort()) {
-      const checked = checkCapabilityDef(JSON.parse(await Deno.readTextFile(`${dir}/${name}`)));
+      const checked = checkCapabilityDef(JSON.parse(await fs.readFile(`${dir}/${name}`, "utf8")));
       if (!checked.ok) {
         throw new Error(`${dir}/${name} is not a valid capability definition: ${checked.problem}`);
       }

@@ -6,6 +6,7 @@
 // shows on the next reload. The few places a page differs from one request to the next are written
 // {{like this}} and filled in here, as text.
 
+import * as fs from "node:fs/promises";
 import { TYPES } from "./http.ts";
 import { here } from "./paths.ts";
 
@@ -25,10 +26,10 @@ const text = (s: string) => s.replace(/[&<>"']/g, (c) => ESCAPES[c]);
  * is. A page with no {{here}} has no bar: signing in, joining and setting up.
  */
 async function page(file: string, values: Record<string, string> = {}, html: string[] = []): Promise<string> {
-  let raw = await Deno.readTextFile(WEB + file);
+  let raw = await fs.readFile(WEB + file, "utf8");
   const BAR = /\{\{\s*bar\s*\}\}/;
   if (BAR.test(raw)) {
-    const bar = values.here ? (await Deno.readTextFile(WEB + "bar.html")).trim() : "";
+    const bar = values.here ? (await fs.readFile(WEB + "bar.html", "utf8")).trim() : "";
     raw = raw.replace(BAR, () => bar);
   }
   return raw.replace(
@@ -75,7 +76,7 @@ export const pagePolicy = (origin: string, more = "connect-src 'self'") =>
 export async function fontFile(name: string): Promise<Response | undefined> {
   if (!/^[a-z0-9][a-z0-9.-]*\.woff2$/.test(name)) return undefined;
   try {
-    return new Response(await Deno.readFile(WEB + "fonts/" + name), {
+    return new Response(new Uint8Array(await fs.readFile(WEB + "fonts/" + name)), {
       headers: {
         "content-type": TYPES[".woff2"],
         "cache-control": "public, max-age=31536000, immutable",
@@ -93,7 +94,7 @@ export async function pageFile(name: string): Promise<Response | undefined> {
   const ext = /^[a-z][a-z0-9-]*(\.js|\.css)$/.exec(name)?.[1];
   if (!ext) return undefined;
   try {
-    return new Response(await Deno.readFile(WEB + name), {
+    return new Response(new Uint8Array(await fs.readFile(WEB + name)), {
       headers: {
         "content-type": TYPES[ext],
         "cache-control": "no-cache",

@@ -12,6 +12,7 @@
 // Some themes ship with the hub, in themes/. A superuser can add others from a file, which the hub keeps
 // in its database. Both kinds are held to the same rules, and those rules are all a store would need.
 
+import * as fs from "node:fs/promises";
 import { ajv, type Checked, explain } from "../contract/mod.ts";
 import themeSchema from "../contract/v1/theme.schema.json" with { type: "json" };
 import type { Outcome } from "./accounts.ts";
@@ -148,15 +149,17 @@ export class Themes {
    * starting, as a capability definition that does not pass would: it is a mistake in the hub itself.
    */
   static async load(dir: string, kept: Kept, log: Log): Promise<Themes> {
-    const all = new Themes(colorsIn(await Deno.readTextFile(TOKENS)), kept, log);
+    const all = new Themes(colorsIn(await fs.readFile(TOKENS, "utf8")), kept, log);
     const names: string[] = [];
     try {
-      for await (const f of Deno.readDir(dir)) if (f.isFile && f.name.endsWith(".json")) names.push(f.name);
+      for (const f of await fs.readdir(dir, { withFileTypes: true })) {
+        if (f.isFile() && f.name.endsWith(".json")) names.push(f.name);
+      }
     } catch (e) {
-      if (!(e instanceof Deno.errors.NotFound)) throw e;
+      if ((e as { code?: string }).code !== "ENOENT") throw e;
     }
     for (const name of names.sort()) {
-      const checked = checkTheme(JSON.parse(await Deno.readTextFile(`${dir}/${name}`)), all.#own);
+      const checked = checkTheme(JSON.parse(await fs.readFile(`${dir}/${name}`, "utf8")), all.#own);
       if (!checked.ok) throw new Error(`${dir}/${name} is not a theme the hub can use: ${checked.problem}`);
       if (all.#themes.has(checked.value.id)) {
         throw new Error(`${dir}/${name}: there is already a theme called "${checked.value.id}"`);
@@ -290,7 +293,7 @@ export class Themes {
    * The file is read each time, like every page of the hub, so a change to it shows on the next load.
    */
   async sheet(): Promise<string> {
-    const base = await Deno.readTextFile(TOKENS);
+    const base = await fs.readFile(TOKENS, "utf8");
     const { id, scheme, colors } = this.chosen;
     if (id === OWN) return base;
     // Only what checkTheme held to a pattern is written here: the id, a known name, and # with hex digits.

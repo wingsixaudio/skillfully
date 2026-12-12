@@ -1,6 +1,7 @@
 // File paths that work the same on Linux, macOS and Windows.
 // Inside the hub every path uses forward slashes, whatever the system prefers.
 
+import * as fs from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const forward = (path: string) => path.replaceAll("\\", "/");
@@ -26,5 +27,5 @@ export function toFileUrl(path: string): string {
 
 /** Where a path really leads, with every link followed. */
 export async function realPath(path: string): Promise<string> {
-  return forward(await Deno.realPath(path));
+  return forward(await fs.realpath(path));
 }
