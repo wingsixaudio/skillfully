@@ -110,6 +110,11 @@ export interface Rule {
   /** The while form, in place of `when`: `do` when this becomes true, `otherwise` when it stops. */
   while?: Condition;
   otherwise?: Step[];
+  /**
+   * With `while`: once true, it counts as true until it has stayed false for this many seconds. What is
+   * loud stops between words; a rule that holds on does not let go at each gap.
+   */
+  hold?: number;
   /** A run in the middle of its steps stops the moment this is true. */
   cancel_when?: Condition;
   /** The follow form, in place of `when` and `do`: `set` is kept equal to this value. */
@@ -495,7 +500,7 @@ export function checkRule(candidate: unknown): { ok: true; rule: Rule } | { ok: 
       : form === "follow"
       ? [...shared, "if", "follow", "set", "scale", "min", "max"]
       : form === "while"
-      ? [...shared, "while", "do", "otherwise", "mode", "cancel_when"]
+      ? [...shared, "while", "hold", "do", "otherwise", "mode", "cancel_when"]
       : [...shared, "if", "when", "do", "mode", "cancel_when"],
   );
   if (r.kind !== "automation") say("kind", 'must be "automation"');
@@ -531,8 +536,10 @@ export function checkRule(candidate: unknown): { ok: true; rule: Rule } | { ok: 
     if (r.scale !== undefined) scale("scale", r.scale);
     limits("(root)", r);
   } else {
-    if (form === "while") condition("while", r.while, 1);
-    else if (r.when !== undefined) {
+    if (form === "while") {
+      condition("while", r.while, 1);
+      if (r.hold !== undefined) seconds("hold", r.hold, LIMITS.forSeconds);
+    } else if (r.when !== undefined) {
       if (!Array.isArray(r.when) || r.when.length > LIMITS.triggers) {
         say("when", `must be a list of up to ${LIMITS.triggers} triggers`);
       } else r.when.forEach((t, i) => trigger(`when[${i}]`, t));

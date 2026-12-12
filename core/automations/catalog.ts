@@ -34,6 +34,8 @@ export interface ValueAbout {
   /** The name with its numbered parts in braces, and what each is here: what a range is made from. */
   pattern?: string;
   parts?: { name: string; at: number }[];
+  /** One of the device's meters: how something reads right now. A rule can compare it and nothing else. */
+  meter?: true;
   /** Answering for a name with a range: how many values it stands for, and which one it was asked as. */
   ranged?: number;
   asked?: number;
@@ -51,8 +53,26 @@ export class Catalog {
   about(source: Source, key: string, sources: Source[]): ValueAbout | null {
     const { capabilities, hubDevice } = this.deps;
     const found = capabilities.resolve(source.capabilities, key);
+    if (!found) {
+      const meter = capabilities.meter(source.capabilities, key);
+      if (!meter) return null;
+      return {
+        device: source.id,
+        deviceName: source.name,
+        key,
+        label: (this.names.described(source, key) || key).slice(0, 120),
+        kind: "number",
+        writable: false,
+        meter: true,
+        ...(meter.def.unit ? { unit: meter.def.unit } : {}),
+        min: meter.min,
+        max: meter.max,
+        only: sources.filter((s) => capabilities.meter(s.capabilities, key)).length === 1,
+        ...this.parts(key, meter.def.key),
+      };
+    }
     // A list is for a screen to show. A rule reads the plain values a device offers beside it.
-    if (!found || found.def.kind === "list") return null;
+    if (found.def.kind === "list") return null;
     const hub = source.id === HUB_DEVICE;
     const [kind, what, name] = key.split("/");
     const titled = (k: string) => {
@@ -136,7 +156,9 @@ export class Catalog {
         const key = names[0];
         const having = ref.device
           ? sources.filter((s) => s.id === ref.device)
-          : sources.filter((s) => capabilities.resolve(s.capabilities, key));
+          : sources.filter((s) =>
+            capabilities.resolve(s.capabilities, key) || capabilities.meter(s.capabilities, key)
+          );
         const about = having.length === 1 ? this.about(having[0], key, sources) : null;
         if (!about) return;
         if (ref.range) {
@@ -179,6 +201,10 @@ export class Catalog {
         for (const def of capabilities.get(cap)?.def.values ?? []) {
           if (def.kind === "trigger" && !def.key.includes("{")) keys.add(`${cap}/${def.key}`);
         }
+      }
+      // Its meters are not among what it holds. They are offered where something is read, to be compared.
+      if (q.use !== "write" && q.use !== "run") {
+        for (const m of capabilities.metersPromised(source.capabilities)) keys.add(m.key);
       }
       // Of the hub's own, tags first: they are what a team made to be named.
       const rank = (key: string) => key.startsWith("tag/") ? 0 : key.startsWith("automation/") ? 1 : 2;

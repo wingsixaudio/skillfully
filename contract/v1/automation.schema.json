@@ -100,6 +100,12 @@
         "while": {
           "$ref": "#/$defs/condition"
         },
+        "hold": {
+          "description": "With while: once true, the condition counts as true until it has stayed false for this many seconds.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 3600
+        },
         "do": {
           "type": "array",
           "minItems": 1,

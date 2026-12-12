@@ -51,7 +51,8 @@ export class Names {
   };
 
   described(source: Source, key: string, of?: Ranged, whole = false): string {
-    const found = this.deps.capabilities.resolve(source.capabilities, key);
+    const found = this.deps.capabilities.resolve(source.capabilities, key) ??
+      this.deps.capabilities.meter(source.capabilities, key);
     if (!found) return "";
     const parts = key.split("/").slice(1), shape = found.def.key.split("/");
     // Where the name was written with a range, that part is said as the range and not as this one number.

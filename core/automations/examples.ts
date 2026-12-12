@@ -98,6 +98,21 @@ export const RULE_EXAMPLES: { about: string; rule: Rule }[] = [
     },
   },
   {
+    about:
+      "Turn one thing down while a meter shows another is loud, and bring it back once that has been quiet a while",
+    rule: {
+      kind: "automation",
+      name: "Music under the announcer",
+      while: { key: "desk/channel/4/meter", ">": -40 },
+      hold: 3,
+      do: [
+        { save: [{ key: "desk/channel/9/fader" }], as: "music-before" },
+        { key: "desk/channel/9/fader", value: -30, over: 2 },
+      ],
+      otherwise: [{ restore: [{ key: "desk/channel/9/fader" }], saved_as: "music-before", over: 3 }],
+    },
+  },
+  {
     about: "One value follows another",
     rule: {
       kind: "automation",

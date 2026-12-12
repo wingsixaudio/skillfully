@@ -1071,12 +1071,13 @@ none of which a meter is for. So the contract has a second thing beside a value.
 lists its meters apart from its values, each with a range, and a driver reports them in a message of their
 own. The hub checks each reading against what the driver's capabilities say it has, takes one outside its
 range as the nearest end of it, and holds only the newest of each until they are next passed on, at most every
-50 milliseconds. A driver that sends faster is thinned. Nothing of a meter is logged or kept, a rule cannot
-read one, and nothing sets one. A screen is sent a meter only while it names it in its watch, whole or with a
-star: asking for every value of a device is not asking for its meters, since a screen that lists a device's
-values is not drawing them. What a person may read holds for meters as for values. A late reading is never
-sent again, so a screen that stops being sent a meter should stop showing it. Left for later: telling a driver
-that nobody is looking so that it can stop asking its device, and a rule that waits for a level.
+50 milliseconds. A driver that sends faster is thinned. Nothing of a meter is logged or kept, and nothing sets
+one. (A rule could not read one either, until "A rule can compare a meter" below.) A screen is sent a meter
+only while it names it in its watch, whole or with a star: asking for every value of a device is not asking
+for its meters, since a screen that lists a device's values is not drawing them. What a person may read holds
+for meters as for values. A late reading is never sent again, so a screen that stops being sent a meter should
+stop showing it. Left for later: telling a driver that nobody is looking so that it can stop asking its
+device, and a rule that waits for a level.
 
 **A canvas draws a meter, and never one that has stopped.** A meter piece can be tied to one of a device's own
 meters. Nothing of a meter is among a device's values, so Canvas learns of them from the definitions the hub
@@ -1202,6 +1203,44 @@ chooses, and what a driver may reach is still the address a person chose and a s
 hand in a browser at desk and phone widths with a driver that finds its board. The real-browser test has no
 device that offers choices on a typed setting, so it does not cover this yet.
 
+**A rule can compare a meter.** The first team to see meters from a real board asked for the obvious thing
+within the hour: turn the music down while someone is talking, and bring it back after. No rule could, because
+a rule read only what the hub holds and a meter is held nowhere. Now a rule may name a meter where it
+compares: in a condition, and in "rises past" and "falls past". That is all of it. A meter cannot be set,
+saved, copied, followed or linked, and "becomes" and "changes" are refused for one, each with a reason that
+says what a meter is for. The engine notes the newest reading of each meter a live rule names, in memory and
+nowhere else, and looks at those rules again when one arrives. A hub with no such rule does one lookup for
+each batch of readings and nothing more. A meter not heard from for two seconds is unknown, and unknown never
+sets a rule off, so a driver sends every meter it has each time, changed or not. The reading a rule fired on
+is in the log line that says it fired, as every value a rule reads is. No other reading is logged. A rule
+written to fire on every syllable is stopped by the limit every rule has, ten runs in ten seconds. Where
+someone chooses what a rule reads, a device's meters are offered among its values and marked as meters. The
+agent is told the same, and how to write such a rule. Checked by tests against the simulated board. Not
+checked against a real one.
+
+**A rule that acts while something is true can hold on.** Sound is never steady. Speech drops below any level
+between words, so "while the microphone is loud" ends several times a second. The while form takes `hold`, in
+seconds: once true, its condition counts as true until it has stayed false that long, and only then are the
+steps for when it stops run. The same could be spelled with `for` and two `not`s, and was not left at that for
+a reason beyond how it reads. Written that way, a rule runs its "when it stops" steps a few seconds after the
+hub starts, because having been quiet for three seconds since the hub began looks the same as having stopped.
+A hold only ever counts from a condition that was true. The automations page has it as a field of the form.
+
+**A value on its way somewhere is saved as where it is going.** A rule that saves a level, turns it down, and
+later brings it back over a few seconds can be set off again before the level is back. Saving what the board
+holds at that moment would save somewhere on the way up, and the level would end a little lower each time
+someone spoke over the tail of the last time. A value the hub itself is moving is saved as the end of that
+move. The test breaks if this is taken out: the level never gets back to where it began.
+
+**A fade is not ended by the fade it took over from.** A fade ends the moment anyone else sets its value, so
+that a person's hand always wins. It told its own steps from anyone else's by the run they belonged to. But a
+board takes a moment to answer, and when one fade of a level takes over from another, the first one's last
+step is still on its way there and back. The new fade took that for someone else's hand and stopped where it
+stood. On the simulated board, which answers at once, this was rare. On a real one it would have been the
+usual case, and it is exactly what turning something down and bringing it back does. For two seconds after a
+fade ends, its steps are still known as the hub's own to whatever fades that value next. A person's hand still
+ends a fade at once. The test has the simulated board answer slowly, and fails without this.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or
@@ -1325,4 +1364,5 @@ device that offers choices on a typed setting, so it does not cover this yet.
   and still paired. No module has driven real equipment through the hub in a check, and nobody has yet paired
   the Android TV module with a real television through the hub.
 - More than a handful of phones at once.
-- Meters from a real board. The simulated board sends them and Canvas draws them.
+- A rule reading a real board's meter. Canvas has drawn the meters of one real board, a Behringer X32, and the
+  rest is against the simulated board.
