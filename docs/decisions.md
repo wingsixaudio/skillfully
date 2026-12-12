@@ -1192,6 +1192,16 @@ certificate dropped in a folder, a service installed by hand, and a box for a dr
 up. What is chosen today by whatever starts the hub, and not yet on a screen, is the port it listens on and
 whether other computers on the network can reach it.
 
+**What a device found is set out to be chosen.** A driver can already offer choices for a setting a person
+types, such as an address it saw on the network, and the hub already knows a broadcast for what it is and asks
+a superuser before allowing one. So a driver finding its own device needed nothing new in the contract. What
+it needed was to be seen: the choices were only a list that opens once someone starts typing. Up to eight are
+now also set out as buttons under the field, each with what it would fill in, and the one that matches what is
+typed is lit. More than eight stay a list to type into, since a module can offer hundreds. A person still
+chooses, and what a driver may reach is still the address a person chose and a superuser allowed. Checked by
+hand in a browser at desk and phone widths with a driver that finds its board. The real-browser test has no
+device that offers choices on a typed setting, so it does not cover this yet.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

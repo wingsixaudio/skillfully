@@ -2872,6 +2872,36 @@ function settingsFields(d, x) {
         x.append(offers);
       }
       x.append(el("label", { htmlFor: fid, textContent: f.label }), field);
+      // A few things found are also set out to be seen and chosen with one press: a list that only opens
+      // once someone types is easy to miss, and what a device found is the reason nobody has to type.
+      if (!secret && !number && f.choices && f.choices.length && f.choices.length <= MOST_OFFERS) {
+        const lit = () => {
+          for (const b of row.children) b.classList.toggle("on", b.value === field.value);
+        };
+        const row = el(
+          "div",
+          { className: "offers" },
+          ...f.choices.map((c) =>
+            el("button", {
+              type: "button",
+              className: "chip",
+              value: String(c.id),
+              title: String(c.id),
+              textContent: c.label === String(c.id) ? c.label : c.label + ": " + c.id,
+              onclick: () => {
+                field.value = String(c.id);
+                field.dispatchEvent(new Event("input", { bubbles: true }));
+                lit();
+              },
+            })
+          ),
+        );
+        row.setAttribute("role", "group");
+        row.setAttribute("aria-label", "Found for " + f.label);
+        field.addEventListener("input", lit);
+        lit();
+        x.append(row);
+      }
       read.push(() =>
         number ? (field.value === "" ? null : [f.id, Number(field.value)]) : [f.id, field.value]
       );
@@ -2880,6 +2910,9 @@ function settingsFields(d, x) {
   }
   return read;
 }
+
+/** The most things found that are set out as buttons under a field. More than this stay a list to type into. */
+const MOST_OFFERS = 8;
 
 // Adding a device: choose the package, see what it is and what it could do, then decide.
 $("addDevice").onclick = () => go("/admin/devices/add");

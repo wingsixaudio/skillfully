@@ -766,6 +766,18 @@ a.line .status {
 #catKinds {
   margin: 4px 0 10px;
 }
+/* What a device found, set out under the field it would fill in. */
+.offers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 2px;
+}
+.offers button.chip {
+  margin: 0;
+  white-space: normal;
+  text-align: left;
+}
 button.chip {
   min-height: var(--control-small);
   padding: 0 11px;
