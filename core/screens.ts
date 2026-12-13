@@ -4,7 +4,7 @@
 // it may ask for: only the connections a superuser approved for that screen, and then only as far as
 // the signed-in person's roles go.
 
-import type { Ability, ScreenManifest, Value, Values } from "../contract/mod.ts";
+import type { Ability, Note, ScreenManifest, Value, Values } from "../contract/mod.ts";
 import { Access, AGENT, ANY, DOCUMENTS } from "./access.ts";
 import { Documents, MAX_DOCS } from "./documents.ts";
 import type { Accounts, Person } from "./accounts.ts";
@@ -201,6 +201,10 @@ export class Screens {
   /** A driver as a screen, or the hub's own pages, are told about it. */
   describe(h: Source, c?: Connection) {
     const heard = (h.metersHeard?.() ?? []).filter((key) => !c || c.access.canRead(key));
+    // What the driver says about its values, as far as it is about values this screen may read: a note is
+    // handed over only when it is the note for one of them. It is for showing to people, as the driver's
+    // author's words.
+    const said = h.notes?.all.length ? this.#notesFor(h, c) : [];
     return {
       id: h.id,
       name: h.name,
@@ -213,7 +217,20 @@ export class Screens {
       // The meters it sends under names it chose itself. A screen can work out every other meter from the
       // definitions and what the device declared, and could not know of these.
       ...(heard.length ? { meters: heard } : {}),
+      ...(said.length ? { notes: said } : {}),
     };
+  }
+  /** The notes a screen is given for one device: each that is the note for a value the screen may read. */
+  #notesFor(h: Source, c?: Connection): Note[] {
+    const notes = h.notes!;
+    // The hub's own pages ask for a device many times over and do not show its notes: they are not sent.
+    if (!c) return [];
+    const fits = new Set<Note>();
+    for (const key of h.state.keys()) {
+      const note = notes.for(key);
+      if (note && !fits.has(note) && c.access.canRead(key)) fits.add(note);
+    }
+    return notes.all.filter((n) => fits.has(n));
   }
   #only(c: Connection, values: Values, watch?: Watch): Values {
     return Object.fromEntries(

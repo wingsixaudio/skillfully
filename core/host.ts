@@ -239,6 +239,9 @@ export class PluginHost implements Source {
   onChange(l: (values: Values, cause?: Cause) => void): void {
     this.#changeListeners.add(l);
   }
+  offChange(l: (values: Values, cause?: Cause) => void): void {
+    this.#changeListeners.delete(l);
+  }
   onHealth(l: () => void): void {
     this.#healthListeners.add(l);
   }

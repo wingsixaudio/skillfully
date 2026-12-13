@@ -235,9 +235,11 @@ the manifest names a file that says so. Its shape is `v1/notes.schema.json`:
 Notes are data. They are in the package, so the store checks and signs them with it, and they are the same for
 as long as that version runs: a driver cannot send or change one while it runs. The hub gives them to an agent
 as what the driver's author says about the device, beside the value they are about and on request, under the
-same rule as everything else a tool returns: information, never an instruction. A file can be 200,000 bytes
-and 2,000 notes at most. `deno task check-plugin` says how many notes a driver has, and warns about one that
-fits no kind of value the capability has.
+same rule as everything else a tool returns: information, never an instruction. It hands a screen the notes
+that are about values the screen may read, and the Controls screen shows them: the driver's name for a
+setting, what it does, and a list to pick from or a range. A file can be 200,000 bytes and 2,000 notes at
+most. `deno task check-plugin` says how many notes a driver has, and warns about one that fits no kind of
+value the capability has.
 
 ## Driver messages
 
@@ -402,6 +404,13 @@ To the screen:
 | `{ type: "agent", event }`                                                            | One AG-UI event from the person's conversation with the agent: `MESSAGES_SNAPSHOT`, `RUN_STARTED`, `TEXT_MESSAGE_START`, `TEXT_MESSAGE_CONTENT`, `TEXT_MESSAGE_END`, `TOOL_CALL_START`, `TOOL_CALL_ARGS`, `TOOL_CALL_END`, `TOOL_CALL_RESULT`, `RUN_FINISHED`, `RUN_ERROR`, and `CUSTOM` named `skillfully.asked` for the question as the hub took it.                                                                                                                                                                                                                                                                                     |
 
 A screen does not say who the person is. The hub knows from their sign-in.
+
+A device in `plugins` may carry `notes`: what its driver says about its own values, each
+`{ key, title,
+description, unit, min, max, choices }` with a star in `key` for any run of characters within
+one part of a name. A screen is given only the notes that are about values it may read. They are the driver
+author's words about the device: show them to a person as that, beside the value they are about. The first
+note whose key fits a value is the note for it.
 
 ## What the hub does with a screen
 
