@@ -152,6 +152,11 @@ export interface MeterDef {
   description?: string;
   unit?: string;
   bounds?: Record<string, string>;
+  /**
+   * Parts in braces that are names the driver chooses, not numbers. A meter under such a name cannot be
+   * promised: the hub learns it is there when the driver first sends a reading for it.
+   */
+  names?: string[];
   min: number | string;
   max: number | string;
   /**

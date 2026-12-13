@@ -406,6 +406,24 @@ Deno.test("a section of a board is described by the names the board gives it", a
   assertEquals(C.describe("console/section/main/st/mute", defs, board).kind, "boolean");
   // The same goes for any part of a name the device chose.
   assertEquals(C.describe("console/input/2/own/eq/1g", defs, board).which, "input 2, eq 1g");
+  // A section's meter cannot be counted out from the definition. It is listed when the hub says the device
+  // has sent it, and only if it is a meter this device says it has.
+  const main = "console/section/main/st/meter";
+  const metered = {
+    ...board,
+    capabilities: { console: { section: { meter: { min: -90, max: 0 } } } },
+    meters: [main, "console/section/main/st/fader", "nothing/at/all"],
+  };
+  assertEquals(C.meters(defs, metered), [main]);
+  assertEquals([
+    C.meters(defs, { ...metered, meters: undefined }),
+    C.meters(defs, { ...board, meters: [main] }),
+  ], [
+    [],
+    [],
+  ]);
+  const m = C.describe(main, defs, metered);
+  assertEquals([m.meter, m.which, m.min, m.max, m.high, m.over], [true, "main st", -90, 0, -12, -3]);
 });
 
 Deno.test("a key is described from the definitions a screen is handed, and a slider's travel follows", () => {

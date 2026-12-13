@@ -65,6 +65,11 @@ export interface Source {
    * so that it never overtakes a person who has just taken hold of the same value.
    */
   asking?(key: string): SetContext | undefined;
+  /**
+   * The names of the meters it has sent that its capabilities could not promise: ones under names the
+   * device chose itself. Names only. No reading of a meter is kept anywhere.
+   */
+  metersHeard?(): readonly string[];
 }
 
 export const causeOf = (ctx: SetContext & { traceid: string }): Cause => ({

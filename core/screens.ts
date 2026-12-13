@@ -200,6 +200,7 @@ export class Screens {
   }
   /** A driver as a screen, or the hub's own pages, are told about it. */
   describe(h: Source, c?: Connection) {
+    const heard = (h.metersHeard?.() ?? []).filter((key) => !c || c.access.canRead(key));
     return {
       id: h.id,
       name: h.name,
@@ -209,6 +210,9 @@ export class Screens {
       mode: h.mode,
       status: h.status,
       health: h.health,
+      // The meters it sends under names it chose itself. A screen can work out every other meter from the
+      // definitions and what the device declared, and could not know of these.
+      ...(heard.length ? { meters: heard } : {}),
     };
   }
   #only(c: Connection, values: Values, watch?: Watch): Values {

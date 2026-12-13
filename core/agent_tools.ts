@@ -404,9 +404,10 @@ export async function look(l: Looking, name: string, input: Record<string, unkno
         }
       }
       // Meters are not among what a device holds: they come many times a second and none is kept. So they
-      // are listed from what the device says it sends, or nobody asking would know they are there.
+      // are listed from what the device says it sends, and what it has sent under names of its own, or
+      // nobody asking would know they are there.
       const metered = new Map<string, Record<string, unknown> & { count: number }>();
-      for (const m of l.capabilities.metersPromised(h.capabilities)) {
+      for (const m of l.capabilities.metersOf(h)) {
         if (pace.due()) await pace.rest();
         if (!see(m.key)) continue;
         const shape = `${m.key.slice(0, m.key.indexOf("/"))}/${m.def.key}`;
@@ -538,7 +539,7 @@ export async function look(l: Looking, name: string, input: Record<string, unkno
     // What each kind of meter is measured in, and above what it counts as playing.
     const kinds = () => {
       const seen = new Map<string, Record<string, unknown>>();
-      for (const m of l.capabilities.metersPromised(h.capabilities)) {
+      for (const m of l.capabilities.metersOf(h)) {
         const shape = m.key.slice(0, m.key.indexOf("/") + 1) + m.def.key;
         if (seen.has(shape) || !see(m.key)) continue;
         seen.set(shape, {

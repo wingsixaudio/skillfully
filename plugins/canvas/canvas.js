@@ -686,12 +686,17 @@
 
   /** The most meters of one device that are listed. A board has a few hundred at most. */
   const MOST_METERS = 2000;
-  /** The name of every meter a device says it has, from the definitions the hub hands a screen. */
+  /**
+   * The name of every meter a device has: the ones it says it has, worked out from the definitions the hub
+   * hands a screen, and the ones the hub has heard from it under names the device chose.
+   */
   function meters(definitions, plugin) {
     const out = [];
     for (const capability of Object.keys((plugin && plugin.capabilities) || {})) {
       for (const def of (definitions[capability] || {}).meters || []) {
         if (def.when && !optionOf(plugin, capability, def.when)) continue;
+        // One under a name the device chose cannot be counted out. The hub says which it has heard.
+        if (def.names && def.names.length) continue;
         let paths = [capability];
         for (const part of def.key.split("/")) {
           if (!part.startsWith("{")) {
@@ -710,6 +715,13 @@
         out.push(...paths);
         if (out.length >= MOST_METERS) return out.slice(0, MOST_METERS);
       }
+    }
+    // And the ones the hub says the device has sent under names of its own, where they are meters.
+    for (const key of (plugin && plugin.meters) || []) {
+      if (out.length >= MOST_METERS) break;
+      if (typeof key !== "string" || out.includes(key)) continue;
+      const found = describe(key, definitions, plugin);
+      if (found && found.meter && !found.absent) out.push(key);
     }
     return out;
   }
