@@ -7,7 +7,7 @@ import { look, type Looking, toolsFor } from "../core/agent_tools.ts";
 import { Notes, NOTES_MAX, readNotes } from "../core/notes.ts";
 import { inspectPlugin } from "../core/plugins.ts";
 import { assert, assertEquals } from "./assert.ts";
-import { board, CONTROLS, hubWith, Phone, SIM, SWITCH } from "./helpers.ts";
+import { board, CONTROLS, hubWith, Phone, SIM, SWITCH, until } from "./helpers.ts";
 
 Deno.test("notes are a list of what is said about values, by name, and nothing else", () => {
   const ok = (notes: unknown) => checkNotes({ notes }).ok;
@@ -243,9 +243,10 @@ Deno.test("a screen is told what a driver says about the values it may read, and
   const hub = await hubWith([{ dir: SIM, mode: "act" }, { dir: CONTROLS }]);
   try {
     const phone = await Phone.connect(hub, hub.owner, "controls");
-    const desk = phone.plugins.find((p) => p.id === "sim-console") as {
-      notes?: { key: string; title?: string }[];
-    };
+    // A phone is connected before it has been told anything. What it is told of the board comes a moment later.
+    const told = (p: Phone) => p.plugins.find((d) => d.id === "sim-console");
+    await until("Controls is told of the board", () => !!told(phone));
+    const desk = told(phone) as { notes?: { key: string; title?: string }[] };
     assertEquals(desk.notes?.length, 14);
     assertEquals(desk.notes?.[4], {
       key: "console/*/*/own/eq/on",
@@ -259,9 +260,8 @@ Deno.test("a screen is told what a driver says about the values it may read, and
     // send, so that one note is all they are told.
     const sam = await hub.member("Sam");
     const fader = await Phone.connect(hub, sam, "one-fader");
-    const seen = fader.plugins.find((p) => p.id === "sim-console") as
-      | { notes?: { key: string }[] }
-      | undefined;
+    await until("the fader is told of the board", () => !!told(fader));
+    const seen = told(fader) as { notes?: { key: string }[] } | undefined;
     assertEquals(seen?.notes?.map((n) => n.key), ["console/*/*/name"]);
     await fader.close();
   } finally {
