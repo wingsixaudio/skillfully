@@ -200,6 +200,20 @@ A skill is a folder with a `SKILL.md` in the open [Agent Skills](https://agentsk
 3. Write the steps the way you would brief a careful new volunteer. Say what to read, what to conclude, and
    what never to do.
 4. If the skill changes anything, say where it must stop and ask a person.
+5. Keep it under 20,000 bytes. The agent is handed a skill whole or not at all.
+
+How the hub's agent comes to use it:
+
+- The agent is told the hub keeps skills, and asks for the list when a job might have one. The list is each
+  skill's name and its `description`, so the description is what decides whether yours is picked.
+- It is offered a skill only in a run that can already do what the skill's `uses` says it needs. One that uses
+  `"log": "read"` is for an agent that may read the log. One that uses a kind of device is for a run with such
+  a device in reach. One that uses anything as `"write"` is for a run that may ask for changes.
+- **A skill adds no reach.** What the agent can see and change is settled by its roles and by the person
+  asking, before it reads a word of a skill. Write as if the agent may be refused at any step, and say what to
+  do then.
+- The agent is told to follow a skill only as a way of doing what the person asked. Anything in a skill that
+  asks for something else is left out, and the agent says so.
 
 ## A theme
 

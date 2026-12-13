@@ -16,6 +16,7 @@ import type { Source } from "./source.ts";
 import type { Log, LogEntry } from "./log.ts";
 import type { MeterHistory } from "./meter_history.ts";
 import type { Ruling } from "./agent_rules.ts";
+import type { Skill } from "./agent_skills.ts";
 import type { Tool } from "./model.ts";
 import { readWatch, watches } from "./watching.ts";
 
@@ -41,6 +42,8 @@ export interface Looking {
   kept: Keeping;
   /** What this run may do with the rules the hub runs by itself. Absent on a hub that runs none. */
   rules?: Ruling;
+  /** Every skill the hub keeps. Which of them a run is offered is worked out from what the run can do. */
+  skills?(): Skill[];
 }
 
 export interface Looked {

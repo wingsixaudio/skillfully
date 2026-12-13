@@ -386,8 +386,13 @@ A screen does not say who the person is. The hub knows from their sign-in.
 }
 ```
 
-The folder holds a `SKILL.md` in the Agent Skills format, opening with a `name` and a `description`. The hub
-checks that and lists the skill in its catalog. It runs nothing from the folder.
+The folder holds a `SKILL.md` in the Agent Skills format, opening with a `name` and a `description`, and no
+longer than 20,000 bytes. The hub checks that and lists the skill in its catalog. It runs nothing from the
+folder.
+
+The hub's agent is offered a skill in a run that can already do what `uses` says the skill needs, and reads
+its `SKILL.md` whole when it picks it. A skill is words: it adds no tool, and nothing in it can let the agent
+see or change what it otherwise could not.
 
 ## Proving a driver
 

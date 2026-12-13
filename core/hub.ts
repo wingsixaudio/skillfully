@@ -262,7 +262,18 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
   const meterHistory = new MeterHistory(db, capabilities, opts.meters);
   devices.onMeters((source, values) => meterHistory.hear(source, values));
   const engine = new Engine(
-    { accounts, agent, automations, capabilities, log, meters: meterHistory, rules, screens },
+    {
+      accounts,
+      agent,
+      automations,
+      capabilities,
+      log,
+      meters: meterHistory,
+      rules,
+      screens,
+      // Read each time a run starts, so a skill added or taken away is there or gone for the next question.
+      skills: () => [...skills.values()],
+    },
     opts.engine,
   );
   screens.talks = new Talks({ agent, engine });
