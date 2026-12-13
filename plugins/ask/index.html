@@ -205,6 +205,48 @@
     .yesno button {
       flex: 1;
     }
+    /* How what would change looks: what it shows now, and what it would show. */
+    .yesno .look {
+      /* It belongs to the question over it, so it sits closer to that than to the next one. */
+      margin-top: -4px;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+      font-size: var(--size-small);
+      color: var(--dim);
+    }
+    .yesno .look > span {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .yesno .look b {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: var(--control-small);
+      padding: 0 10px 0 7px;
+      border: 1px solid var(--rail);
+      border-radius: var(--round);
+      background: var(--well);
+      color: var(--text);
+      font-weight: 500;
+    }
+    .yesno .look i {
+      flex: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+    }
+    .yesno .look i.color {
+      background: var(--tint);
+      border: 1px solid var(--rail);
+    }
+    .yesno .look i.picture {
+      background: currentColor;
+      -webkit-mask: var(--picture) center / contain no-repeat;
+      mask: var(--picture) center / contain no-repeat;
+    }
     .yesno button.no {
       background: transparent;
       border-color: var(--rail);
@@ -398,11 +440,42 @@
         });
       }
 
+      // How a change looks, where the device's driver says: the color or the picture it shows now, and the
+      // one it would show. Only a picture's shape is used, drawn in the color of the words around it.
+      function looks(look) {
+        const one = (word, k) => {
+          const color = /^#[0-9a-f]{6}$/i.test(k?.color ?? "") ? k.color : "";
+          const picture = String(k?.picture ?? "").startsWith("data:image/svg+xml;base64,") ? k.picture : "";
+          const title = typeof k?.title === "string" ? k.title.slice(0, 80) : "";
+          if (!color && !picture && !title) return null;
+          const chip = el("b");
+          if (color || picture) {
+            const mark = el("i", color ? "color" : "picture");
+            if (color) mark.style.setProperty("--tint", color);
+            else mark.style.setProperty("--picture", `url("${picture}")`);
+            chip.append(mark);
+          }
+          chip.append(title || (color ? "" : "Picture"));
+          const part = el("span", "", word);
+          part.append(chip);
+          return part;
+        };
+        const parts = [one("Now", look?.from), one("Change to", look?.to)].filter(Boolean);
+        if (!parts.length) return null;
+        const row = el("div", "look");
+        row.append(...parts);
+        return row;
+      }
+
       // It has stopped to ask. What it asks is in the hub's words, and the hub does only what is shown here.
       function yesNo(interrupts) {
         asking?.remove();
         const card = el("div", "yesno");
-        for (const i of interrupts) card.append(el("p", "", i.message));
+        for (const i of interrupts) {
+          card.append(el("p", "", i.message));
+          const look = looks(i.metadata?.look);
+          if (look) card.append(look);
+        }
         const row = el("div");
         const answer = (approved) => {
           asking = null;

@@ -1512,9 +1512,8 @@ so it is held to plain shapes when the driver is checked, and again by only ever
 its shape is used, so one drawing reads on any theme and on any label color. A color and a picture are for
 people: the agent is given names. Whether a label can be set is the board's to say, as with a name
 (`relabel`). A Team profile leaves the label out with the name: it says which strip this is, not how it
-sounds. Not done: the look of a word on the card that asks a person to approve a change, and the WING driver,
-which still reports its colors and icons under names of its own. The X32 driver uses the shared names and
-ships a picture for each of its icons.
+sounds. Not done: the WING driver, which still reports its colors and icons under names of its own. The X32
+driver uses the shared names and ships a picture for each of its icons.
 
 **A strip on a canvas.** A fader on a canvas had its name over it, and a meter was a piece of its own with a
 name of its own. A person asked for what a board has: the label, with its color and its picture, across the
@@ -1529,6 +1528,17 @@ bus 2 belongs to input 3. That rule is about how devices name things, not about 
 brightness takes the outlet's name the same way. The canvases Canvas offers to start from are strips too. A
 canvas written before this is unchanged, and its sliders can be made strips in the panel. Not done: the label
 drawn the other way round, which some boards have, and a label on pieces other than a slider and a meter.
+
+**A change of color or picture is shown, not only said.** The agent set a label's icon on a real board, and
+the question the person approved read “25” (Guitar Amp). They could not see what they were agreeing to. The
+question now carries how the word looks, where the driver's notes say: what the value shows now and what it
+would show, each with the driver's name for it, its color and its picture. It rides on the interrupt that
+asks, in its metadata, so any screen that asks can draw it, and Ask draws it under the question. The hub
+writes the picture out itself, because the screen that asks may have been given no notes for that device and
+so could not ask for the picture. That is no wider than what the person was already allowed: they are asked
+only about a value they may set. The question still says everything in words, and the yes is still to exactly
+what the words say. The look is not what would be done, so it plays no part in checking that a yes is to the
+same thing. It is for people: the agent is told names as before, and the log holds none of it.
 
 ## Open, and worth deciding before the next stage
 

@@ -478,6 +478,11 @@ key fits a value is the note for it.
   screen answers with a `run` whose `input.resume` has one `{ interruptId, status, payload: { approved } }`
   for every interrupt. Only `status: "resolved"` with `approved: true` is a yes. The hub does what was shown,
   and nothing a screen sends can make it do anything else. An answer is waited for five minutes.
+- Shows how a change looks where the device's driver says. When the value holds, or would hold, a word that
+  the driver's notes give a color or a picture, the interrupt's `metadata.look` is `{ from, to }`, each
+  `{ title?, color?, picture? }`: what the driver calls the word, its color as `#rrggbb`, and its picture
+  written out as a `data:image/svg+xml;base64,` address. It is there to be drawn beside the question, which
+  still says everything in words. Use only a picture's shape, as with any driver's picture.
 - Refuses a connection from any browser page that is not the hub's own, and from anyone not signed in.
 - Disconnects the screen at once when the person's roles or slots change, or they are signed out.
 

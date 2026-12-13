@@ -40,6 +40,16 @@ export const SET: Tool = {
   },
 };
 
+/**
+ * How one of the words a value can be looks, where the device's driver says: what the driver calls it, its
+ * color, and its picture written out as an address a page can show as an image and nothing else.
+ */
+export interface Look {
+  title?: string;
+  color?: string;
+  picture?: string;
+}
+
 /** A change that could be made, waiting for a person's yes: a value to set, or a document to keep. */
 export interface Proposal {
   /** The question put to the person, in the hub's words. */
@@ -52,6 +62,12 @@ export interface Proposal {
   data: Record<string, unknown>;
   /** Exactly what would be done, as one text. Worked out again at the yes, it has to come out the same. */
   same: string;
+  /**
+   * How what it holds now and what it would hold look, where the driver says how either does. It is for the
+   * person who is asked, on the screen that asks them. The agent is never given it, and it is not written
+   * down: the log names the value and what it would become.
+   */
+  look?: { from: Look; to: Look };
   /** A screen's document as it would be kept, for the person to look at before they answer. */
   preview?: { screen: string; id: string; doc: Record<string, unknown> };
   /** Do it, as the agent, and say how it went. */
@@ -129,6 +145,17 @@ export function propose(l: Looking, input: Record<string, unknown>): Proposed {
   // What can be set is never a list.
   const held = host.state.get(key);
   const from = Array.isArray(held) ? undefined : held;
+  const looks = (v: Value | undefined): Look => {
+    const choice = typeof v === "string" ? noted?.choices?.find((c) => c.value === v) : undefined;
+    const picture = choice?.image ? host.notes?.picture(choice.image) : undefined;
+    return {
+      ...(choice?.title ? { title: choice.title.slice(0, 80) } : {}),
+      ...(choice?.color ? { color: choice.color } : {}),
+      ...(picture ? { picture } : {}),
+    };
+  };
+  const look = { from: looks(from), to: looks(to) };
+  const seen = [look.from, look.to].some((k) => k.color || k.picture);
   return {
     ok: true,
     proposal: change(
@@ -143,6 +170,7 @@ export function propose(l: Looking, input: Record<string, unknown>): Proposed {
       `Set ${noted?.title ?? def.title} (${key}) on ${name} to ${shown(to, unit)}${called(to)}? It is ${
         shown(from, unit)
       }${called(from)} now.`,
+      seen ? look : undefined,
     ),
   };
 }
@@ -155,9 +183,11 @@ function change(
   from: Value | undefined,
   through: string,
   message: string,
+  look?: { from: Look; to: Look },
 ): Proposal {
   return {
     message,
+    ...(look ? { look } : {}),
     subject: `${host.id}:${key}`,
     where: host.name,
     data: { to, through },
