@@ -75,6 +75,11 @@ export interface Source {
    * device chose itself. Names only. No reading of a meter is kept anywhere.
    */
   metersHeard?(): readonly string[];
+  /**
+   * What each of its meters last read, and when, for as long as it is running. Held in memory for whoever
+   * asks what is sounding right now. Nothing of it is logged or kept past the next reading.
+   */
+  metersNow?(): ReadonlyMap<string, { value: number; at: number }>;
 }
 
 export const causeOf = (ctx: SetContext & { traceid: string }): Cause => ({

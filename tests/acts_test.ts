@@ -113,6 +113,7 @@ Deno.test("the agent changes something only after the person's yes, and then exa
     "find_values",
     "read_values",
     "device_notes",
+    "read_meters",
     "meter_history",
     "automations",
     "read_automation",
@@ -284,7 +285,7 @@ Deno.test("the agent can change only what both it and the person may change, fro
   const everything = [
     set("sim-console", BUS2, -5),
     set("sim-switch", OUTLET, true),
-    set("sim-console", "console/input/1/name", "Mine now"),
+    set("sim-console", "console/input/1/source", "Mine now"),
     set("sim-console", LEVEL, "loud"),
     set("sim-console", "console/input/*/bus/1/level", 0),
     set("sim-console", LEVEL, -3),

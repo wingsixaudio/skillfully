@@ -1,6 +1,18 @@
 {
   "notes": [
     {
+      "key": "console/*/*/name",
+      "description": "This board keeps the first 16 characters of a name and drops the rest."
+    },
+    {
+      "key": "console/section/*/*/name",
+      "description": "This board keeps the first 16 characters of a name and drops the rest."
+    },
+    {
+      "key": "console/input/*/source",
+      "description": "Inputs 1 to 32 are fed by the board's own sockets, which have preamps. The rest are fed by a computer over USB and have none."
+    },
+    {
       "key": "console/input/*/preamp/gain",
       "description": "On this board a preamp's gain moves in steps of 2.5 dB. A value between two steps is set to the nearer one."
     },
@@ -8,14 +20,27 @@
       "key": "console/*/*/own/eq/on",
       "title": "EQ on",
       "description": "Whether the strip's EQ is in the signal.",
-      "choices": [{ "value": "0", "title": "Off" }, { "value": "1", "title": "On" }]
+      "choices": [
+        {
+          "value": "0",
+          "title": "Off"
+        },
+        {
+          "value": "1",
+          "title": "On"
+        }
+      ]
     },
     {
       "key": "console/*/*/own/eq/model",
       "title": "EQ model",
       "description": "Which EQ the strip uses. Changing it keeps the gains and changes how they sound.",
       "choices": [
-        { "value": "STD", "title": "Standard", "description": "The board's own EQ." },
+        {
+          "value": "STD",
+          "title": "Standard",
+          "description": "The board's own EQ."
+        },
         {
           "value": "VINTAGE",
           "title": "Vintage",
@@ -35,7 +60,16 @@
       "key": "console/*/*/own/dynamics/on",
       "title": "Compressor on",
       "description": "Whether the strip's compressor is in the signal.",
-      "choices": [{ "value": "0", "title": "Off" }, { "value": "1", "title": "On" }]
+      "choices": [
+        {
+          "value": "0",
+          "title": "Off"
+        },
+        {
+          "value": "1",
+          "title": "On"
+        }
+      ]
     },
     {
       "key": "console/*/*/own/dynamics/threshold",
@@ -63,7 +97,17 @@
       "key": "console/section/fx/*/model/name",
       "title": "Effect",
       "description": "Which effect is in this slot. Its time and mix keep their values when it changes.",
-      "choices": [{ "value": "REVERB" }, { "value": "DELAY" }, { "value": "CHORUS" }]
+      "choices": [
+        {
+          "value": "REVERB"
+        },
+        {
+          "value": "DELAY"
+        },
+        {
+          "value": "CHORUS"
+        }
+      ]
     },
     {
       "key": "console/section/fx/*/par/time",

@@ -19,6 +19,8 @@ const FEED =
 const TAP = /^console\/input\/\d+\/bus\/\d+\/tap$/;
 /** The first inputs come in through preamps. The rest are fed by something that has none. */
 const PREAMPS = 32;
+/** How much of a name the board keeps. */
+const NAME_MOST = 16;
 
 const cap = manifest.capabilities.console;
 const board = new Map<string, Value>();
@@ -108,6 +110,8 @@ for (const [sort, section] of Object.entries(SECTIONS)) {
 for (let i = 1; i <= cap.inputs; i++) {
   const input = `console/input/${i}`;
   board.set(`${input}/name`, `Input ${i}`);
+  // What feeds it, in the board's words: one of its own sockets, or a stream from a computer.
+  board.set(`${input}/source`, i <= PREAMPS ? `Socket ${i}` : `USB ${i - PREAMPS}`);
   board.set(`${input}/mute`, false);
   board.set(`${input}/fader`, cap.fader.min);
   if (i <= PREAMPS) {
@@ -133,7 +137,12 @@ function settle(
   table: Own = OWN,
   fader: { min: number; max: number } = cap.fader,
 ): Value | CommandError {
-  if (field === "name") return { code: "read_only", message: "names cannot be set" };
+  // A name is text. The board keeps the first 16 characters of it, as a real one keeps only so many.
+  if (field === "name") {
+    return typeof wanted === "string"
+      ? wanted.slice(0, NAME_MOST)
+      : { code: "invalid", message: "a name must be text" };
+  }
   if (field === "mute" || field === "on" || field === "preamp/phantom") {
     return typeof wanted === "boolean"
       ? wanted

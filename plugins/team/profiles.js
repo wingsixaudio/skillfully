@@ -173,13 +173,16 @@
 
   /**
    * Everything that could be kept for some inputs and buses, from the values a board reports, under the
-   * names a profile keeps them by. A value that is not a setting is left out: a list, and an input's name,
-   * which a board does not let anyone set. `values` is full name to value, as a Map or an object.
+   * names a profile keeps them by. A value that is not a setting is left out: a list, and what says which
+   * input or bus this is and not how it sounds, which is its name, what feeds it, and whether it is stereo
+   * or tied to another. A profile is put on other inputs, and none of those should go with it. `values` is
+   * full name to value, as a Map or an object.
    *
    * `on` says who is on the other inputs, input number to `{ person, part, nth }`, as the lineup has it. A
    * send from an input somebody is on is kept against them, and once more for anyone on their part, which
    * is what a person new to that part starts from. With nobody on it, it is kept by the input's number.
    */
+  const ABOUT = new Set(["name", "source", "width", "linked"]);
   function read(values, kind, at, on = null) {
     const out = {};
     const entries = values instanceof Map ? values.entries() : Object.entries(values);
@@ -193,7 +196,7 @@
         if (i && p.length > 4) out[`sec/${i}/${p.slice(3).join("/")}`] = value;
         continue;
       }
-      if (p.length < 3 || rest === "name") continue;
+      if (p.length < 3 || ABOUT.has(rest)) continue;
       if (p[0] === "bus") {
         // The bus itself: its mute and fader, and its own settings.
         const k = at.ears.indexOf(Number(p[1])) + 1;

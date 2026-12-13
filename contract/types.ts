@@ -153,6 +153,11 @@ export interface ValueDef {
    */
   choices?: Choice[];
   /**
+   * For a value that only some devices can set: the option that says this one can. Without the option the
+   * value is read and not set, as if it were not writable at all.
+   */
+  writableWhen?: string;
+  /**
    * For a value with choices, the option that lists which of them this device has. A value without it has
    * every choice on every device.
    */

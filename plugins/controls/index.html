@@ -349,6 +349,12 @@
         for (const part of v.split(".")) at = at == null ? undefined : at[part];
         return typeof at === "number" ? at : undefined;
       };
+      /** Whether a device says something of itself, by the name of the option it would say it in. */
+      const says = (plugin, key, option) => {
+        let at = plugin.capabilities[key.slice(0, key.indexOf("/"))];
+        for (const part of option.split(".")) at = at == null ? undefined : at[part];
+        return !!at;
+      };
       const parse = (text) => {
         try {
           return JSON.parse(text);
@@ -407,7 +413,8 @@
             label: (note && note.title) || def.title,
             about: note && note.description,
             kind: def.kind,
-            writable: def.writable,
+            // Some values can be set only on a device that says it can set them.
+            writable: def.writable || (!!def.writableWhen && says(plugin, key, def.writableWhen)),
             unit: def.unit || (text && note ? note.unit : undefined),
             // One of a few words, by the definition or, for text of the device's own, by its driver.
             choices: def.choices || (text && note ? note.choices : undefined),

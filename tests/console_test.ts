@@ -258,7 +258,7 @@ Deno.test("a board can report what each bus has of its own, and its other sectio
   assertEquals(await set("section/dca/1/mute", true), true);
   assertEquals(await set("section/dca/1/mute", "1"), "invalid");
   assertEquals(await set("section/dca/1/fader", 40), 10, "held to its range, as the board would");
-  assertEquals(await set("section/dca/1/name", "Band"), "read_only");
+  assertEquals(await set("section/dca/1/kind", "main"), "read_only");
   assertEquals(await set("section/dca/3/fader", -6), "unknown_key");
   assertEquals(await set("section/fx/4/fader", -6), "unknown_key");
   assertEquals(await set("section/fx/4/model/no-such", "x"), "unknown_key");

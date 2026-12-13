@@ -157,9 +157,45 @@ export function toolsFor(l: Looking): Tool[] {
     },
   ];
   if (l.hosts().some((h) => h.notes?.all.length)) tools.push(NOTES);
+  if (l.hosts().some((h) => h.metersNow && l.capabilities.metersOf(h).length)) tools.push(METERS_NOW);
   if (l.meters) tools.push(history(l.meters));
   return l.readsLog ? [...tools, LOG] : tools;
 }
+
+/** A reading older than this is not what a meter reads now: the device has stopped saying. */
+const METER_STALE_MS = 3000;
+
+/** What a device's meters read at this moment. On offer only when some device in reach is sending meters. */
+const METERS_NOW: Tool = {
+  name: "read_meters",
+  description:
+    "Read what a device's meters say right now: how loud each input, bus or other part is at this moment, " +
+    "in its unit. This is how to tell whether anything is coming in on a channel, or where along its way a " +
+    "sound stops. A meter at the bottom of its range hears nothing. A reading is one moment, and sound comes " +
+    "and goes: read twice a little apart before saying something is silent. For how loud something was " +
+    "over a song or a service, use meter_history.",
+  input: {
+    type: "object",
+    properties: {
+      device: { type: "string", description: "The device's id, from devices." },
+      meters: {
+        type: "array",
+        items: { type: "string" },
+        maxItems: 20,
+        description: "Only these meters, by name, each starting with the kind of device. A star stands for " +
+          "any one part. Every meter if left out.",
+      },
+      limit: {
+        type: "integer",
+        minimum: 1,
+        maximum: 200,
+        description: "At most this many. 100 if left out.",
+      },
+    },
+    required: ["device"],
+    additionalProperties: false,
+  },
+};
 
 /**
  * What a device's driver says about its values. On offer only when some device in reach has notes, so a hub
@@ -585,6 +621,64 @@ export async function look(l: Looking, name: string, input: Record<string, unkno
       content: fitted(found, (values, cut) => ({ device: h.id, values, more: more + cut })),
       note: { ...note, found: found.length, more },
       words: `Searched ${h.name} for “${words.join(" ")}”: ${found.length + more} found`,
+    };
+  }
+
+  if (name === "read_meters") {
+    const h = device(input.device);
+    if (!h) return noDevice(name);
+    const asked = (Array.isArray(input.meters) ? input.meters : []).filter((v) => typeof v === "string")
+      .slice(0, 20).map((v) => text(v, 200).split("/"));
+    const named = (key: string) => {
+      if (!asked.length) return true;
+      const parts = key.split("/");
+      return asked.some((w) => w.length === parts.length && w.every((p, i) => p === "*" || p === parts[i]));
+    };
+    const limit = whole(input.limit, 1, 200, 100);
+    const see = l.seer(h.id);
+    const now = Date.now();
+    // What each is measured in and how far it goes, once for each kind of meter.
+    const kinds = new Map<string, Record<string, unknown>>();
+    const range = new Map<string, { shape: string; min: number }>();
+    for (const m of l.capabilities.metersOf(h)) {
+      const shape = `${m.key.slice(0, m.key.indexOf("/"))}/${m.def.key}`;
+      range.set(m.key, { shape, min: m.min });
+      if (!kinds.has(shape)) {
+        kinds.set(shape, {
+          meter: shape,
+          title: m.def.title,
+          ...(m.def.unit ? { unit: m.def.unit } : {}),
+          nothing_at: m.min,
+          most: m.max,
+        });
+      }
+    }
+    const reads: [string, number][] = [];
+    let more = 0, stale = 0;
+    for (const [key, r] of h.metersNow?.() ?? []) {
+      if (!named(key) || !see(key)) continue;
+      if (now - r.at > METER_STALE_MS) stale++;
+      else if (reads.length >= limit) more++;
+      else reads.push([key, Math.round(r.value * 10) / 10]);
+    }
+    reads.sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
+    const shapes = new Set(reads.map(([k]) => range.get(k)?.shape));
+    return {
+      content: fitted(reads, (kept, cut) => ({
+        device: h.id,
+        at: new Date(now).toISOString(),
+        reads: Object.fromEntries(kept),
+        kinds: [...kinds.values()].filter((k) => shapes.has(k.meter as string)),
+        more: more + cut,
+        ...(reads.length ? {} : {
+          note: stale
+            ? "The device has stopped saying what its meters read."
+            : "No meter by those names is being read that you can see.",
+        }),
+      })),
+      // Which meters and how many. Never what they read: a meter is not logged.
+      note: { tool: name, device: h.id, found: reads.length, more },
+      words: `Read ${reads.length} meter${reads.length === 1 ? "" : "s"} on ${h.name} as they are now`,
     };
   }
 

@@ -21,7 +21,7 @@ Deno.test("asked about first, nothing is sent, and the answer says what each val
   const r = await phone.setMany({
     ...wanted,
     [`${IN3}/bus/2/level`]: -90, // what it already holds
-    [`${IN3}/name`]: "Mine",
+    [`${IN3}/source`]: "Mine",
     [`${IN3}/fader2`]: 1,
     [`${IN3}/bus/3/level`]: "loud",
     "console/input/40/preamp/gain": 10,
@@ -38,7 +38,7 @@ Deno.test("asked about first, nothing is sent, and the answer says what each val
   assertEquals(r.values[`${IN3}/mute`].caution, undefined);
   // What could not be set, and why.
   assertEquals(
-    [`${IN3}/name`, `${IN3}/fader2`, `${IN3}/bus/3/level`].map((k) => r.values[k].error.code),
+    [`${IN3}/source`, `${IN3}/fader2`, `${IN3}/bus/3/level`].map((k) => r.values[k].error.code),
     ["read_only", "unknown_key", "invalid"],
   );
   // The simulated board has no preamp on input 40. Whether a device will take a value is for it to say
@@ -66,7 +66,7 @@ Deno.test("set as one act, they go to the device together, and what each was bef
   const desk = board(hub);
   const phone = await Phone.connect(hub, hub.owner, "controls");
 
-  const r = await phone.setMany({ ...wanted, [`${IN3}/name`]: "Mine", "console/input/40/preamp/gain": 10 });
+  const r = await phone.setMany({ ...wanted, [`${IN3}/source`]: "Mine", "console/input/40/preamp/gain": 10 });
   assertEquals([r.type, r.ok, r.tried], ["ack-many", true, undefined]);
   // Each value is answered as it would be alone, with what it held before.
   assertEquals(r.values[`${IN3}/mute`], {
@@ -83,11 +83,11 @@ Deno.test("set as one act, they go to the device together, and what each was bef
   assertEquals([level.value, level.requested, level.adjusted, level.before], [-12.3, -12.34, true, -90]);
   assertEquals([own.value, own.requested, own.before], ["2.5", "2.54", "0"]);
   // One that cannot be set does not stop the rest.
-  assertEquals(r.values[`${IN3}/name`].error.code, "read_only");
+  assertEquals(r.values[`${IN3}/source`].error.code, "read_only");
   assertEquals(r.values["console/input/40/preamp/gain"].error.code, "unknown_key");
   assertEquals(Object.keys(r.values), [
     ...Object.keys(wanted),
-    `${IN3}/name`,
+    `${IN3}/source`,
     "console/input/40/preamp/gain",
   ]);
   assertEquals(desk.state.get(`${IN3}/own/eq/low-gain`), "2.5");
