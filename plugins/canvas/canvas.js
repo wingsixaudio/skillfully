@@ -608,10 +608,19 @@
     if (want.length !== parts.length || !want.every((w, i) => w.startsWith("{") || w === parts[i])) {
       return null;
     }
-    // Which one of its kind this is, in words: "input 3, bus 2".
-    return want.map((w, i) => w.startsWith("{") ? `${w.slice(1, -1)} ${parts[i]}` : "").filter(Boolean).join(
-      ", ",
-    );
+    // Which one of its kind this is, in words: "input 3, bus 2". A part the device names itself already
+    // says what it is, and such parts read together: "dca 3", not "sort dca, which 3".
+    const named = def.names || [];
+    const out = [];
+    let together = false;
+    want.forEach((w, i) => {
+      if (!w.startsWith("{")) return;
+      const own = named.includes(w.slice(1, -1));
+      if (own && together) out[out.length - 1] += ` ${parts[i]}`;
+      else out.push(own ? parts[i] : `${w.slice(1, -1)} ${parts[i]}`);
+      together = own;
+    });
+    return out.join(", ");
   }
 
   /**

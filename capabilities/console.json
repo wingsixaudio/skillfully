@@ -2,7 +2,7 @@
   "capability": "console",
   "version": 1,
   "title": "Soundboard",
-  "description": "A mixing console: inputs sent to buses at a level, and optionally panned. Inputs and buses count from 1. A board can also offer each input's mute, fader and preamp, a switch on each send, each bus's own name, mute and fader, its own settings under its own names, and meters that say how loud each input and bus is right now.",
+  "description": "A mixing console: inputs sent to buses at a level, and optionally panned. Inputs and buses count from 1. A board can also offer each input's mute, fader and preamp, a switch on each send, each bus's own name, mute and fader, its own settings under its own names, meters that say how loud each input and bus is right now, and its other sections, such as a main, a matrix or a DCA, under the names it has for them, each with a name, a mute and a fader where it has one.",
   "options": {
     "type": "object",
     "additionalProperties": false,
@@ -185,6 +185,42 @@
         "description": "True when the board reports settings of its other sections, such as effects, under its own names.",
         "type": "boolean",
         "default": false
+      },
+      "section": {
+        "description": "What the board reports about its other sections themselves: whatever it has that is neither an input nor a bus, such as a main, a matrix or a DCA. The board says what sorts it has and which is which. Not every section need have each of these.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "True when a section can have a name that can be read.",
+            "type": "boolean",
+            "default": false
+          },
+          "mute": {
+            "description": "True when a section can have a mute.",
+            "type": "boolean",
+            "default": false
+          },
+          "fader": {
+            "description": "Range of a section's fader in dB, when sections can have one. The minimum means off.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "min",
+              "max"
+            ],
+            "properties": {
+              "min": {
+                "type": "number",
+                "maximum": 0
+              },
+              "max": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -344,6 +380,46 @@
       "bounds": {
         "bus": "buses"
       }
+    },
+    {
+      "key": "section/{sort}/{which}/name",
+      "title": "Section name",
+      "description": "The name of a section of the board that is neither an input nor a bus, such as a main, a matrix or a DCA. The board says what sort of section it is and which one.",
+      "kind": "text",
+      "writable": false,
+      "when": "section.name",
+      "names": [
+        "sort",
+        "which"
+      ]
+    },
+    {
+      "key": "section/{sort}/{which}/mute",
+      "title": "Section mute",
+      "description": "Whether a section of the board that is neither an input nor a bus is muted.",
+      "kind": "boolean",
+      "writable": true,
+      "when": "section.mute",
+      "names": [
+        "sort",
+        "which"
+      ]
+    },
+    {
+      "key": "section/{sort}/{which}/fader",
+      "title": "Section fader",
+      "description": "The level in dB of a section of the board that is neither an input nor a bus, such as a main, a matrix or a DCA. The minimum means off.",
+      "kind": "number",
+      "unit": "dB",
+      "writable": true,
+      "when": "section.fader",
+      "names": [
+        "sort",
+        "which"
+      ],
+      "min": "section.fader.min",
+      "max": "section.fader.max",
+      "tolerance": 0.5
     },
     {
       "key": "section/{sort}/{which}/{group}/{setting}",

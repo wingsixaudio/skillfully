@@ -154,6 +154,31 @@ Deno.test("a schedule that came and went while the hub was off is not run late, 
   await Deno.remove(dir, { recursive: true });
 });
 
+Deno.test("a rule moves a section of a board, said by the names the board gives it", async () => {
+  const hub = await hubAt({ now: sunday(9, 0) });
+  const desk = board(hub);
+  const fader = "console/section/dca/1/fader";
+  await rule(hub, "band-down", {
+    do: [
+      { key: fader, value: -20, over: 2 },
+      { key: "console/section/dca/2/mute", value: true },
+      { key: "console/input/3/own/eq/model", value: "VINTAGE" },
+    ],
+  });
+  assertEquals(
+    hub.automations.describe("x", hub.automations.views()[0].rule).sentence,
+    `When it is run: fade Section fader (dca 1) on Simulated board to -20 over 2 seconds, then set Section mute (dca 2) on Simulated board to on, then set Board's own setting (input 3, eq model) on Simulated board to "VINTAGE".`,
+  );
+  assert((await press(hub, "band-down")).ok);
+  await until(
+    "the mute is set without waiting for the fade",
+    () => desk.state.get("console/section/dca/2/mute") === true,
+  );
+  await until("the fader lands on the mark", () => desk.state.get(fader) === -20);
+  assertEquals(desk.state.get("console/input/3/own/eq/model"), "VINTAGE");
+  await hub.stop();
+});
+
 Deno.test("a fade moves a value there over time, does not hold up the next step, and ends where anyone else puts it", async () => {
   const hub = await hubAt({ now: sunday(9, 0) });
   const desk = board(hub);
