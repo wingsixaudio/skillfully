@@ -188,6 +188,51 @@
             "description": "True when the board says whether each bus is mono or stereo.",
             "type": "boolean",
             "default": false
+          },
+          "to": {
+            "description": "Set when the board says which of its other sections each bus goes to, such as a main or a matrix, and lets that be changed. An empty object is enough for the on and off of it.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "level": {
+                "description": "The range of the level it goes there at, in dB, where the board has such a level.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "min",
+                  "max"
+                ],
+                "properties": {
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  }
+                }
+              },
+              "taps": {
+                "description": "Which of the places a send can be taken from this board has for what goes to a section. Leave it out when the board does not say where a send is taken.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "enum": [
+                    "input",
+                    "pre-eq",
+                    "post-eq",
+                    "pre",
+                    "post",
+                    "group"
+                  ]
+                }
+              }
+            }
+          },
+          "groups": {
+            "description": "True when the board says which of its control groups and mute groups each bus is in, and lets that be changed.",
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -263,6 +308,51 @@
             "description": "True when the board says whether each of its other sections is mono or stereo.",
             "type": "boolean",
             "default": false
+          },
+          "to": {
+            "description": "Set when the board says which of its other sections each of its other sections goes to, such as a main or a matrix, and lets that be changed. An empty object is enough for the on and off of it.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "level": {
+                "description": "The range of the level it goes there at, in dB, where the board has such a level.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "min",
+                  "max"
+                ],
+                "properties": {
+                  "min": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  }
+                }
+              },
+              "taps": {
+                "description": "Which of the places a send can be taken from this board has for what goes to a section. Leave it out when the board does not say where a send is taken.",
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "enum": [
+                    "input",
+                    "pre-eq",
+                    "post-eq",
+                    "pre",
+                    "post",
+                    "group"
+                  ]
+                }
+              }
+            }
+          },
+          "groups": {
+            "description": "True when the board says which of its control groups and mute groups each of its other sections is in, and lets that be changed.",
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -273,6 +363,67 @@
       },
       "width": {
         "description": "True when the board says whether each input is mono or stereo.",
+        "type": "boolean",
+        "default": false
+      },
+      "taps": {
+        "description": "Which of the places a send can be taken from this board has for an input's send to a bus. Leave it out when the board does not say where a send is taken.",
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "enum": [
+            "input",
+            "pre-eq",
+            "post-eq",
+            "pre",
+            "post",
+            "group"
+          ]
+        }
+      },
+      "to": {
+        "description": "Set when the board says which of its other sections each input goes to, such as a main or a matrix, and lets that be changed. An empty object is enough for the on and off of it.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "description": "The range of the level it goes there at, in dB, where the board has such a level.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "min",
+              "max"
+            ],
+            "properties": {
+              "min": {
+                "type": "number"
+              },
+              "max": {
+                "type": "number"
+              }
+            }
+          },
+          "taps": {
+            "description": "Which of the places a send can be taken from this board has for what goes to a section. Leave it out when the board does not say where a send is taken.",
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "input",
+                "pre-eq",
+                "post-eq",
+                "pre",
+                "post",
+                "group"
+              ]
+            }
+          }
+        }
+      },
+      "groups": {
+        "description": "True when the board says which of its control groups and mute groups each input is in, and lets that be changed.",
         "type": "boolean",
         "default": false
       }
@@ -427,6 +578,148 @@
       }
     },
     {
+      "key": "input/{input}/bus/{bus}/tap",
+      "title": "Send taken",
+      "description": "Where an input's send to a bus is taken from the input. Before the fader, a monitor mix does not move when the input's fader does. After it, the send follows the fader.",
+      "kind": "text",
+      "writable": true,
+      "when": "taps",
+      "offered": "taps",
+      "choices": [
+        {
+          "value": "input",
+          "title": "At the input",
+          "description": "At the input, before any of the strip's processing."
+        },
+        {
+          "value": "pre-eq",
+          "title": "Before EQ",
+          "description": "Before the strip's EQ."
+        },
+        {
+          "value": "post-eq",
+          "title": "After EQ",
+          "description": "After the strip's EQ and before its fader."
+        },
+        {
+          "value": "pre",
+          "title": "Before fader",
+          "description": "After the strip's processing and before its fader: the fader does not change what is sent."
+        },
+        {
+          "value": "post",
+          "title": "After fader",
+          "description": "After the strip's fader: what is sent follows the fader."
+        },
+        {
+          "value": "group",
+          "title": "Group",
+          "description": "As a group: the whole strip goes to the mix as it goes to a main, with no send level of its own."
+        }
+      ],
+      "bounds": {
+        "input": "inputs",
+        "bus": "buses"
+      }
+    },
+    {
+      "key": "input/{input}/to/{sort}/{which}/on",
+      "title": "Goes to",
+      "description": "Whether the input goes to this section of the board: into a main, or into a matrix. The section is named as the board names it, and its kind says what it is.",
+      "kind": "boolean",
+      "writable": true,
+      "when": "to",
+      "names": [
+        "sort",
+        "which"
+      ],
+      "bounds": {
+        "input": "inputs"
+      }
+    },
+    {
+      "key": "input/{input}/to/{sort}/{which}/level",
+      "title": "Level to",
+      "description": "How much of the input goes to this section, in dB, on a board that has a level for it. The minimum means off.",
+      "kind": "number",
+      "unit": "dB",
+      "writable": true,
+      "when": "to.level",
+      "names": [
+        "sort",
+        "which"
+      ],
+      "bounds": {
+        "input": "inputs"
+      },
+      "min": "to.level.min",
+      "max": "to.level.max",
+      "tolerance": 0.5
+    },
+    {
+      "key": "input/{input}/to/{sort}/{which}/tap",
+      "title": "Taken for",
+      "description": "Where what goes to this section is taken from the input.",
+      "kind": "text",
+      "writable": true,
+      "when": "to.taps",
+      "offered": "to.taps",
+      "choices": [
+        {
+          "value": "input",
+          "title": "At the input",
+          "description": "At the input, before any of the strip's processing."
+        },
+        {
+          "value": "pre-eq",
+          "title": "Before EQ",
+          "description": "Before the strip's EQ."
+        },
+        {
+          "value": "post-eq",
+          "title": "After EQ",
+          "description": "After the strip's EQ and before its fader."
+        },
+        {
+          "value": "pre",
+          "title": "Before fader",
+          "description": "After the strip's processing and before its fader: the fader does not change what is sent."
+        },
+        {
+          "value": "post",
+          "title": "After fader",
+          "description": "After the strip's fader: what is sent follows the fader."
+        },
+        {
+          "value": "group",
+          "title": "Group",
+          "description": "As a group: the whole strip goes to the mix as it goes to a main, with no send level of its own."
+        }
+      ],
+      "names": [
+        "sort",
+        "which"
+      ],
+      "bounds": {
+        "input": "inputs"
+      }
+    },
+    {
+      "key": "input/{input}/in/{sort}/{which}",
+      "title": "In group",
+      "description": "Whether the input is in this control group or mute group, named as the board names it. A group carries no sound: its fader and its mute govern everything that is in it.",
+      "kind": "boolean",
+      "writable": true,
+      "when": "groups",
+      "names": [
+        "sort",
+        "which"
+      ],
+      "bounds": {
+        "input": "inputs"
+      }
+    },
+    {
       "key": "bus/{bus}/name",
       "title": "Bus name",
       "kind": "text",
@@ -501,6 +794,103 @@
       },
       "min": 0,
       "max": "buses"
+    },
+    {
+      "key": "bus/{bus}/to/{sort}/{which}/on",
+      "title": "Bus goes to",
+      "description": "Whether the bus goes to this section of the board: into a main, or into a matrix. The section is named as the board names it, and its kind says what it is.",
+      "kind": "boolean",
+      "writable": true,
+      "when": "bus.to",
+      "names": [
+        "sort",
+        "which"
+      ],
+      "bounds": {
+        "bus": "buses"
+      }
+    },
+    {
+      "key": "bus/{bus}/to/{sort}/{which}/level",
+      "title": "Bus level to",
+      "description": "How much of the bus goes to this section, in dB, on a board that has a level for it. The minimum means off.",
+      "kind": "number",
+      "unit": "dB",
+      "writable": true,
+      "when": "bus.to.level",
+      "names": [
+        "sort",
+        "which"
+      ],
+      "bounds": {
+        "bus": "buses"
+      },
+      "min": "bus.to.level.min",
+      "max": "bus.to.level.max",
+      "tolerance": 0.5
+    },
+    {
+      "key": "bus/{bus}/to/{sort}/{which}/tap",
+      "title": "Bus taken for",
+      "description": "Where what goes to this section is taken from the bus.",
+      "kind": "text",
+      "writable": true,
+      "when": "bus.to.taps",
+      "offered": "bus.to.taps",
+      "choices": [
+        {
+          "value": "input",
+          "title": "At the input",
+          "description": "At the input, before any of the strip's processing."
+        },
+        {
+          "value": "pre-eq",
+          "title": "Before EQ",
+          "description": "Before the strip's EQ."
+        },
+        {
+          "value": "post-eq",
+          "title": "After EQ",
+          "description": "After the strip's EQ and before its fader."
+        },
+        {
+          "value": "pre",
+          "title": "Before fader",
+          "description": "After the strip's processing and before its fader: the fader does not change what is sent."
+        },
+        {
+          "value": "post",
+          "title": "After fader",
+          "description": "After the strip's fader: what is sent follows the fader."
+        },
+        {
+          "value": "group",
+          "title": "Group",
+          "description": "As a group: the whole strip goes to the mix as it goes to a main, with no send level of its own."
+        }
+      ],
+      "names": [
+        "sort",
+        "which"
+      ],
+      "bounds": {
+        "bus": "buses"
+      }
+    },
+    {
+      "key": "bus/{bus}/in/{sort}/{which}",
+      "title": "Bus in group",
+      "description": "Whether the bus is in this control group or mute group, named as the board names it. A group carries no sound: its fader and its mute govern everything that is in it.",
+      "kind": "boolean",
+      "writable": true,
+      "when": "bus.groups",
+      "names": [
+        "sort",
+        "which"
+      ],
+      "bounds": {
+        "bus": "buses"
+      }
     },
     {
       "key": "bus/{bus}/own/{group}/{setting}",
@@ -640,6 +1030,99 @@
       "names": [
         "sort",
         "which"
+      ]
+    },
+    {
+      "key": "section/{sort}/{which}/to/{tosort}/{towhich}/on",
+      "title": "Section goes to",
+      "description": "Whether the section goes to this section of the board: into a main, or into a matrix. The section is named as the board names it, and its kind says what it is.",
+      "kind": "boolean",
+      "writable": true,
+      "when": "section.to",
+      "names": [
+        "sort",
+        "which",
+        "tosort",
+        "towhich"
+      ]
+    },
+    {
+      "key": "section/{sort}/{which}/to/{tosort}/{towhich}/level",
+      "title": "Section level to",
+      "description": "How much of the section goes to this section, in dB, on a board that has a level for it. The minimum means off.",
+      "kind": "number",
+      "unit": "dB",
+      "writable": true,
+      "when": "section.to.level",
+      "names": [
+        "sort",
+        "which",
+        "tosort",
+        "towhich"
+      ],
+      "min": "section.to.level.min",
+      "max": "section.to.level.max",
+      "tolerance": 0.5
+    },
+    {
+      "key": "section/{sort}/{which}/to/{tosort}/{towhich}/tap",
+      "title": "Section taken for",
+      "description": "Where what goes to this section is taken from the section.",
+      "kind": "text",
+      "writable": true,
+      "when": "section.to.taps",
+      "offered": "section.to.taps",
+      "choices": [
+        {
+          "value": "input",
+          "title": "At the input",
+          "description": "At the input, before any of the strip's processing."
+        },
+        {
+          "value": "pre-eq",
+          "title": "Before EQ",
+          "description": "Before the strip's EQ."
+        },
+        {
+          "value": "post-eq",
+          "title": "After EQ",
+          "description": "After the strip's EQ and before its fader."
+        },
+        {
+          "value": "pre",
+          "title": "Before fader",
+          "description": "After the strip's processing and before its fader: the fader does not change what is sent."
+        },
+        {
+          "value": "post",
+          "title": "After fader",
+          "description": "After the strip's fader: what is sent follows the fader."
+        },
+        {
+          "value": "group",
+          "title": "Group",
+          "description": "As a group: the whole strip goes to the mix as it goes to a main, with no send level of its own."
+        }
+      ],
+      "names": [
+        "sort",
+        "which",
+        "tosort",
+        "towhich"
+      ]
+    },
+    {
+      "key": "section/{sort}/{which}/in/{insort}/{inwhich}",
+      "title": "Section in group",
+      "description": "Whether the section is in this control group or mute group, named as the board names it. A group carries no sound: its fader and its mute govern everything that is in it.",
+      "kind": "boolean",
+      "writable": true,
+      "when": "section.groups",
+      "names": [
+        "sort",
+        "which",
+        "insort",
+        "inwhich"
       ]
     },
     {

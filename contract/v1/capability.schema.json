@@ -312,6 +312,10 @@
             "type": "number",
             "minimum": 0
           },
+          "offered": {
+            "description": "For a value with choices: the option that lists which of them a device has. A board that takes a send before or after the fader, and no other way, lists those two, and the hub offers and accepts only those for it. Without this, every device has every choice.",
+            "type": "string"
+          },
           "when": {
             "description": "The option that must be true for this value to exist.",
             "type": "string"

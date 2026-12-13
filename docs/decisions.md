@@ -1412,6 +1412,24 @@ the fader; and what feeds what, which is whether an input goes to a main, what i
 what each matrix is fed from. Left as the board writes it, on purpose: EQ and dynamics, which a shared
 vocabulary across makers would be a large design of its own.
 
+**Where a send is taken, what goes to what, and what is in which group.** These are the parts of a board's
+routing that every board has and each maker writes its own way: one keeps a channel's control groups as a
+number with a bit for each, another as tags in a line of text; one sends an input to its main with a switch,
+another with a switch and a level for each of four mains. Left as each board's own settings, an agent or a
+skill that sets up a mix would have to be written again for every make. So the console definition gains them,
+in three shapes. Where a send is taken is one of six words (at the input, before or after the EQ, before or
+after the fader, or as a group), for an input's send to a bus and for anything that goes to a section. What
+goes to what is `to`: an input, a bus or a section goes to a section the board names, with a switch, and a
+level and a tap where the board has them, which covers an input into a main, a bus into a matrix and a main
+into a matrix alike. What is in a group is `in`: an input, a bus or a section is in a control group or a mute
+group, or is not. No board has all six taps, so the contract's language gains `offered`: the option in which a
+driver lists the choices its device has. The hub offers and accepts only those, which keeps the refusal in the
+hub and out of each driver. Both real boards the store has drivers for were read for this, and each has
+something the other lacks; the shapes above hold both. The Team screen keeps whatever a send has, so a profile
+now holds where each send is taken along with its level, with no change to the screen. Not in the contract: a
+bus sent to another bus, which one of the two has and stays among its own settings, and where a board's
+outputs are patched, which is a different question from what a mix is made of.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

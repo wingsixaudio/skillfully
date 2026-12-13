@@ -120,6 +120,11 @@ names. The hub refuses a value that is not one of the words, whether it is set o
 lowercase, with hyphens. Keep the words few: add one when a device has something none of them fits, not when a
 maker has another name for one of them.
 
+Not every device has every word. A value says so with `"offered"`, the option in which a driver lists the ones
+its device has: `"offered": "taps"` beside the choices, and `"taps": ["pre", "post"]` in a driver's manifest.
+The hub then offers and accepts only those for that device. Without `"offered"`, every device has every
+choice.
+
 ### Meters
 
 A meter is what a device is doing right now: how loud an input is, how hard a compressor is working. It never

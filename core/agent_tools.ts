@@ -9,7 +9,7 @@
 // the log. It is handed to the model as the result of a tool and never as part of what the hub itself
 // says to it.
 
-import type { Reported, Row, Value, ValueDef } from "../contract/mod.ts";
+import type { Choice, Reported, Row, Value, ValueDef } from "../contract/mod.ts";
 import type { Keeping } from "./agent_docs.ts";
 import type { Capabilities } from "./capabilities.ts";
 import type { Source } from "./source.ts";
@@ -305,6 +305,7 @@ interface Kind {
   def: ValueDef;
   min?: number;
   max?: number;
+  choices?: Choice[];
 }
 const kinds = new WeakMap<Source, Map<string, Kind | null>>();
 function kindOf(l: Looking, h: Source, key: string): Kind | null {
@@ -319,6 +320,7 @@ function kindOf(l: Looking, h: Source, key: string): Kind | null {
         def: found.def,
         ...(found.min !== undefined ? { min: found.min } : {}),
         ...(found.max !== undefined ? { max: found.max } : {}),
+        ...(found.choices ? { choices: found.choices } : {}),
       }
       : null;
     known.set(key, kind);
@@ -361,12 +363,12 @@ export async function look(l: Looking, name: string, input: Record<string, unkno
           kind: kind.def.kind === "trigger" ? "button" : kind.def.kind,
           ...(kind.def.unit ? { unit: kind.def.unit } : {}),
           ...(kind.def.format ? { holds: "a date and time with its offset, or empty" } : {}),
-          // One of a few fixed words: each, with what it means, so the model knows what it is looking at
-          // on any make of device.
-          ...(kind.def.choices
+          // One of a few fixed words: each one this device has, with what it means, so the model knows
+          // what it is looking at on any make of device.
+          ...(kind.choices
             ? {
               one_of: Object.fromEntries(
-                kind.def.choices.map((c) => [c.value, (c.description ?? c.title).slice(0, 200)]),
+                kind.choices.map((c) => [c.value, (c.description ?? c.title).slice(0, 200)]),
               ),
             }
             : {}),

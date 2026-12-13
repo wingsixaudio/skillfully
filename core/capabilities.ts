@@ -10,6 +10,7 @@ import {
   ajv,
   type CapabilityDef,
   checkCapabilityDef,
+  type Choice,
   type CommandError,
   explain,
   type FieldDef,
@@ -75,6 +76,8 @@ export interface Resolved {
   def: ValueDef;
   min?: number;
   max?: number;
+  /** For a value that is one of a few fixed words: the ones this device has. */
+  choices?: Choice[];
 }
 
 /** A meter a driver has, and the range it reads within. */
@@ -149,12 +152,19 @@ export class Capability {
     return this.#checkOptions(options) ? null : explain(this.#checkOptions.errors);
   }
 
-  #range(def: ValueDef, options: Options): { min?: number; max?: number } {
+  #range(def: ValueDef, options: Options): { min?: number; max?: number; choices?: Choice[] } {
     const read = (v: number | string | undefined) => (typeof v === "string" ? option(options, v) : v);
     const min = read(def.min), max = read(def.max);
+    // Of the words a value can be, a device has the ones it lists, in the definition's order. One that
+    // lists none it knows has none, and so cannot be set to anything.
+    const has = def.offered ? option(options, def.offered) : undefined;
+    const choices = def.choices && Array.isArray(has)
+      ? def.choices.filter((c) => (has as unknown[]).includes(c.value))
+      : def.choices;
     return {
       ...(typeof min === "number" ? { min } : {}),
       ...(typeof max === "number" ? { max } : {}),
+      ...(choices ? { choices } : {}),
     };
   }
 
@@ -185,8 +195,8 @@ export class Capability {
   }
 
   /** Every path a driver with these options promises to report. */
-  promised(options: Options): { path: string; def: ValueDef; min?: number; max?: number }[] {
-    const out: { path: string; def: ValueDef; min?: number; max?: number }[] = [];
+  promised(options: Options): (Omit<Resolved, "capability"> & { path: string })[] {
+    const out: (Omit<Resolved, "capability"> & { path: string })[] = [];
     for (const t of this.#templates) {
       if (t.def.when && !option(options, t.def.when)) continue;
       // Values under names the driver chooses are reported, not promised, and so is one a device has only
@@ -302,6 +312,10 @@ export class Capabilities {
             throw new Error(`${dir}/${name}: "${v.key}" gives the same choice twice`);
           }
         }
+        // Which choices a device has can only be said of a value that has choices.
+        if (v.offered && !v.choices) {
+          throw new Error(`${dir}/${name}: "${v.key}" says which choices a device has, and has no choices`);
+        }
         if (v.people && v.people.id === v.people.name) {
           throw new Error(
             `${dir}/${name}: the list "${v.key}" gives one field as both who a person is and what they are called`,
@@ -412,10 +426,14 @@ export class Capabilities {
       return { code: "invalid", message: `${found.def.title} must be a ${found.def.kind}` };
     }
     // Text that is one of a few fixed words is one of them. Whatever reads it can then count on that.
-    if (found.def.choices && !found.def.choices.some((c) => c.value === value)) {
+    // Where a device has only some of them, it is one of those.
+    const choices = found.choices ?? found.def.choices;
+    if (choices && !choices.some((c) => c.value === value)) {
       return {
         code: "invalid",
-        message: `${found.def.title} is one of: ${found.def.choices.map((c) => c.value).join(", ")}`,
+        message: choices.length
+          ? `${found.def.title} is one of: ${choices.map((c) => c.value).join(", ")}`
+          : `${found.def.title} cannot be set on this device`,
       };
     }
     // Text that is said to hold a time holds one, or nothing. Whatever reads it can then count on that.

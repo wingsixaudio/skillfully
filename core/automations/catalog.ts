@@ -100,7 +100,7 @@ export class Catalog {
     // device says is one of a set.
     const options = hub && kind === "tag" && what === "choice"
       ? hubDevice.tag(name)?.options
-      : found.def.choices?.map((c) => c.value);
+      : (found as { choices?: { value: string }[] }).choices?.map((c) => c.value);
     const held = source.state.get(key);
     const now = Array.isArray(held) ? undefined : held;
     return {

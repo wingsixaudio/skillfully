@@ -12,6 +12,11 @@ const BUS = /^console\/bus\/\d+\/(?:(name|mute|fader)|own\/([A-Za-z0-9_.-]+\/[A-
 const SECTION = /^console\/section\/([A-Za-z0-9_.-]+)\/[A-Za-z0-9_.-]+\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)$/;
 /** The name, mute and fader a section has itself, where its sort has them. */
 const STRIP = /^console\/section\/([A-Za-z0-9_.-]+)\/[A-Za-z0-9_.-]+\/(name|mute|fader)$/;
+/** Whether an input or a bus goes to another section, and whether it is in a group. Each is on or off. */
+const FEED =
+  /^console\/(?:input|bus)\/\d+\/(?:to\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/on|in\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)$/;
+/** Where an input's send to a bus is taken. */
+const TAP = /^console\/input\/\d+\/bus\/\d+\/tap$/;
 /** The first inputs come in through preamps. The rest are fed by something that has none. */
 const PREAMPS = 32;
 
@@ -77,6 +82,15 @@ for (let b = 1; b <= cap.buses; b++) {
   board.set(`${bus}/fader`, 0);
   for (const [name, own] of Object.entries(OWN)) board.set(`${bus}/own/${name}`, own.starts);
 }
+/** Each section of one kind, by the name it has in a value: "main/1". */
+const sectionsOf = (kind: string) =>
+  Object.entries(SECTIONS).flatMap(([sort, s]) =>
+    s.kind === kind ? Array.from({ length: s.count }, (_, n) => `${sort}/${n + 1}`) : []
+  );
+// A bus can be sent on to a main, and starts out not: a monitor mix is for a stage, not the room.
+for (let b = 1; b <= cap.buses; b++) {
+  for (const main of sectionsOf("main")) board.set(`console/bus/${b}/to/${main}/on`, false);
+}
 for (const [sort, section] of Object.entries(SECTIONS)) {
   for (let n = 1; n <= section.count; n++) {
     for (const [name, own] of Object.entries(section.own)) {
@@ -105,7 +119,11 @@ for (let i = 1; i <= cap.inputs; i++) {
     board.set(`${input}/bus/${b}/level`, cap.level.min);
     board.set(`${input}/bus/${b}/pan`, 0);
     board.set(`${input}/bus/${b}/on`, true);
+    board.set(`${input}/bus/${b}/tap`, "post");
   }
+  // Every input goes to the main and is in no control group, until someone says otherwise.
+  for (const main of sectionsOf("main")) board.set(`${input}/to/${main}/on`, true);
+  for (const group of sectionsOf("group")) board.set(`${input}/in/${group}`, false);
 }
 
 /** What the board would hold after being asked for this value, or why it would not take it. */
@@ -120,6 +138,11 @@ function settle(
     return typeof wanted === "boolean"
       ? wanted
       : { code: "invalid", message: `${field} must be true or false` };
+  }
+  if (field === "tap") {
+    return typeof wanted === "string" && (cap.taps as string[]).includes(wanted)
+      ? wanted
+      : { code: "invalid", message: "this board takes a send before or after the fader" };
   }
   if (field.startsWith("own/")) {
     const own = table[field.slice(4)];
@@ -215,11 +238,16 @@ const link = runPlugin(manifest, {
         bus = BUS.exec(key),
         section = SECTION.exec(key),
         strip = STRIP.exec(key);
-      if (!(input || bus || section || strip) || !board.has(key)) {
+      const feed = FEED.test(key), tap = TAP.test(key);
+      if (!(input || bus || section || strip || feed || tap) || !board.has(key)) {
         out.errors[key] = { code: "unknown_key", message: `${key} does not exist on this board` };
         continue;
       }
-      const held = input
+      const held = feed
+        ? settle("on", wanted as Value)
+        : tap
+        ? settle("tap", wanted as Value)
+        : input
         ? settle(input[1] ?? input[2] ?? `own/${input[3]}`, wanted as Value)
         : bus
         ? settle(bus[1] ?? `own/${bus[2]}`, wanted as Value, OWN, cap.bus.fader)
