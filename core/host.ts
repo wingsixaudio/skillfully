@@ -100,6 +100,8 @@ const MAX_EVENT_DATA_CHARS = 4000;
  * them faster. What came in between is gone, which is all a late reading of a meter is worth.
  */
 const METERS_EVERY_MS = 50;
+/** The most meters under names of a driver's own choosing that are remembered by name. */
+const METERS_HEARD_MOST = 512;
 /** How a list is named in the log: by how long it is, never by what is in it. */
 const rowCount = (rows: Row[]): string => (rows.length === 1 ? "1 row" : `${rows.length} rows`);
 
@@ -156,6 +158,12 @@ export class PluginHost implements Source {
   #metersDue?: Timer;
   /** It has been said once, since this start, that it sent meters it does not have. */
   #metersRefused = false;
+  /**
+   * The names of the meters it has sent under names it chose itself. Its capabilities cannot promise those,
+   * so this is how anything that lists a device's meters knows of them. Names only, and no more than a
+   * board could have.
+   */
+  #metersHeard = new Set<string>();
   #healthListeners = new Set<() => void>();
 
   constructor(
@@ -230,6 +238,10 @@ export class PluginHost implements Source {
   onHealth(l: () => void): void {
     this.#healthListeners.add(l);
   }
+  metersHeard(): readonly string[] {
+    return [...this.#metersHeard];
+  }
+
   /** What its meters read, the newest of each, a few times a second while it is sending them. */
   onMeters(l: (values: Record<string, number>) => void): void {
     this.#meterListeners.add(l);
@@ -423,7 +435,7 @@ export class PluginHost implements Source {
   #onMeters(values: Record<string, number>): void {
     // A driver that has not yet said what it holds has nothing to show.
     if (this.status !== "running") return;
-    let refused = 0;
+    let refused = 0, learned = false;
     for (const [key, reading] of Object.entries(values)) {
       const found = this.vocabulary.meter(this.manifest.capabilities, key);
       if (!found) {
@@ -431,7 +443,15 @@ export class PluginHost implements Source {
         continue;
       }
       this.#meters.set(key, Math.min(found.max, Math.max(found.min, reading)));
+      if (
+        found.def.names?.length && !this.#metersHeard.has(key) && this.#metersHeard.size < METERS_HEARD_MOST
+      ) {
+        this.#metersHeard.add(key);
+        learned = true;
+      }
     }
+    // Whoever lists what this device has is told there is more to list, once for each time it grows.
+    if (learned) { for (const l of this.#healthListeners) l(); }
     if (refused && !this.#metersRefused) {
       // Said once for each start, not twenty times a second.
       this.#metersRefused = true;

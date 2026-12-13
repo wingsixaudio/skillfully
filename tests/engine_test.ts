@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { look, type Looking } from "../core/agent_tools.ts";
 import { bringToShape, SHAPE } from "../core/shape.ts";
 import { assert, assertEquals } from "./assert.ts";
-import { CONTROLS, hubWith, type Member, OWNER_PIN, SIM, SWITCH, type TestHub } from "./helpers.ts";
+import { CONTROLS, hubWith, type Member, OWNER_PIN, SIM, SWITCH, type TestHub, until } from "./helpers.ts";
 import {
   type PretendModel,
   pretendModel,
@@ -72,6 +72,11 @@ Deno.test("the agent answers by looking, and everything it did is on the record 
       : [says(ANSWER)]
   );
   const { hub, model } = t;
+  // The board's main has a meter under a name the board chose. The hub knows of it once it has been sent.
+  await until(
+    "the board's meters have been heard",
+    () => hub.hosts.get("sim-console")!.metersHeard().length > 0,
+  );
   const r = await hub.engine.ask(person(hub, hub.owner), QUESTION);
   assert(r.ok, JSON.stringify(r));
   assertEquals([r.answer, r.steps, r.cut, r.tokens], [ANSWER, 3, false, { in: 300, out: 60 }]);
@@ -115,7 +120,7 @@ Deno.test("the agent answers by looking, and everything it did is on the record 
   assertEquals([listed[0].working, listed[0].hub, listed[0].values, listed[0].is], [
     "yes",
     "may change it",
-    2964,
+    2967,
     [
       "Soundboard",
     ],
@@ -150,6 +155,8 @@ Deno.test("the agent answers by looking, and everything it did is on the record 
   assertEquals(listed[0].meters.map((m: { meter: string; count: number }) => [m.meter, m.count]), [
     ["console/input/{input}/meter", 48],
     ["console/bus/{bus}/meter", 16],
+    // Not promised by the board's definition, and listed because the board has sent it.
+    ["console/section/{sort}/{which}/meter", 1],
   ]);
   const meter = listed[0].meters[0];
   assertEquals([meter.title, meter.unit, typeof meter.min, typeof meter.max], [
@@ -242,7 +249,7 @@ Deno.test("the agent is never told more than the person asking may see, or more 
   assert(forOwner.ok);
   [devices, mine, other, pans, plugs] = results(model.sent[3]);
   assertEquals(devices.read.devices.map((d: { id: string; values: number }) => [d.id, d.values]), [
-    ["sim-console", 2964],
+    ["sim-console", 2967],
     ["sim-switch", devices.read.devices[1].values],
   ]);
   assertEquals(Object.keys(mine.read.values).length, 17);

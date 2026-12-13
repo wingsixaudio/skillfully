@@ -2,7 +2,7 @@
   "capability": "console",
   "version": 1,
   "title": "Soundboard",
-  "description": "A mixing console: inputs sent to buses at a level, and optionally panned. Inputs and buses count from 1. A board can also offer each input's mute, fader and preamp, a switch on each send, each bus's own name, mute and fader, its own settings under its own names, meters that say how loud each input and bus is right now, and its other sections, such as a main, a matrix or a DCA, under the names it has for them, each with a name, a mute and a fader where it has one.",
+  "description": "A mixing console: inputs sent to buses at a level, and optionally panned. Inputs and buses count from 1. A board can also offer each input's mute, fader and preamp, a switch on each send, each bus's own name, mute and fader, its own settings under its own names, meters that say how loud each input and bus is right now, and its other sections, such as a main, a matrix or a DCA, under the names it has for them, each with a name, a mute, a fader and a meter where it has one.",
   "options": {
     "type": "object",
     "additionalProperties": false,
@@ -203,6 +203,25 @@
           },
           "fader": {
             "description": "Range of a section's fader in dB, when sections can have one. The minimum means off.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "min",
+              "max"
+            ],
+            "properties": {
+              "min": {
+                "type": "number",
+                "maximum": 0
+              },
+              "max": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          },
+          "meter": {
+            "description": "Range of a section's meter in dB, when the board reports how loud some of its sections are right now. The minimum means silence.",
             "type": "object",
             "additionalProperties": false,
             "required": [
@@ -478,6 +497,22 @@
       },
       "min": "bus.meter.min",
       "max": "bus.meter.max",
+      "playing": -60,
+      "high": -12,
+      "over": -3
+    },
+    {
+      "key": "section/{sort}/{which}/meter",
+      "title": "Section meter",
+      "description": "How loud what comes out of a section of the board that is neither an input nor a bus is right now, such as a main or a matrix. The minimum means silence.",
+      "unit": "dB",
+      "when": "section.meter",
+      "names": [
+        "sort",
+        "which"
+      ],
+      "min": "section.meter.min",
+      "max": "section.meter.max",
       "playing": -60,
       "high": -12,
       "over": -3

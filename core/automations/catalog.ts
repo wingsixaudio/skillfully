@@ -204,7 +204,7 @@ export class Catalog {
       }
       // Its meters are not among what it holds. They are offered where something is read, to be compared.
       if (q.use !== "write" && q.use !== "run") {
-        for (const m of capabilities.metersPromised(source.capabilities)) keys.add(m.key);
+        for (const m of capabilities.metersOf(source)) keys.add(m.key);
       }
       // Of the hub's own, tags first: they are what a team made to be named.
       const rank = (key: string) => key.startsWith("tag/") ? 0 : key.startsWith("automation/") ? 1 : 2;

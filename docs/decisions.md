@@ -1349,6 +1349,18 @@ board's two DCAs have a name, a mute and a fader this way. Not built: a meter on
 hub to learn the names of meters it is not promised; and the Team screen does not keep a section's own mute
 and fader in a profile, only its other settings.
 
+**A section of a board may have a meter, and the hub learns of it by hearing it.** A meter was always counted:
+input 1 to 48, bus 1 to 16, so the hub could list every meter a board has from what the board declares. A
+main's meter is under names the board chooses, `section/main/st/meter`, and cannot be counted. So a meter's
+name may now have parts the driver chooses, as a value's may, and such a meter is not promised. The first time
+a driver sends a reading for one, the hub remembers its name, and from then on the agent, a rule's list of
+what it can read and a screen's list of meters all include it. The name is all that is kept: a reading is
+still shown and summed up and never stored. Screens are told the names with the rest of what they are told
+about a device, and again when there are more, for the ones the person looking may read. The other way was for
+a driver to declare its sections in its manifest, which would have had every board's sorts written down twice
+and kept in step by hand. The simulated board has a main with a meter. Not built: the Team screen still does
+not keep a section's own mute and fader in a profile.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

@@ -41,10 +41,11 @@ const OWN: Own = {
 
 /**
  * The sections of this board that are neither inputs nor buses: how many of each sort there are, and what
- * each has. A real board names its own sorts. These are the two most have. A sort with `called` has a name,
- * a mute and a fader of its own, as an input and a bus do: a DCA has, and an effect has not.
+ * each has. A real board names its own sorts. These are the three most have. A sort with `called` has a
+ * name, a mute and a fader of its own, as an input and a bus do: a main and a DCA have, and an effect has
+ * not. A sort that is `metered` says how loud it is: a main does, and a DCA, which carries no sound, does not.
  */
-const SECTIONS: Record<string, { count: number; called?: string; own: Own }> = {
+const SECTIONS: Record<string, { count: number; called?: string; metered?: boolean; own: Own }> = {
   fx: {
     count: 4,
     own: {
@@ -61,6 +62,7 @@ const SECTIONS: Record<string, { count: number; called?: string; own: Own }> = {
     called: "DCA",
     own: { "strip/color": OWN["strip/color"] },
   },
+  main: { count: 1, called: "Main", metered: true, own: {} },
 };
 
 for (let b = 1; b <= cap.buses; b++) {
@@ -153,6 +155,13 @@ function meters(): Record<string, number> {
   }
   for (let b = 1; b <= cap.buses; b++) {
     out[`console/bus/${b}/meter`] = reading(`console/bus/${b}`, b, cap.bus.meter, seconds);
+  }
+  for (const [sort, section] of Object.entries(SECTIONS)) {
+    if (!section.metered) continue;
+    for (let n = 1; n <= section.count; n++) {
+      const strip = `console/section/${sort}/${n}`;
+      out[`${strip}/meter`] = reading(strip, n, cap.section.meter, seconds);
+    }
   }
   return out;
 }

@@ -152,6 +152,17 @@ Deno.test("a meter can be compared and waited for, and cannot be set, saved, cop
       ["Input meter (input 1)", "number", false, true, "dB", "console/input/{input}/meter"],
     );
     assertEquals(hub.automations.values({ find: "meter", use: "write" }).total, 0);
+    // A meter under a name the board chose is offered too, once the board has sent it, and a rule may
+    // compare it like any other.
+    const MAIN = "console/section/main/1/meter";
+    await until(
+      "the board's meters have been heard",
+      () => hub.hosts.get("sim-console")!.metersHeard().includes(MAIN),
+    );
+    const main = hub.automations.values({ find: "section meter", use: "read", device: "sim-console" })
+      .values.find((v) => v.key === MAIN)!;
+    assertEquals([main.label, main.meter, main.unit], ["Section meter (main 1)", true, "dB"]);
+    assert(shaped({ while: { key: MAIN, ">": -6 }, hold: 3 }));
     const named = hub.automations.values({ refs: [{ key: METER }] }).values;
     assertEquals([named.length, named[0]?.meter, named[0]?.asked], [1, true, 0]);
   } finally {

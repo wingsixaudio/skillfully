@@ -8,6 +8,7 @@ import { names, readWatch } from "../core/watching.ts";
 import { board, FIXTURES, hubWith, Phone, SIM, sleep, until } from "./helpers.ts";
 
 const IN1 = "console/input/1/meter";
+const MAIN = "console/section/main/1/meter";
 
 /** A screen that asks for what it shows. Some people see everything through it, some only their own ears. */
 async function askingScreen(): Promise<string> {
@@ -74,6 +75,27 @@ Deno.test("a meter is found by its name for a driver that has it, and is not a v
   assert(!all.promised(sim).some((p) => p.key.endsWith("/meter")));
   assertEquals(all.metersPromised(sim).length, 48 + 16);
   assertEquals(all.metersPromised({ console: noInputMeters }).length, 16);
+  // A meter under names the device chose is found by them. It is not promised, since nobody could list it:
+  // it is counted among what a device has once the device has sent it.
+  const main = all.meter(sim, MAIN)!;
+  assertEquals(
+    [main.def.title, main.min, main.max, main.playing, main.high, main.over],
+    ["Section meter", -90, 0, -60, -12, -3],
+  );
+  assert(all.meter(sim, "console/section/mtx/L/meter"), "which one need not be a number");
+  const { meter: __, ...noSectionMeters } = sim.console.section;
+  assertEquals(
+    [
+      all.meter(sim, "console/section/main/meter"),
+      all.meter(sim, "console/section/main/a b/meter"),
+      all.meter({ console: { ...sim.console, section: noSectionMeters } }, MAIN),
+    ],
+    [null, null, null],
+  );
+  const has = (heard: string[]) =>
+    all.metersOf({ capabilities: sim, metersHeard: () => heard }).map((m) => m.key).slice(48 + 16);
+  assertEquals(has([MAIN, "console/section/main/1/fader", "nothing/at/all"]), [MAIN]);
+  assertEquals(all.metersOf({ capabilities: sim }).length, 48 + 16);
 });
 
 Deno.test("a definition may not give one name to both a value and a meter", async () => {
@@ -142,8 +164,16 @@ Deno.test("a screen is sent the meters it says it is showing, and nothing of the
   // The screen is told which meters this kind of device has, with the rest of its definition.
   assertEquals(
     tech.hello.capabilities.console.meters.map((m: { key: string }) => m.key),
-    ["input/{input}/meter", "bus/{bus}/meter"],
+    ["input/{input}/meter", "bus/{bus}/meter", "section/{sort}/{which}/meter"],
   );
+  // A meter under a name the board chose cannot be worked out from that. The hub says which ones it has
+  // heard from the board, to whoever may read them.
+  // It says so again when it hears of more, as it does when a device's health changes.
+  const heard = (p: Phone) =>
+    [p.hello.plugins, ...p.messages.filter((m) => m.type === "plugins").map((m) => m.plugins)].at(-1)
+      .find((x: { id: string }) => x.id === "sim-console").meters;
+  await until("the hub has said which meters it heard", () => heard(tech) !== undefined);
+  assertEquals([heard(tech), heard(sam)], [[MAIN], undefined]);
 
   // The board is sending them five times a second all along. Nobody asked, so nobody is sent any.
   await sleep(500);
@@ -154,14 +184,16 @@ Deno.test("a screen is sent the meters it says it is showing, and nothing of the
   assert(!Object.keys(tech.state).some((k) => k.endsWith("/meter")), "a meter is not among the values");
 
   // Asked for by name, and by a name with a star in it.
-  tech.watch({ "sim-console": [IN1, "console/bus/*/meter", "console/input/1/fader"] });
+  tech.watch({
+    "sim-console": [IN1, "console/bus/*/meter", "console/section/*/*/meter", "console/input/1/fader"],
+  });
   sam.watch({ "sim-console": [IN1, "console/bus/*/meter", "console/input/*/name"] });
   await until("the meters arrive", () => metersOf(tech).length >= 2);
   const first = metersOf(tech)[0];
   assertEquals(first.plugin, "sim-console");
   assertEquals(
     Object.keys(first.values).sort(),
-    [IN1, ...Array.from({ length: 16 }, (_, i) => `console/bus/${i + 1}/meter`)].sort(),
+    [IN1, MAIN, ...Array.from({ length: 16 }, (_, i) => `console/bus/${i + 1}/meter`)].sort(),
   );
   // A fader all the way down reads nothing at all.
   assertEquals(first.values[IN1], -90);

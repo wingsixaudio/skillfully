@@ -332,7 +332,7 @@
         ],
         "properties": {
           "key": {
-            "description": "The meter's name. A part in braces is a number counted from 1. It may not be the name of a value.",
+            "description": "The meter's name. A part in braces is a number counted from 1, unless it is listed under names. It may not be the name of a value.",
             "type": "string",
             "pattern": "^(\\{[a-z]+\\}|[a-z][a-z0-9-]*)(/(\\{[a-z]+\\}|[a-z][a-z0-9-]*)){0,8}$"
           },
@@ -355,6 +355,15 @@
             "additionalProperties": {
               "type": "string",
               "pattern": "^[A-Za-z][A-Za-z0-9.]*$"
+            }
+          },
+          "names": {
+            "description": "Parts in braces that are names the driver chooses, not numbers. Such a meter is not promised: the hub learns it is there when the driver first sends a reading for it.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]+$"
             }
           },
           "min": {
