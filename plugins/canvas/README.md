@@ -203,7 +203,9 @@ Every piece has `type` and `at`. A piece tied to a device has a `key`, and may n
   input is right now. These are not values. They come many times a second and nothing keeps them. The bar
   jumps up to a reading and falls away from it, a line marks the highest of the last moment, and that highest
   is the number shown. When readings stop, the meter is empty again within two seconds, so a meter never looks
-  live when it is not. A device that does not say it has the meter shows "No meter".
+  live when it is not. A device that does not say it has the meter shows "No meter". Where the device's kind
+  says a reading is high, and where it is too much, the bar is colored from there up: a warning color, then
+  the color for trouble. `color` sets the color below that.
 - A **light** is lit while its value is `is` (`true` if left out). In `red` it is an on-air light. Taller than
   one row, the light is larger and its name is under it.
 - A **goto** button goes to the page named in `page`, as it is written in this canvas. It is how a canvas with
