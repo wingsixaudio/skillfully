@@ -697,7 +697,12 @@ export class Engine {
           },
           expiresAt: new Date(expires).toISOString(),
           // The hub does it, and only the hub. A screen sends a yes or a no and nothing else.
-          metadata: { "ag-ui:tool-execution": "server", [p.preview ? "screen" : "device"]: p.where },
+          metadata: {
+            "ag-ui:tool-execution": "server",
+            [p.preview ? "screen" : "device"]: p.where,
+            // How what would change looks, for the person: a color or a picture the device's driver ships.
+            ...(p.look ? { look: p.look } : {}),
+          },
         }));
         // A document that would be kept is shown to the person on its own screen, marked as not yet
         // saved, for as long as the question is open.

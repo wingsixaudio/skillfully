@@ -388,3 +388,46 @@ Deno.test("a device the hub is only watching is not changed, and the agent is to
   await owner.close();
   await t.done();
 });
+
+Deno.test("a person asked about a color or a picture is shown it, and the agent and the log are not", async () => {
+  const ICON = "console/input/3/icon", COLOR = "console/input/3/color";
+  const t = await withActs((sent, nth) =>
+    nth === 1
+      ? [set("sim-console", ICON, "1"), set("sim-console", COLOR, "2"), set("sim-console", LEVEL, -12)]
+      : [says(results(sent).map((r) => r.content).join(" "))]
+  );
+  const { hub, model } = t;
+  const owner = await Phone.connect(hub, hub.owner, "ask");
+  owner.ask("Give input 3 a microphone on a red label, and bring input 1 up.");
+  await until("it stops to ask", ended(owner, 1));
+  const [icon, color, level] = asked(owner) as unknown as {
+    message: string;
+    metadata: { look?: { from: Record<string, string>; to: Record<string, string> } };
+  }[];
+  // The question is still words. Beside it is how the board's word looks, as the board's driver says: what
+  // it calls it, and its picture, written out so a page with nowhere to fetch from can show it.
+  assert(icon.message.includes("to “1” (Microphone)? It is “0” (None) now."), icon.message);
+  assertEquals(icon.metadata.look?.from, { title: "None" });
+  assertEquals(
+    [icon.metadata.look?.to.title, icon.metadata.look?.to.picture.slice(0, 26), icon.metadata.look?.to.color],
+    ["Microphone", "data:image/svg+xml;base64,", undefined],
+  );
+  assert(atob(icon.metadata.look!.to.picture.slice(26)).startsWith("<svg"));
+  assertEquals(color.metadata.look, {
+    from: { title: "Gray", color: "#8a8f98" },
+    to: { title: "Red", color: "#e5484d" },
+  });
+  // A value whose words have no look is asked about in words alone.
+  assertEquals("look" in level.metadata, false);
+
+  answer(owner, true);
+  await until("it has been told how it went", () => model.sent.length >= 2 && ended(owner, 2)());
+  assertEquals([board(hub, ICON), board(hub, COLOR)], ["1", "2"]);
+  // A look is for people. Nothing the model was sent holds one, and neither does the log.
+  const told = JSON.stringify(model.sent.map((s) => s.body));
+  const logged = JSON.stringify(hub.log.read({ limit: 5000 }));
+  for (const text of [told, logged]) assert(!/data:image|#e5484d|#8a8f98/.test(text));
+  assert(told.includes("which is Microphone"));
+  await owner.close();
+  await t.done();
+});

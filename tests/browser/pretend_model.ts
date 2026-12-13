@@ -34,6 +34,12 @@ Deno.serve(
     // deno-lint-ignore no-explicit-any
     const wants = (body.messages as any[]).findLast((m) => m.role === "user" && m.content[0]?.type === "text")
       ?.content[0].text.startsWith("Set ");
+    // Asked to label something, it asks for a strip's icon and its color to be set, both at once.
+    // deno-lint-ignore no-explicit-any
+    const labels = (body.messages as any[]).findLast((m) =>
+      m.role === "user" && m.content[0]?.type === "text"
+    )
+      ?.content[0].text.startsWith("Label ");
     // Asked to make something, it writes a small canvas and asks for it to be kept.
     // deno-lint-ignore no-explicit-any
     const makes = (body.messages as any[]).findLast((m) => m.role === "user" && m.content[0]?.type === "text")
@@ -57,6 +63,13 @@ Deno.serve(
         name: "save_document",
         input: { screen: "canvas", document: "drawn-by-robin", content: drawn },
       }])
+      : labels
+      ? (result ? [{ type: "text", text: result.content }] : ["icon", "color"].map((what, i) => ({
+        type: "tool_use",
+        id: `toolu_${heard.length}_${i}`,
+        name: "set_value",
+        input: { device: "sim-console", value: `console/input/3/${what}`, to: what === "icon" ? "1" : "2" },
+      })))
       : wants
       ? (result ? [{ type: "text", text: result.content }] : [{
         type: "tool_use",

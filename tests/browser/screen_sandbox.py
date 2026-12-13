@@ -1676,6 +1676,17 @@ async def main():
         await canvas_f.locator("#arrange").wait_for()
         check("after the yes it is a canvas like any other: shown, live, and theirs to arrange", (await canvas_f.locator("#switcher").is_visible() or await canvas_f.locator("#name").is_visible()) and await beside.locator(".waiting.done").inner_text() == "Approved" and "Drawn by Robin" in await canvas_f.locator("#board").inner_text() and await canvas_f.locator("#board").get_attribute("inert") is None and "Saved “drawn-by-robin” in Canvas" in await beside.locator("#talk").inner_text())
         if shots: await owner.screenshot(path=f"{shots}/21-canvas-kept.png")
+        # A change to how something looks is shown as well as said: the picture and the color, now and after.
+        await beside.locator("#q").fill("Label input 3 with a red microphone"); await beside.locator("#q").press("Enter")
+        await beside.locator(".yesno .look").first.wait_for(timeout=15000)
+        seen = await beside.locator(".yesno").evaluate("""e => [...e.querySelectorAll('.look')].map(r => [...r.querySelectorAll(':scope > span')].map(s => { const i = s.querySelector('i'), c = i && getComputedStyle(i);
+          return [s.firstChild.textContent, s.querySelector('b').textContent, i ? i.className : '', i ? (i.className === 'color' ? c.backgroundColor : (c.webkitMaskImage || c.maskImage).slice(0, 31)) : '']; }))""")
+        check("asked to change a label's picture and color, the card shows each as it is now and as it would be, in the driver's picture and color",
+              seen == [[["Now", "None", "", ""], ["Change to", "Microphone", "picture", 'url("data:image/svg+xml;base64,']], [["Now", "Gray", "color", "rgb(138, 143, 152)"], ["Change to", "Red", "color", "rgb(229, 72, 77)"]]], str(seen))
+        if shots: await owner.screenshot(path=f"{shots}/17b-ask-look.png")
+        await beside.locator(".yesno button.no").click()
+        await beside.locator(".theirs", has_text="Declined by the user").last.wait_for(timeout=15000)
+        await beside.locator("#send", has_text="Ask").wait_for()
         await owner.click("#besideClose")
         await owner.set_viewport_size({"width": 390, "height": 844})
 
