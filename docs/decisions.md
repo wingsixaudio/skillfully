@@ -1323,6 +1323,15 @@ given to a tenth, as a fader is read, and the flag shows only when the two still
 by setting the value to what it already was, which cost a message to the board and a line that said "-11.5 →
 -11.5". A fade's first step is now one step's time in.
 
+**The hub has its signing key, and the release step checks it as a hub would.** The key was made on the
+maintainer's computer. Its public half is in `HUB_KEYS`, and its private half is a secret of the `release`
+environment and is nowhere else: not in the repository, not in a log, and not on the computer it was made on.
+From the first version that has the key, a hub updates itself. A hub from before it is replaced by hand once.
+The release step used to take any failure to sign as "no key yet" and quietly publish nothing. It now tells
+three things apart: no key, which is still quiet; a key it cannot sign with; and a key whose signature
+`HUB_KEYS` does not accept. The last two fail the step, because the other way to find out is a team waiting
+for an update that every hub is refusing.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

@@ -68,9 +68,19 @@ the app has says so on the Update button, and the answer is a newer app.
 
 ## Setting up the key
 
-Once, on the maintainer's own computer: `deno run --allow-read=. --allow-write=. tools/new_key.ts`. It says
-what to do with the two halves. Until that is done, versions are packed and checked on every change to `main`
-and none is published, and hubs say updates are not set up.
+The key was made once, on the maintainer's own computer, with
+`deno run --allow-read=. --allow-write=. tools/new_key.ts`. Its public half is in `HUB_KEYS` in
+`core/update.ts`. Its private half is the secret `HUB_SIGNING_KEY` of the repository's `release` environment,
+which only runs from `main` can use, and it is kept nowhere else.
+
+A hub from before the key cannot be told about updates, since it knows no key to believe. It is replaced by
+hand one last time, with any version that has the key, and updates itself from then on.
+
+The release step signs the note about a version and then checks the signature as a hub would, against
+`HUB_KEYS`. With no key, the version is packed and checked and not published. With a key that is not the one
+in `HUB_KEYS`, the step fails and nothing is published: a version every hub refuses would look, to a team,
+like an update that never comes. A new key is made the same way. Its public half is added beside the old one,
+so that hubs already out learn it from a version signed with the old key, before the old one is retired.
 
 ## For now, and later
 
