@@ -131,6 +131,19 @@ export class Capability {
     return schema.additionalProperties !== false || option in (schema.properties ?? {});
   }
 
+  /**
+   * An option the definition has no place for, at any depth, by its dotted name. Null when every option has
+   * a place, or when what is wrong is something else.
+   */
+  unknownOption(options: Options): string | null {
+    if (this.#checkOptions(options)) return null;
+    const extra = (this.#checkOptions.errors ?? []).find(
+      (e: { keyword?: string }) => e.keyword === "additionalProperties",
+    ) as { instancePath?: string; params?: { additionalProperty?: string } } | undefined;
+    const inside = (extra?.instancePath ?? "").split("/").filter(Boolean);
+    return extra?.params?.additionalProperty ? [...inside, extra.params.additionalProperty].join(".") : null;
+  }
+
   /** Why these options do not fit the definition, or null when they do. */
   optionsProblem(options: Options): string | null {
     return this.#checkOptions(options) ? null : explain(this.#checkOptions.errors);
@@ -319,11 +332,13 @@ export class Capabilities {
       if (!cap) return `it declares the capability "${name}", which this hub has no definition for`;
       // An option this hub's definition does not have is most often one a newer hub does: the plugin was
       // written for a later version of the definition. Said as that, since "update the hub" is what helps.
-      const unknown = Object.keys(options ?? {}).filter((o) => !cap.knows(o));
-      if (unknown.length) {
+      // The same holds for one inside an option this hub does know, such as one more thing a bus can have.
+      const unknown = Object.keys(options ?? {}).filter((o) => !cap.knows(o))[0] ??
+        cap.unknownOption(options);
+      if (unknown) {
         // What to do comes before the detail: the detail is for whoever wrote the plugin.
         return `it needs a newer version of Skillfully. Update Skillfully in Settings, then try again. ` +
-          `Detail: "${name}" uses "${unknown[0]}", which this version does not have`;
+          `Detail: "${name}" uses "${unknown}", which this version does not have`;
       }
       const problem = cap.optionsProblem(options);
       if (problem) return `its "${name}" capability does not fit the definition: ${problem}`;

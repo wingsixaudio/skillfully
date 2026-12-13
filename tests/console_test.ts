@@ -206,6 +206,18 @@ Deno.test("a board can report what each bus has of its own, and its other sectio
   assertEquals(console.resolve(strips, "section/mtx/2/name")!.def.writable, false);
   assertEquals(console.resolve({ ...more, section: { mute: true } }, "section/dca/3/fader"), null);
   assertEquals(console.optionsProblem({ ...more, section: { volume: true } }) === null, false);
+  // One more thing inside an option the hub knows is most often something a newer hub has, and is said as
+  // that. Something it has, given wrongly, is still said to be wrong.
+  const later = caps.declaredProblem({ console: { ...more, section: { name: true, solo: true } } });
+  assert(
+    /needs a newer version of Skillfully/.test(later ?? "") && /"section\.solo"/.test(later ?? ""),
+    String(later),
+  );
+  assert(
+    /does not fit the definition/.test(
+      caps.declaredProblem({ console: { ...more, section: { name: 3 } } }) ?? "",
+    ),
+  );
   // Each part of what a bus offers is offered by itself.
   const some = { ...full, bus: { mute: true } };
   assert(console.resolve(some, "bus/1/mute"));
