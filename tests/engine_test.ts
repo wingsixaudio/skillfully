@@ -823,6 +823,8 @@ Deno.test("the agent reads how loud things have been, from the summaries the hub
     min: -90,
     max: 0,
     playing_above: -60,
+    high_above: -12,
+    too_much_above: -3,
   });
   assertEquals(inputs.read.meters.map((m: { meter: string }) => m.meter), [IN1, IN3]);
   // One meter, step by step.

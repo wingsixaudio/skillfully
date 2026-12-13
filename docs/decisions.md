@@ -1302,6 +1302,18 @@ something the hub knows the edges of, and the agent can lay the half minutes aga
 Not built: a screen that draws the history, a setting for how long it is kept, and anything from a real board,
 which the first week of use will show.
 
+**A meter is colored by what its kind of device says is high.** Every meter was one color from end to end, and
+a level two decibels from clipping looked like any other. A meter's definition may now give two marks: `high`,
+above which a reading is worth a look, and `over`, above which it is too much. A mixing console's say -12 and
+-3 dB. Canvas paints a live meter's length once: its own color up to `high`, a warning color to `over`, and
+the color for trouble above it. What moves is a cover over the part above the level, so twenty times a second
+the browser still only moves one thing. The highest of the last moment takes the color of where it got to, in
+its mark and, past `over`, in its number, and says "high" or "too much" to a screen reader, since not everyone
+reading a meter sees its color. A meter whose kind gives no marks is one color as before. Nothing else in the
+hub acts on the marks. The agent is told them, so that it can say a peak was near the top from the summaries
+it reads. Checked in a real browser against the simulated board. The marks for a console are a judgment, in
+one file (`capabilities/console.json`), and easy to move.
+
 **What the first real log showed about the log.** A team pasted a page of it from a real board, and three
 things in it were the page's own doing. A single value changed at the device was printed as the data it was
 kept as, where every other change reads "what it was → what it is": it reads that way now, and is about the

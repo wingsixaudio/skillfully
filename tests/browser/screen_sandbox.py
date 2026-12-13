@@ -987,8 +987,11 @@ async def main():
         # the hub passes them on only because this canvas is showing one.
         live = cv.locator("#board .meter.live.across")
         cf = next(f for f in owner.frames if "/screens/canvas/" in f.url)
-        READ = """() => { const m = document.querySelector('#board .meter.live'); const t = getComputedStyle(m.querySelector('.fill')).transform;
-          return { num: m.querySelector('.num').textContent, scale: t === 'none' ? null : Number(t.slice(7, -1).split(',')[0]), peak: !m.querySelector('.peak').hidden, now: m.getAttribute('aria-valuenow') }; }"""
+        # The bar is what its cover leaves showing: the cover is the part of the meter above the level.
+        READ = """() => { const m = document.querySelector('#board .meter.live'); const t = getComputedStyle(m.querySelector('.cover')).transform;
+          return { num: m.querySelector('.num').textContent, scale: t === 'none' ? null : Math.round((1 - Number(t.slice(7, -1).split(',')[0])) * 1e4) / 1e4, peak: !m.querySelector('.peak').hidden, now: m.getAttribute('aria-valuenow'),
+            level: m.dataset.level || '', said: m.getAttribute('aria-valuetext'), high: m.querySelector('.fill').style.getPropertyValue('--high-at'), over: m.querySelector('.fill').style.getPropertyValue('--over-at'),
+            ink: getComputedStyle(m.querySelector('.peak')).backgroundColor }; }"""
         # A page that is not the one in front is drawn seldom, and a meter is drawn, not stored.
         await owner.bring_to_front()
         await cf.evaluate(ASK, ["sim-console", "console/input/2/mute", False])
@@ -1006,6 +1009,23 @@ async def main():
               await live.count() == 1 and len(seen) >= 6 and all(-23 <= float(g["num"][:-3]) <= -13 and 0.3 < g["scale"] < 0.99 and g["peak"] and g["now"] == g["num"][:-3] for g in seen)
               and len({g["scale"] for g in seen}) > 1 and await live.get_attribute("role") == "meter", str(seen[-3:] or loud))
         check("what a meter reads is never among the values the hub holds", "console/input/2/meter" not in await state("sim-console"))
+        # Its length is painted in the colors of its range: where its kind says a reading is high, and too much.
+        check("a meter is marked where its kind of device says a reading is high and where it is too much",
+              60 < float(loud["high"][:-1]) < float(loud["over"][:-1]) < 100 and all(g["level"] == "" and g["said"] == g["num"] for g in seen), str(loud))
+        plain = loud["ink"]
+        await cf.evaluate(ASK, ["sim-console", "console/input/2/fader", 10])
+        for _ in range(40):
+            got = await cf.evaluate(READ)
+            if got["level"] == "high": break
+            await owner.wait_for_timeout(150)
+        check("past that mark, the highest of the last moment says so: in its color, and in words for whoever cannot see color",
+              got["level"] == "high" and got["said"] == got["num"] + ", high" and got["ink"] != plain, str(got))
+        await cf.evaluate(ASK, ["sim-console", "console/input/2/fader", 0])
+        for _ in range(40):
+            got = await cf.evaluate(READ)
+            if got["level"] == "" and got["num"].endswith(" dB") and float(got["num"][:-3]) < -13: break
+            await owner.wait_for_timeout(150)
+        check("and back under it, it no longer does", got["level"] == "" and got["ink"] == plain, str(got))
         # The same meter standing up. However narrow it is, its number is whole in it and its bar stays in the middle.
         STANDING = """() => { const m = document.querySelector('#board .meter.live.up'), n = m.querySelector('.num'), a = m.getBoundingClientRect(), t = m.querySelector('.track').getBoundingClientRect();
           return { num: n.textContent, cut: n.scrollWidth > n.clientWidth, off: Math.abs((t.left + t.width / 2) - (a.left + a.width / 2)), wide: a.width }; }"""

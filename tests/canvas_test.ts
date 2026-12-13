@@ -348,6 +348,20 @@ Deno.test("a device's meters are described and listed from what it says it has",
     min: -90,
     max: 18,
   });
+  // Where its kind says a reading is high and where it is too much, as a number or as what the device
+  // declared, that goes along for the meter to be colored by. Left out of the kind, it is left out here.
+  const marked = structuredClone(defs);
+  Object.assign(marked.console.meters[0], { high: -12, over: "meter.over" });
+  const loud = {
+    ...board,
+    capabilities: { console: { ...board.capabilities.console, meter: { min: -90, max: 18, over: -3 } } },
+  };
+  const m = C.describe("console/input/2/meter", marked, loud);
+  assertEquals([m.high, m.over], [-12, -3]);
+  assertEquals([
+    "high" in C.describe("console/input/2/meter", marked, board),
+    "over" in C.describe("console/input/2/meter", marked, board),
+  ], [true, false]);
   // One the device does not say it has is still known for what it is, and marked as not there.
   const bus = C.describe("console/bus/1/meter", defs, board);
   assert(bus.meter && bus.absent);
