@@ -269,3 +269,49 @@ Deno.test("the log page's lines are a superuser's to read, with the hub's own na
     await hub.stop();
   }
 });
+
+Deno.test("a change at the device reads like any other change, and a level is said as a fader reads", () => {
+  const log = new Log(":memory:");
+  const atDesk = { source: "core", subject: "desk", actor: "desk", via: "board" };
+  log.append({
+    type: "skillfully.state.changed",
+    ...atDesk,
+    data: { count: 1, changes: { "strip/4/fader": { before: -11.5, value: -12.46 } } },
+  });
+  log.append({
+    type: "skillfully.state.changed",
+    ...atDesk,
+    data: {
+      count: 2,
+      changes: { "strip/4/fader": { before: -12.5, value: -13 }, "strip/5/fader": { before: 0, value: -1 } },
+    },
+  });
+  const ada = { source: "core", subject: "desk:strip/3/fader", actor: "p_ada00001", via: "mixer" };
+  log.append({
+    type: "skillfully.command.confirmed",
+    ...ada,
+    data: { key: "strip/3/fader", requested: -37.26, before: -37.2, value: -37.3, adjusted: true },
+  });
+  log.append({
+    type: "skillfully.command.confirmed",
+    ...ada,
+    data: { key: "strip/3/fader", requested: -20, before: -37.3, value: -24, adjusted: true },
+  });
+  log.append({
+    type: "skillfully.command.confirmed",
+    ...ada,
+    data: { key: "strip/3/pan", requested: 0.25, before: 0, value: 0.25, adjusted: false },
+  });
+  const lines = logPage(log, names, {}).lines.reverse();
+  // One value changed at the device: what it is, and before and after. Several: how many.
+  assertEquals(lines.slice(0, 2).map((l) => [l.title, l.about, l.detail, l.by, l.through]), [
+    ["Changed at the device", "fader of 4 on Front desk", "-11.5 → -12.5", undefined, "At the device"],
+    ["Changed at the device", "Front desk", "2 values", undefined, "At the device"],
+  ]);
+  // A device settles on the nearest step it has. That is worth saying only when it shows.
+  assertEquals(lines.slice(2).map((l) => l.detail), [
+    "-37.2 → -37.3",
+    "-37.3 → -24 (asked for -20)",
+    "0 → 0.25",
+  ]);
+});
