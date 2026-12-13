@@ -1,7 +1,8 @@
 // What a value is called when a rule is read back to people.
 //
 // A value is said by its own title where it has one, by what kind of value it is and which one where it has
-// not ("Send level (input 1, bus 1)"), and by its range where a rule names it with one ("input 1 to 8").
+// not ("Send level (input 1, bus 1)"), and by its range where a rule names it with one ("input 1 to 8"). A
+// part of its name that the device chose is said as the device wrote it ("Section fader (dca 3)").
 // Nothing here knows how a rule runs: it reads devices and what their values are, and gives back words.
 
 import type { Capabilities } from "../capabilities.ts";
@@ -69,9 +70,20 @@ export class Names {
     };
     const each = (i: number) =>
       whole && of?.each?.includes((/^\{(.+)\}$/.exec(written[i] ?? "") ?? [])[1] ?? "");
-    const which = shape.flatMap((part, i) =>
-      part.startsWith("{") ? [each(i) ? `each ${part.slice(1, -1)}` : `${part.slice(1, -1)} ${span(i)}`] : []
-    );
+    // A part the device names itself already says what it is, and such parts read together: "dca 3", not
+    // "sort dca, which 3".
+    const named = new Set((found.def as { names?: string[] }).names ?? []);
+    const which: string[] = [];
+    let together = false;
+    shape.forEach((part, i) => {
+      if (!part.startsWith("{")) return;
+      const name = part.slice(1, -1);
+      const own = named.has(name) && !each(i);
+      const words = each(i) ? `each ${name}` : own ? span(i) : `${name} ${span(i)}`;
+      if (own && together) which[which.length - 1] += ` ${words}`;
+      else which.push(words);
+      together = own;
+    });
     return which.length ? `${found.def.title} (${which.join(", ")})` : found.def.title;
   }
 }

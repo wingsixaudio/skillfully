@@ -153,7 +153,14 @@ Deno.test("a board can report what each bus has of its own, and its other sectio
   const console = caps.get("console")!;
   // A board that says nothing about its buses or its other sections has neither.
   for (
-    const path of ["bus/1/name", "bus/1/mute", "bus/1/fader", "bus/1/own/eq/1g", "section/fx/1/par/time"]
+    const path of [
+      "bus/1/name",
+      "bus/1/mute",
+      "bus/1/fader",
+      "bus/1/own/eq/1g",
+      "section/fx/1/par/time",
+      "section/dca/1/fader",
+    ]
   ) {
     assertEquals(console.resolve(full, path), null, path);
   }
@@ -180,6 +187,25 @@ Deno.test("a board can report what each bus has of its own, and its other sectio
   ]]);
   assert(console.resolve(more, "section/mtx/L/dyn/thr"), "which one need not be a number");
   assertEquals(console.resolve(more, "section/fx/3/par"), null, "a group alone is not a setting");
+  // A section may have a name, a mute and a fader itself, which mean what they do on an input or a bus. The
+  // board still says what sorts of section it has: the definition names none.
+  assertEquals(
+    console.resolve(more, "section/dca/1/fader"),
+    null,
+    "not unless the board says sections have one",
+  );
+  const strips = { ...more, section: { name: true, mute: true, fader: { min: -144, max: 10 } } };
+  assertEquals(console.optionsProblem(strips), null);
+  assertEquals(console.promised(strips).length, console.promised(more).length, "reported, not promised");
+  const master = console.resolve(strips, "section/main/lr/fader")!;
+  assertEquals(
+    [master.def.kind, master.def.unit, master.min, master.max, master.def.writable, master.def.names],
+    ["number", "dB", -144, 10, true, ["sort", "which"]],
+  );
+  assertEquals(console.resolve(strips, "section/dca/3/mute")!.def.kind, "boolean");
+  assertEquals(console.resolve(strips, "section/mtx/2/name")!.def.writable, false);
+  assertEquals(console.resolve({ ...more, section: { mute: true } }, "section/dca/3/fader"), null);
+  assertEquals(console.optionsProblem({ ...more, section: { volume: true } }) === null, false);
   // Each part of what a bus offers is offered by itself.
   const some = { ...full, bus: { mute: true } };
   assert(console.resolve(some, "bus/1/mute"));
@@ -195,9 +221,14 @@ Deno.test("a board can report what each bus has of its own, and its other sectio
       desk.state.get("console/bus/5/fader"),
       desk.state.get("console/bus/5/own/eq/low-gain"),
       desk.state.get("console/section/fx/4/model/name"),
-      desk.state.get("console/section/dca/2/strip/fader"),
+      desk.state.get("console/section/dca/2/name"),
+      desk.state.get("console/section/dca/2/mute"),
+      desk.state.get("console/section/dca/2/fader"),
+      desk.state.get("console/section/dca/2/strip/color"),
+      // An effect has no fader, and the board reports none for it.
+      desk.state.has("console/section/fx/4/fader"),
     ],
-    ["Bus 5", false, 0, "0", "REVERB", "0"],
+    ["Bus 5", false, 0, "0", "REVERB", "DCA 2", false, 0, "1", false],
   );
   assert(!desk.state.has("console/section/fx/5/model/name") && !desk.state.has("console/bus/17/name"));
   // They are set like anything else: checked against the definition, written the board's way, read back.
@@ -210,7 +241,14 @@ Deno.test("a board can report what each bus has of its own, and its other sectio
   assertEquals(await set("bus/5/own/eq/low-gain", "3.26"), "3.3");
   assertEquals(await set("section/fx/4/model/name", "DELAY"), "DELAY");
   assertEquals(await set("section/fx/4/par/mix", "140"), "100", "written the board's way");
-  assertEquals(await set("section/dca/1/strip/mute", "2"), "invalid");
+  assertEquals(await set("section/dca/1/strip/color", "13"), "invalid");
+  assertEquals(await set("section/dca/1/fader", -6.04), -6);
+  assertEquals(await set("section/dca/1/mute", true), true);
+  assertEquals(await set("section/dca/1/mute", "1"), "invalid");
+  assertEquals(await set("section/dca/1/fader", 40), 10, "held to its range, as the board would");
+  assertEquals(await set("section/dca/1/name", "Band"), "read_only");
+  assertEquals(await set("section/dca/3/fader", -6), "unknown_key");
+  assertEquals(await set("section/fx/4/fader", -6), "unknown_key");
   assertEquals(await set("section/fx/4/model/no-such", "x"), "unknown_key");
   assertEquals(desk.state.get("console/bus/5/fader"), -6);
   await hub.stop();

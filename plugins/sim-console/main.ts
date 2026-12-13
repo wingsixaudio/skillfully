@@ -10,6 +10,8 @@ const INPUT =
   /^console\/input\/\d+\/(?:(name|mute|fader|preamp\/gain|preamp\/phantom)|bus\/\d+\/(level|pan|on)|own\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+))$/;
 const BUS = /^console\/bus\/\d+\/(?:(name|mute|fader)|own\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+))$/;
 const SECTION = /^console\/section\/([A-Za-z0-9_.-]+)\/[A-Za-z0-9_.-]+\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)$/;
+/** The name, mute and fader a section has itself, where its sort has them. */
+const STRIP = /^console\/section\/([A-Za-z0-9_.-]+)\/[A-Za-z0-9_.-]+\/(name|mute|fader)$/;
 /** The first inputs come in through preamps. The rest are fed by something that has none. */
 const PREAMPS = 32;
 
@@ -39,9 +41,10 @@ const OWN: Own = {
 
 /**
  * The sections of this board that are neither inputs nor buses: how many of each sort there are, and what
- * each has. A real board names its own sorts. These are the two most have.
+ * each has. A real board names its own sorts. These are the two most have. A sort with `called` has a name,
+ * a mute and a fader of its own, as an input and a bus do: a DCA has, and an effect has not.
  */
-const SECTIONS: Record<string, { count: number; own: Own }> = {
+const SECTIONS: Record<string, { count: number; called?: string; own: Own }> = {
   fx: {
     count: 4,
     own: {
@@ -55,10 +58,8 @@ const SECTIONS: Record<string, { count: number; own: Own }> = {
   },
   dca: {
     count: 2,
-    own: {
-      "strip/mute": { starts: "0", written: (v) => (v === "0" || v === "1" ? v : null) },
-      "strip/fader": { starts: "0", written: number(-90, 10) },
-    },
+    called: "DCA",
+    own: { "strip/color": OWN["strip/color"] },
   },
 };
 
@@ -73,6 +74,11 @@ for (const [sort, section] of Object.entries(SECTIONS)) {
   for (let n = 1; n <= section.count; n++) {
     for (const [name, own] of Object.entries(section.own)) {
       board.set(`console/section/${sort}/${n}/${name}`, own.starts);
+    }
+    if (section.called) {
+      board.set(`console/section/${sort}/${n}/name`, `${section.called} ${n}`);
+      board.set(`console/section/${sort}/${n}/mute`, false);
+      board.set(`console/section/${sort}/${n}/fader`, 0);
     }
   }
 }
@@ -189,8 +195,11 @@ const link = runPlugin(manifest, {
     if (answerDelayMs) await sleep(answerDelayMs);
     const out: CommandOutcome = { values: {}, errors: {} };
     for (const [key, wanted] of Object.entries(set)) {
-      const input = INPUT.exec(key), bus = BUS.exec(key), section = SECTION.exec(key);
-      if (!(input || bus || section) || !board.has(key)) {
+      const input = INPUT.exec(key),
+        bus = BUS.exec(key),
+        section = SECTION.exec(key),
+        strip = STRIP.exec(key);
+      if (!(input || bus || section || strip) || !board.has(key)) {
         out.errors[key] = { code: "unknown_key", message: `${key} does not exist on this board` };
         continue;
       }
@@ -198,6 +207,8 @@ const link = runPlugin(manifest, {
         ? settle(input[1] ?? input[2] ?? `own/${input[3]}`, wanted as Value)
         : bus
         ? settle(bus[1] ?? `own/${bus[2]}`, wanted as Value, OWN, cap.bus.fader)
+        : strip
+        ? settle(strip[2], wanted as Value, OWN, cap.section.fader)
         : settle(`own/${section![2]}`, wanted as Value, SECTIONS[section![1]].own);
       if (typeof held === "object") {
         out.errors[key] = held;

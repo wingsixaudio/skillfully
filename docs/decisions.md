@@ -1332,6 +1332,23 @@ three things apart: no key, which is still quiet; a key it cannot sign with; and
 `HUB_KEYS` does not accept. The last two fail the step, because the other way to find out is a team waiting
 for an update that every hub is refusing.
 
+**A section of a board may have a name, a mute and a fader of its own.** A board's mains, matrices and DCAs
+had one place, `section/{sort}/{which}/{group}/{setting}`, and everything in it was text the hub passed on
+without knowing what it was. That is right for an effect's parameters. It was wrong for a main fader: a rule
+could not fade it, a canvas could not put a fader on it, and the agent told a team their board had no main
+control. So a section may now have three things itself, `section/{sort}/{which}/name`, `mute` and `fader`,
+which mean on it what they mean on an input or a bus, and are a text, a switch and a number in dB with a
+range. What stays as it was decided is who names the sections. The definition still names no sort: the board
+says it has a `main` called `st` or a `dca` called `3`, and how many of each is whatever it reports. Giving
+mains, matrices and DCAs a place each was looked at again and left alone, for the reason given then: the next
+board has mute groups, or four mains, and would not fit. A board says which of the three its sections can have
+(`section` in its options, beside `sections` for their other settings), and not every section need have each:
+an effect has no fader and reports none. Where a value is read back to people, a part of its name the device
+chose is now said as the device wrote it, "Section fader (dca 3)", not "sort dca, which 3". The simulated
+board's two DCAs have a name, a mute and a fader this way. Not built: a meter on a section, which needs the
+hub to learn the names of meters it is not promised; and the Team screen does not keep a section's own mute
+and fader in a profile, only its other settings.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

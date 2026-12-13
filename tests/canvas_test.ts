@@ -390,6 +390,24 @@ Deno.test("a device's meters are described and listed from what it says it has",
   assertEquals(C.meters(defs, null), []);
 });
 
+Deno.test("a section of a board is described by the names the board gives it", async () => {
+  const { Capabilities, CAPABILITIES_DIR } = await import("../core/capabilities.ts");
+  const defs = { console: (await Capabilities.load(CAPABILITIES_DIR)).get("console")!.def };
+  const board = {
+    id: "b",
+    name: "Board",
+    capabilities: { console: { section: { fader: { min: -90, max: 10 } } } },
+  };
+  const fader = C.describe("console/section/dca/3/fader", defs, board);
+  assertEquals(
+    [fader.kind, fader.writable, fader.title, fader.which, fader.unit, fader.min, fader.max],
+    ["number", true, "Section fader", "dca 3", "dB", -90, 10],
+  );
+  assertEquals(C.describe("console/section/main/st/mute", defs, board).kind, "boolean");
+  // The same goes for any part of a name the device chose.
+  assertEquals(C.describe("console/input/2/own/eq/1g", defs, board).which, "input 2, eq 1g");
+});
+
 Deno.test("a key is described from the definitions a screen is handed, and a slider's travel follows", () => {
   const defs = {
     console: {
