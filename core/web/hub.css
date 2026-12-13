@@ -1843,3 +1843,28 @@ a.line.logbrief {
     grid-template-areas: "title what time";
   }
 }
+
+/* A skill's own words, shown before it is added: read as text, in a box that scrolls and never widens the
+   dialog it is in. */
+details.skill-text {
+  margin-top: 14px;
+}
+details.skill-text > summary {
+  cursor: pointer;
+  font-size: var(--size-small);
+  color: var(--dim);
+}
+details.skill-text > pre {
+  margin: 8px 0 0;
+  padding: 12px 14px;
+  max-height: 40vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--well);
+  border: 1px solid var(--rail);
+  border-radius: var(--round);
+  font: inherit;
+  font-size: var(--size-small);
+  line-height: 1.5;
+}

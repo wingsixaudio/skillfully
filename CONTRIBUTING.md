@@ -201,6 +201,12 @@ A skill is a folder with a `SKILL.md` in the open [Agent Skills](https://agentsk
    what never to do.
 4. If the skill changes anything, say where it must stop and ask a person.
 5. Keep it under 20,000 bytes. The agent is handed a skill whole or not at all.
+6. A skill is words. Its folder may hold other `.md` and `.txt` files and a `LICENSE`, 16 files in all, and
+   nothing that could be run. The agent is handed `SKILL.md` and nothing else.
+
+A superuser adds a skill under Settings, in Skills: from the store, or from a package file, which is the
+skill's folder packed with `tar -czf my-skill.tgz my-skill`. Before it is kept they are shown what it is for,
+what it needs and every word of it. A skill that comes with the hub cannot be removed from there.
 
 How the hub's agent comes to use it:
 

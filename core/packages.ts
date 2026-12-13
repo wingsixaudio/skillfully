@@ -4,10 +4,13 @@
 // recognized by one of the hub's runtimes, which says what manifest the hub should hold for it. Writing
 // it puts the plugin's files in the hub's data folder and nothing else: what the hub then lets it do is
 // the hub's own record (registry.ts), never a file in the plugin's folder.
+//
+// A skill is a package too, and the one kind no runtime has to recognize: nothing in it runs. It is
+// read here.
 
 import * as fs from "node:fs/promises";
 import { createHash } from "node:crypto";
-import type { DriverManifest } from "../contract/types.ts";
+import type { DriverManifest, SkillManifest } from "../contract/types.ts";
 import { checkManifest } from "../contract/mod.ts";
 import { runtimes } from "./runtimes.ts";
 
@@ -44,6 +47,8 @@ export interface PackageContents {
   manifest: Record<string, unknown>;
   /** The files to keep, by where they go in the plugin's folder. */
   files: PackedFile[];
+  /** Set on a package that is a skill. Anything else is a driver. */
+  kind?: "skill";
 }
 
 /** A package, read and checked, with nothing written yet. */
@@ -125,17 +130,70 @@ export async function readPackage(packed: Uint8Array): Promise<Package> {
       throw new Error(`the package holds a file with an unsafe name: ${f.path.slice(0, 80)}`);
     }
   }
+  const sha256 = createHash("sha256").update(packed).digest("hex");
+  const skill = readSkill(inside);
+  if (skill) return { ...skill, sha256 };
   for (const kind of kinds) {
     const contents = kind.read(inside);
-    if (contents) return { ...contents, sha256: createHash("sha256").update(packed).digest("hex") };
+    if (contents) return { ...contents, sha256 };
   }
   throw new Error(`this is not ${called}`);
 }
 
-export interface Written {
+/** The most files a skill's package may hold, and the most any one of them may be, in bytes. */
+const SKILL_FILES_MAX = 16, SKILL_FILE_MAX = 200_000;
+/** What a skill may hold beside its SKILL.md: words to read. Nothing in a skill runs, so it brings no code. */
+const SKILL_FILE = /^(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.(?:md|txt)$|^(?:LICENSE|NOTICE)$/;
+
+/**
+ * Read the files of a package as a skill. Returns nothing when they are not one, and throws with a plain
+ * reason when they are one this hub will not keep.
+ */
+function readSkill(files: PackedFile[]): PackageContents | undefined {
+  const written = files.find((f) => f.path === "plugin.json");
+  if (!written) return undefined;
+  let said: unknown;
+  try {
+    said = JSON.parse(new TextDecoder().decode(written.data));
+  } catch {
+    return undefined; // for whichever runtime it is for to say so
+  }
+  if (!said || typeof said !== "object" || (said as { kind?: unknown }).kind !== "skill") return undefined;
+  const checked = checkManifest(said);
+  if (!checked.ok) throw new Error(`its plugin.json is not one this hub accepts: ${checked.problem}`);
+  const manifest = checked.value as SkillManifest;
+  const rest = files.filter((f) => f.path !== "plugin.json");
+  if (!rest.some((f) => f.path === "SKILL.md")) throw new Error("it is a skill with no SKILL.md");
+  if (rest.length > SKILL_FILES_MAX) throw new Error(`a skill can hold ${SKILL_FILES_MAX} files at most`);
+  for (const f of rest) {
+    if (!SKILL_FILE.test(f.path)) {
+      throw new Error(
+        `a skill is words, and this one holds something else: ${printable(f.path).slice(0, 80)}`,
+      );
+    }
+    if (f.data.length > SKILL_FILE_MAX) throw new Error(`a file in it is too large: ${f.path.slice(0, 80)}`);
+  }
+  const { id, name, ...kept } = manifest;
+  return {
+    kind: "skill",
+    about: {
+      id,
+      name,
+      version: manifest.version,
+      license: manifest.license ?? "",
+      description: manifest.description ?? "",
+      makes: name,
+    },
+    idStart: id,
+    manifest: kept,
+    files: rest,
+  };
+}
+
+export interface Written<M = DriverManifest> {
   id: string;
   dir: string;
-  manifest: DriverManifest;
+  manifest: M;
 }
 
 /**
@@ -170,11 +228,26 @@ export async function writePackageTo(
   id: string,
   called?: string,
 ): Promise<Written> {
+  return await writeAs(pkg, dir, id, "driver", called) as Written;
+}
+
+/** Write a checked package that is a skill into one folder. A skill keeps the id and the name it came with. */
+export async function writeSkillTo(pkg: Package, dir: string): Promise<Written<SkillManifest>> {
+  return await writeAs(pkg, dir, pkg.about.id, "skill") as Written<SkillManifest>;
+}
+
+async function writeAs(
+  pkg: Package,
+  dir: string,
+  id: string,
+  kind: "driver" | "skill",
+  called?: string,
+): Promise<Written<DriverManifest | SkillManifest>> {
   const name = printable(called ?? "").trim().slice(0, 80) || pkg.about.name;
   const checked = checkManifest(JSON.parse(JSON.stringify({ ...pkg.manifest, id, name })));
-  if (!checked.ok || checked.value.kind !== "driver") {
+  if (!checked.ok || checked.value.kind !== kind || (pkg.kind ?? "driver") !== kind) {
     throw new Error(
-      `the package cannot be described to this hub: ${checked.ok ? "it is not a driver" : checked.problem}`,
+      `the package cannot be described to this hub: ${checked.ok ? `it is not a ${kind}` : checked.problem}`,
     );
   }
   for (const f of pkg.files) {
@@ -186,7 +259,7 @@ export async function writePackageTo(
     await fs.writeFile(path, f.data);
   }
   await fs.writeFile(`${dir}/plugin.json`, JSON.stringify(checked.value, null, 2) + "\n");
-  return { id, dir, manifest: checked.value };
+  return { id, dir, manifest: checked.value as DriverManifest | SkillManifest };
 }
 
 /** What holding these grants means, in words a person can weigh before trusting a plugin. */
