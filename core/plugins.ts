@@ -5,6 +5,7 @@
 import * as fs from "node:fs/promises";
 import type { Manifest } from "../contract/mod.ts";
 import { abilitiesProblem, ANY, DOCUMENTS, RESERVED } from "./access.ts";
+import { parts as skillParts, SKILL_MAX } from "./agent_skills.ts";
 import type { Capabilities } from "./capabilities.ts";
 import { realPath } from "./paths.ts";
 import { inspectImports, loadManifest } from "./process.ts";
@@ -117,9 +118,13 @@ export async function inspectPlugin(
 
   // Agent Skills format: the file opens with a name and a description an agent can read.
   const text = await fs.readFile(`${real}/SKILL.md`, "utf8");
-  const front = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? "";
-  if (!/^name:\s*\S/m.test(front) || !/^description:\s*\S/m.test(front)) {
+  if (!skillParts(text)) {
     throw new Error(`${manifest.id}: SKILL.md must open with a name and a description`);
+  }
+  // The agent is handed a skill whole or not at all, so one that is too long is said to be here.
+  const size = new TextEncoder().encode(text).length;
+  if (size > SKILL_MAX) {
+    throw new Error(`${manifest.id}: SKILL.md is ${size} bytes, and a skill can be ${SKILL_MAX} at most`);
   }
   return { manifest, dir: real, warnings };
 }

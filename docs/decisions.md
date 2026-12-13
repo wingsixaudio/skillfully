@@ -1361,6 +1361,21 @@ a driver to declare its sections in its manifest, which would have had every boa
 and kept in step by hand. The simulated board has a main with a meter. Not built: the Team screen still does
 not keep a section's own mute and fader in a profile.
 
+**The agent uses the hub's skills, and a skill adds no reach.** A skill was a kind of plugin the hub loaded
+and listed, and its agent never read one. Now the agent is told, in the hub's own words, that the hub keeps
+skills, and has two tools: one lists them and one reads one whole. Three things were decided. First, no word
+of a skill is in what the hub itself says to the model. Everything a tool gives the model is data and not an
+instruction, and that stays true of everything but this: a skill is the one thing the model is told it may
+follow, because whoever runs the hub chose to keep it here, and only as a way of doing what the person asked.
+Where a skill asks for anything else, the model is told to leave that out and say so. Second, a skill cannot
+widen anything. What a run may see and change is settled by the agent's roles and the person asking before a
+skill is read, and the tools refuse the same things with a skill as without. Third, a skill is offered only to
+a run that can already do what its `uses` says it needs, so the agent is not handed a way of doing something
+it would be refused: one that needs the log is for a run that may read the log, one that needs a kind of
+device is for a run with one in reach, and one that changes things is for a run that may ask for changes. The
+log says which skill was read and which version, never what it said. A skill is at most 20,000 bytes, handed
+over whole or not at all.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or
