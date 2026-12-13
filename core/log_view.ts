@@ -195,12 +195,7 @@ function oneChange(d: Record<string, unknown>): { key: string; before: unknown; 
 }
 
 /** The heart of an entry, from its data: the change that was made, or why it was not. */
-function detailOf(
-  type: string,
-  d: Record<string, unknown>,
-  names: LogNames,
-  device: string,
-): string | undefined {
+function detailOf(type: string, d: Record<string, unknown>, device: string): string | undefined {
   const why = text(d.message) ?? text(d.why) ?? text(d.problem) ?? text(d.error) ?? text(d.reason);
   switch (type) {
     case "command.sent":
@@ -300,7 +295,7 @@ export function lineOf(e: LogEntry, names: LogNames): LogLine {
     : via === "agent"
     ? "Agent"
     : names.screen(via) ?? via;
-  const detail = detailOf(type, e.data, names, deviceName !== undefined ? head : "");
+  const detail = detailOf(type, e.data, deviceName !== undefined ? head : "");
   return {
     seq: e.seq,
     time: e.time,
