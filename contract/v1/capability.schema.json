@@ -371,6 +371,20 @@
               "string"
             ]
           },
+          "high": {
+            "description": "Above this it is high: worth a look. A number, or the option that holds it. A screen colors a meter by it. Left out, no part of the range is marked as high.",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "over": {
+            "description": "Above this it is too much: close to where it distorts, or past what is safe. A number, or the option that holds it. A screen colors a meter by it. Left out, no part of the range is marked as too much.",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
           "playing": {
             "description": "Above this, something is there to measure: a reading at or under it is quiet. A number, or the option that holds it. Left out, anything above the least it can read counts. The hub keeps a short summary of what a meter read while it was above this, and nothing for the rest of the time.",
             "type": [

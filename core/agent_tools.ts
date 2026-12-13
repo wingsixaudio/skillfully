@@ -172,7 +172,8 @@ const history = (kept: MeterHistory): Tool => ({
     } seconds it was playing: peak (the most it read), average ` +
     "(the mean of what it read while playing) and playing_seconds (for how much of the time it was playing). " +
     "A meter is playing while it reads above the level its kind of device counts as something being there, " +
-    "given as playing_above. A stretch with nothing playing keeps nothing, so a gap means silence or a hub " +
+    "given as playing_above. Where its kind says, high_above and too_much_above are where a reading is " +
+    "worth a look and where it is too much. A stretch with nothing playing keeps nothing, so a gap means silence or a hub " +
     `that was not running, and this cannot tell you which. Summaries are kept for ${kept.keepDays} days. ` +
     "Without every: one line for each meter that played between since and until, summed up over that whole " +
     "time. Use it to compare inputs with each other, or one input between two stretches of time by asking " +
@@ -418,6 +419,8 @@ export async function look(l: Looking, name: string, input: Record<string, unkno
             ...(m.def.unit ? { unit: m.def.unit } : {}),
             min: m.min,
             max: m.max,
+            ...(m.high !== undefined ? { high_above: m.high } : {}),
+            ...(m.over !== undefined ? { too_much_above: m.over } : {}),
             count: 1,
           });
         }
@@ -545,6 +548,8 @@ export async function look(l: Looking, name: string, input: Record<string, unkno
           min: m.min,
           max: m.max,
           playing_above: m.playing,
+          ...(m.high !== undefined ? { high_above: m.high } : {}),
+          ...(m.over !== undefined ? { too_much_above: m.over } : {}),
         });
       }
       return [...seen.values()];

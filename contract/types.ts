@@ -160,6 +160,13 @@ export interface MeterDef {
    * for the time it was above this, and nothing for the rest.
    */
   playing?: number | string;
+  /**
+   * Above this it is high: worth a look. And above `over` it is too much: close to where it distorts, or
+   * past what is safe. Each a number, or the option that holds it, and each may be left out. A screen
+   * colors a meter by them. Nothing else in the hub acts on them.
+   */
+  high?: number | string;
+  over?: number | string;
   when?: string;
 }
 

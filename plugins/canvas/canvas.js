@@ -667,6 +667,9 @@
         ...(plugin && def.when && !optionOf(plugin, capability, def.when) ? { absent: true } : {}),
         min: bound(def.min),
         max: bound(def.max),
+        // Where its kind says a reading is high, and where it is too much. Either may be missing.
+        ...(bound(def.high) === undefined ? {} : { high: bound(def.high) }),
+        ...(bound(def.over) === undefined ? {} : { over: bound(def.over) }),
       };
     }
     return null;
