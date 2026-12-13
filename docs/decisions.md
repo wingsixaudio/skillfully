@@ -1314,6 +1314,15 @@ hub acts on the marks. The agent is told them, so that it can say a peak was nea
 it reads. Checked in a real browser against the simulated board. The marks for a console are a judgment, in
 one file (`capabilities/console.json`), and easy to move.
 
+**What the first real log showed about the log.** A team pasted a page of it from a real board, and three
+things in it were the page's own doing. A single value changed at the device was printed as the data it was
+kept as, where every other change reads "what it was → what it is": it reads that way now, and is about the
+value, not just the device. A level was given to a hundredth, so a fader the board settled a hair away from
+where it was asked was flagged as "asked for" something else on every step: a number of ten or more is now
+given to a tenth, as a fader is read, and the flag shows only when the two still differ. And every fade began
+by setting the value to what it already was, which cost a message to the board and a line that said "-11.5 →
+-11.5". A fade's first step is now one step's time in.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

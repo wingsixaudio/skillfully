@@ -1270,7 +1270,9 @@ export class Automations {
       wait = this.#clock.after(Math.min(FADE_STEP_MS, total), step);
     };
     this.#fades.set(id, fade);
-    step();
+    // The first step is one step's time in, not at the start: at the start the value is already where it is,
+    // and setting it to that is a message to the device and a line in the log that say nothing.
+    wait = this.#clock.after(Math.min(FADE_STEP_MS, total), step);
   }
 
   /** What a rule in Test would have sent. Waits are not waited for, and nothing is sent. */
