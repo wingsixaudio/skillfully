@@ -361,6 +361,15 @@ export async function look(l: Looking, name: string, input: Record<string, unkno
           kind: kind.def.kind === "trigger" ? "button" : kind.def.kind,
           ...(kind.def.unit ? { unit: kind.def.unit } : {}),
           ...(kind.def.format ? { holds: "a date and time with its offset, or empty" } : {}),
+          // One of a few fixed words: each, with what it means, so the model knows what it is looking at
+          // on any make of device.
+          ...(kind.def.choices
+            ? {
+              one_of: Object.fromEntries(
+                kind.def.choices.map((c) => [c.value, (c.description ?? c.title).slice(0, 200)]),
+              ),
+            }
+            : {}),
           ...(kind.def.fields
             ? {
               each_row_has: kind.def.fields.map((f) => f.name),

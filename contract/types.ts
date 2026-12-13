@@ -107,6 +107,16 @@ export interface FieldDef {
   optional?: boolean;
 }
 
+/** One of the words a value with choices can be. */
+export interface Choice {
+  /** The word itself, as it is held and set: lowercase, with hyphens. */
+  value: string;
+  /** What a person is shown in its place. */
+  title: string;
+  /** What it means, in a sentence. */
+  description?: string;
+}
+
 export interface ValueDef {
   key: string;
   title: string;
@@ -119,6 +129,12 @@ export interface ValueDef {
   unit?: string;
   /** What a text value holds when it is more than words: a date and time with its offset, or empty. */
   format?: "date-time";
+  /**
+   * For a text value that is one of a few fixed words: every word it can be, and what each means. It is
+   * how a definition says what kind of thing something is, in words every driver uses alike, whatever its
+   * device calls the thing. A value that is not one of them is refused, set or reported.
+   */
+  choices?: Choice[];
   /** For a list: what every row holds. */
   fields?: FieldDef[];
   /** For a list: the most rows it may hold. */

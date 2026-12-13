@@ -655,6 +655,8 @@
         unit: def.unit,
         // Set only for text that holds something more than words, such as a date and time.
         ...(def.format ? { format: def.format } : {}),
+        // One of a few fixed words: each, with what a person is shown for it.
+        ...(def.choices ? { choices: def.choices.map((c) => ({ value: c.value, title: c.title })) } : {}),
         // Set only for a list: what every row holds.
         ...(def.fields ? { fields: def.fields } : {}),
         // Set only for a list about people: which field is the person, and which their name.

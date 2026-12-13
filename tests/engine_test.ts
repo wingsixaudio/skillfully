@@ -120,7 +120,7 @@ Deno.test("the agent answers by looking, and everything it did is on the record 
   assertEquals([listed[0].working, listed[0].hub, listed[0].values, listed[0].is], [
     "yes",
     "may change it",
-    2967,
+    2974,
     [
       "Soundboard",
     ],
@@ -249,7 +249,7 @@ Deno.test("the agent is never told more than the person asking may see, or more 
   assert(forOwner.ok);
   [devices, mine, other, pans, plugs] = results(model.sent[3]);
   assertEquals(devices.read.devices.map((d: { id: string; values: number }) => [d.id, d.values]), [
-    ["sim-console", 2967],
+    ["sim-console", 2974],
     ["sim-switch", devices.read.devices[1].values],
   ]);
   assertEquals(Object.keys(mine.read.values).length, 17);

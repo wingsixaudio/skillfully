@@ -292,6 +292,16 @@ export class Capabilities {
             );
           }
         }
+        // A value with choices is text, and each word it can be is there once.
+        if (v.choices) {
+          if (v.kind !== "text" || v.format) {
+            throw new Error(`${dir}/${name}: "${v.key}" has choices, and only plain text can`);
+          }
+          const words = v.choices.map((c) => c.value);
+          if (new Set(words).size !== words.length) {
+            throw new Error(`${dir}/${name}: "${v.key}" gives the same choice twice`);
+          }
+        }
         if (v.people && v.people.id === v.people.name) {
           throw new Error(
             `${dir}/${name}: the list "${v.key}" gives one field as both who a person is and what they are called`,
@@ -400,6 +410,13 @@ export class Capabilities {
     }
     if (KIND_OF[typeof value] !== found.def.kind || (typeof value === "number" && !Number.isFinite(value))) {
       return { code: "invalid", message: `${found.def.title} must be a ${found.def.kind}` };
+    }
+    // Text that is one of a few fixed words is one of them. Whatever reads it can then count on that.
+    if (found.def.choices && !found.def.choices.some((c) => c.value === value)) {
+      return {
+        code: "invalid",
+        message: `${found.def.title} is one of: ${found.def.choices.map((c) => c.value).join(", ")}`,
+      };
     }
     // Text that is said to hold a time holds one, or nothing. Whatever reads it can then count on that.
     if (found.def.format === "date-time" && value !== "" && !isInstant(value as string)) {
