@@ -739,6 +739,84 @@
       margin-left: -1px;
     }
 
+    /* A strip's name as its label: on the color of the thing's label on the device, with the picture that is
+       on it. It runs the whole width of the piece, over the slider and the meter beside it. */
+    .name.faced {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      justify-self: stretch;
+      min-width: 0;
+      padding: 3px 5px;
+      border-radius: 7px;
+      -webkit-line-clamp: unset;
+    }
+    /* Standing up, a label is two lines tall whatever is on it, so that a row of strips lines up. */
+    .slider.up .name.faced,
+    .meter.up .name.faced {
+      margin: -3px 3px 0;
+      min-height: calc(2.4em + 6px);
+    }
+    .name.faced .called {
+      min-width: 0;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow-wrap: anywhere;
+    }
+    .name.tinted {
+      background: var(--tint);
+      color: var(--ink);
+      font-weight: 600;
+    }
+    /* Only a picture's shape is used: it is drawn in the color of the name beside it. */
+    .name .pic {
+      flex: none;
+      width: 1.35em;
+      height: 1.35em;
+      background: currentColor;
+      -webkit-mask: var(--picture) center / contain no-repeat;
+      mask: var(--picture) center / contain no-repeat;
+    }
+    .name .pic[hidden] {
+      display: none;
+    }
+    /* A slider with a meter beside it: the two stand together in the middle of the piece. */
+    .lanes {
+      display: flex;
+      min-width: 0;
+      min-height: 0;
+    }
+    .slider.up .lanes {
+      justify-self: stretch;
+      justify-content: center;
+      align-items: stretch;
+      gap: 16px;
+    }
+    .slider.up .lanes .track {
+      height: auto;
+      align-self: stretch;
+      margin: 7px 0;
+    }
+    .slider.across .lanes {
+      grid-column: 1 / -1;
+      flex-direction: column;
+      justify-content: center;
+      gap: 8px;
+    }
+    .slider.across .lanes .track {
+      width: auto;
+      justify-self: auto;
+      margin: 0 7px;
+    }
+    /* With a meter beside it, what moves with the sound is the bright one. The slider's own bar is quieter,
+       and its thumb says where it is. */
+    .slider.metered > .lanes > .track > .fill {
+      background: color-mix(in srgb, var(--accent), var(--chassis) 60%);
+    }
+
     /* A meter: a number shown as a bar */
     .meter,
     .light,
@@ -852,6 +930,23 @@
     }
     .meter[data-level="over"] .num {
       color: var(--bad);
+    }
+
+    /* Beside a slider a meter is its bar alone: the slider has the box, the name and the number. */
+    .meter.beside {
+      display: flex;
+      padding: 0;
+      gap: 0;
+      background: none;
+      box-shadow: none;
+      border-radius: 0;
+    }
+    .meter.beside.up .track {
+      width: 8px;
+    }
+    .meter.beside.across .track {
+      height: 8px;
+      flex: 1;
     }
 
     /* A light */
@@ -1497,6 +1592,11 @@
       const values = new Map(); // device id -> Map(key -> value)
       const subs = new Map(); // "device|key" -> Set of functions to call with the new value
       const asked = new Map(); // ref -> { ok(message), fail(message) }
+      // The pictures a device's driver ships for the words its values can be, as the hub hands them over:
+      // "device|path" -> the picture, and who is waiting for one that has been asked for.
+      const pictures = new Map();
+      const awaited = new Map(); // "device|path" -> Set of functions to call with the picture
+      let asking = 0;
       let clocks = [], wanted = null;
       /** While a canvas is being arranged: the working copy and what is chosen on it. See arrange.js. */
       let arr = null;
@@ -1563,6 +1663,32 @@
         };
       }
 
+      /** Ask the hub for the pictures that are waited for and not here yet: once a moment, all together. */
+      function askPictures() {
+        asking = 0;
+        const by = new Map();
+        for (const id of awaited.keys()) {
+          if (pictures.has(id)) continue;
+          const at = id.indexOf("|");
+          if (!by.has(id.slice(0, at))) by.set(id.slice(0, at), []);
+          by.get(id.slice(0, at)).push(id.slice(at + 1));
+        }
+        for (const [plugin, paths] of by) {
+          // The hub hands over so many for one asking.
+          for (let i = 0; i < paths.length; i += 100) {
+            toHub({ type: "pictures", plugin, images: paths.slice(i, i + 100) });
+          }
+        }
+      }
+      /** Call `fn` with a picture a device's driver ships, now if it is here, or when the hub hands it over. */
+      function picture(plugin, path, fn) {
+        const id = plugin.id + "|" + path;
+        if (pictures.has(id)) return fn(pictures.get(id));
+        if (!awaited.has(id)) awaited.set(id, new Set());
+        awaited.get(id).add(fn);
+        asking ||= setTimeout(askPictures, 0);
+      }
+
       function send(t, value, on) {
         if (!linked) return say("Not sent: disconnected from the hub.", true);
         asked.set(++ref, on || {});
@@ -1585,6 +1711,55 @@
           return watch(t.plugin.id, t.info.titleKey, (v) => (into.textContent = v == null ? "" : String(v)));
         }
         into.textContent = (t.info && t.info.title) || p.key.slice(p.key.lastIndexOf("/") + 1);
+      }
+      /**
+       * The name on a strip, as a label: written on the color of the thing's label on the device, with the
+       * picture that is on it, where the canvas says which values hold those and the device's driver says
+       * what each looks like. With neither, the name is plain words, as on any piece.
+       */
+      function labelled(p) {
+        if (!p.tint && !p.icon) {
+          const plain = el("span", { className: "name" });
+          return { name: plain, called: plain };
+        }
+        const called = el("span", { className: "called" });
+        const pic = el("i", { className: "pic", hidden: true });
+        const name = el("span", { className: "name faced" }, pic, called);
+        const held = (ref) => tie(ref.key, ref.device ?? p.device, p.missing);
+        if (p.tint) {
+          const t = held(p.tint);
+          if (t.plugin) {
+            t.watch((v) => {
+              const color = (C.look(t.plugin, t.key, v) || {}).color;
+              name.classList.toggle("tinted", !!color);
+              name.style.setProperty("--tint", color || "transparent");
+              name.style.setProperty(
+                "--ink",
+                !color ? "inherit" : C.inkOn(color) === "dark" ? "var(--on-accent)" : "var(--text)",
+              );
+            });
+          }
+        }
+        if (p.icon) {
+          const t = held(p.icon);
+          if (t.plugin) {
+            let now = "";
+            t.watch((v) => {
+              const look = C.look(t.plugin, t.key, v) || {};
+              now = look.image || "";
+              pic.title = look.title || "";
+              if (!now) return void (pic.hidden = true);
+              const path = now;
+              picture(t.plugin, path, (shown) => {
+                // It may have changed again while the picture was on its way.
+                if (path !== now) return;
+                pic.style.setProperty("--picture", `url("${shown}")`);
+                pic.hidden = false;
+              });
+            });
+          }
+        }
+        return { name, called };
       }
       const shown = (v, info) =>
         v == null || v === ""
@@ -1830,16 +2005,19 @@
       function slider(p) {
         const t = tie(p.key, p.device, p.missing);
         const up = p.tall > p.wide;
-        const name = el("span", { className: "name" }), num = el("span", { className: "num", textContent: "—" });
+        const { name, called } = labelled(p), num = el("span", { className: "num", textContent: "—" });
         const fill = el("i", { className: "fill" }), thumb = el("i", { className: "thumb" });
         const track = el("div", { className: "track" }, fill, thumb);
+        // A meter stands beside the track, under the same name, where the canvas names one the device has.
+        const level = p.meter ? beside(p, up) : null;
+        const lanes = level ? el("div", { className: "lanes" }, track, level) : track;
         const e = el(
           "div",
-          { className: "slider " + (up ? "up" : "across") },
+          { className: "slider " + (up ? "up" : "across") + (level ? " metered" : "") },
           name,
-          ...(up ? [track, num] : [num, track]),
+          ...(up ? [lanes, num] : [num, lanes]),
         );
-        title(name, p, t);
+        title(called, p, t);
         if (!t.plugin) return off(e, t);
 
         const info = t.info || {};
@@ -2066,11 +2244,40 @@
         }
       });
 
+      /**
+       * The meter that stands beside a slider: a bar and nothing else, since the slider has the name and
+       * the number. Null when there is no device for it, it is not this person's to see, or the device
+       * does not report it: a slider is not held back by a meter it cannot show.
+       */
+      function beside(p, up) {
+        const t = tie(p.meter.key, p.meter.device ?? p.device, p.missing);
+        if (!t.plugin) return null;
+        const info = t.info || {};
+        if (info.absent) return null;
+        const r = { min: info.min ?? 0, max: info.max ?? 100, unit: info.unit };
+        const fill = el("i", { className: "fill" });
+        const track = el("div", { className: "track" }, fill);
+        const e = el("div", { className: "meter beside " + (up ? "up" : "across") }, track);
+        e.setAttribute("role", "meter");
+        e.setAttribute("aria-label", info.title || "Level");
+        e.setAttribute("aria-valuemin", r.min);
+        e.setAttribute("aria-valuemax", r.max);
+        if (info.meter) return live(e, t, r, { up, fill, track, num: el("span"), bare: true });
+        t.watch((v) => {
+          const n = asNumber(v);
+          const at = n === null ? "0%" : C.toPlace(Math.min(r.max, Math.max(r.min, n)), r) * 100 + "%";
+          if (up) fill.style.height = at;
+          else fill.style.width = at;
+          if (n !== null) e.setAttribute("aria-valuenow", n);
+        });
+        return e;
+      }
+
       // A number shown as a bar. Nothing can be changed from it: it is for looking at.
       function meter(p) {
         const t = tie(p.key, p.device, p.missing);
         const up = p.tall > p.wide;
-        const name = el("span", { className: "name" }), num = el("span", { className: "num", textContent: "—" });
+        const { name, called } = labelled(p), num = el("span", { className: "num", textContent: "—" });
         const fill = el("i", { className: "fill" });
         const track = el("div", { className: "track" }, fill);
         const e = el(
@@ -2079,7 +2286,7 @@
           name,
           ...(up ? [track, num] : [num, track]),
         );
-        title(name, p, t);
+        title(called, p, t);
         if (!t.plugin) return off(e, t);
         const info = t.info || {};
         if (info.absent) {
@@ -2107,7 +2314,7 @@
        * is kept. The bar jumps up to a reading and falls away from it, the highest of the last moment stays
        * marked and is the number shown, and when readings stop the meter is empty again.
        */
-      function live(e, t, r, { up, fill, track, num }) {
+      function live(e, t, r, { up, fill, track, num, bare }) {
         const cover = el("i", { className: "cover" });
         const peak = el("i", { className: "peak", hidden: true });
         track.append(cover, peak);
@@ -2134,7 +2341,8 @@
         // many figures after the point, so it does not shift about as the level moves.
         let places = 1;
         const figures = (n) => (Math.round(n * 10 ** places) / 10 ** places || 0).toFixed(places);
-        if (up) {
+        // Beside a slider it has no number of its own to make room for.
+        if (up && !bare) {
           const fit = () => {
             if (!num.isConnected) return;
             const was = num.textContent;
@@ -2722,6 +2930,8 @@
       function drawBoard() {
         const board = $("board"), blank = $("blank"), notes = $("notes");
         subs.clear();
+        // Nothing drawn before is waiting for a picture any more.
+        awaited.clear();
         clocks = [];
         board.innerHTML = "";
         blank.innerHTML = "";
@@ -3114,6 +3324,8 @@
           told = null;
           greeted = true;
           toHub({ type: "docs", ref: ++ref });
+          // Anything asked for over a link that has since dropped is asked for again.
+          if (awaited.size) asking ||= setTimeout(askPictures, 0);
         }
         if (m.type === "hello" || m.type === "plugins") {
           plugins = m.plugins || [];
@@ -3141,6 +3353,16 @@
             // A starter made from a device's ready-made buttons can only be offered once they have arrived.
             if (!$("shelf").hidden) drawShelf();
             if (arr) arr.heard();
+          }
+        }
+        if (m.type === "pictures") {
+          for (const [path, shown] of Object.entries(m.pictures || {})) {
+            // Only ever shown as an image: a picture is handed over as the picture itself, written out.
+            if (typeof shown !== "string" || !shown.startsWith("data:image/svg+xml;base64,")) continue;
+            const id = m.plugin + "|" + path;
+            pictures.set(id, shown);
+            for (const fn of awaited.get(id) || []) fn(shown);
+            awaited.delete(id);
           }
         }
         if (m.type === "meters") {

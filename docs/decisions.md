@@ -1512,9 +1512,23 @@ so it is held to plain shapes when the driver is checked, and again by only ever
 its shape is used, so one drawing reads on any theme and on any label color. A color and a picture are for
 people: the agent is given names. Whether a label can be set is the board's to say, as with a name
 (`relabel`). A Team profile leaves the label out with the name: it says which strip this is, not how it
-sounds. Not done: a strip on a canvas that shows the label over its fader and meter, the look of a word on the
-card that asks a person to approve a change, and the drivers for real boards, which still report their colors
-and icons under names of their own.
+sounds. Not done: the look of a word on the card that asks a person to approve a change, and the WING driver,
+which still reports its colors and icons under names of its own. The X32 driver uses the shared names and
+ships a picture for each of its icons.
+
+**A strip on a canvas.** A fader on a canvas had its name over it, and a meter was a piece of its own with a
+name of its own. A person asked for what a board has: the label, with its color and its picture, across the
+top of both. A canvas knows nothing of consoles, so a strip is not a new kind of piece. A slider and a meter
+can each name the value that holds a label's color (`tint`) and the one that holds its picture (`icon`), and a
+slider can name a meter to stand beside its track. What a color or a picture looks like comes from the
+device's driver, by way of the notes and pictures the hub hands a screen, so the same canvas draws an X32's
+labels and a simulated board's. The name is written in whichever of the hub's own two inks reads on the color.
+Nobody adding a fader should have to know those are four values. So a slider or a meter added on the page
+takes them by itself, from the nearest thing above its value that has a name: the level of input 3's send to
+bus 2 belongs to input 3. That rule is about how devices name things, not about consoles: an outlet's
+brightness takes the outlet's name the same way. The canvases Canvas offers to start from are strips too. A
+canvas written before this is unchanged, and its sliders can be made strips in the panel. Not done: the label
+drawn the other way round, which some boards have, and a label on pieces other than a slider and a meter.
 
 ## Open, and worth deciding before the next stage
 

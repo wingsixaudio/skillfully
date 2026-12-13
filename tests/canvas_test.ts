@@ -894,3 +894,159 @@ Deno.test("a length of time in seconds is said the way a person reads one", () =
   );
   assertEquals(C.lengthWords(89.6), "1:30");
 });
+
+Deno.test("a strip names the color and picture of its label and the meter beside it, each a value of a device", () => {
+  const strip = {
+    type: "slider",
+    at: [1, 1, 1, 5],
+    key: "console/input/{n}/fader",
+    title: { key: "console/input/{n}/name" },
+    tint: { key: "console/input/{n}/color" },
+    icon: { key: "console/input/{n}/icon", device: "desk" },
+    meter: { key: "console/input/{n}/meter" },
+  };
+  const bar = {
+    type: "meter",
+    at: [1, 1, 1, 5],
+    key: "console/bus/1/meter",
+    tint: { key: "console/bus/1/color" },
+    icon: { key: "console/bus/1/icon" },
+  };
+  const doc = canvas([
+    { type: "group", at: [1, 1, 4], repeat: { as: "n", from: 1, to: 2 }, pieces: [strip] },
+    {
+      ...bar,
+      at: [1, 7, 1, 5],
+    },
+  ]);
+  assertEquals(C.check(doc), []);
+  assert(valid(doc), JSON.stringify(valid.errors));
+  // Names in braces are filled in for each of them, as for a piece's own key.
+  const placed = C.layout(doc, 0, {}).pieces.filter((p: { type: string }) => p.type === "slider");
+  assertEquals(placed.map((p: Record<string, unknown>) => [p.key, p.tint, p.icon, p.meter]), [
+    [
+      "console/input/1/fader",
+      { key: "console/input/1/color" },
+      { key: "console/input/1/icon", device: "desk" },
+      { key: "console/input/1/meter" },
+    ],
+    [
+      "console/input/2/fader",
+      { key: "console/input/2/color" },
+      { key: "console/input/2/icon", device: "desk" },
+      { key: "console/input/2/meter" },
+    ],
+  ]);
+  // Each is a value by name and nothing else, and only a slider has a meter beside it.
+  for (
+    const [bad, why] of [
+      [{ ...strip, tint: "red" }, /"tint" is \{ "key": \.\.\. \}/],
+      [{ ...strip, icon: { key: "console/input/1/icon", is: "50" } }, /"icon" is \{ "key": \.\.\. \}/],
+      [{ ...strip, meter: { key: "nothing" } }, /its meter needs a key/],
+      [{ ...strip, tint: { key: "console/input/1/color", device: 7 } }, /names a device that is not text/],
+      [{ ...bar, meter: { key: "console/bus/1/meter" } }, /has "meter", which a meter does not have/],
+      [
+        { type: "toggle", at: [1, 1], key: "console/input/1/mute", tint: { key: "console/input/1/color" } },
+        /has "tint"/,
+      ],
+    ] as [Record<string, unknown>, RegExp][]
+  ) {
+    const said = C.check(canvas([bad])) as string[];
+    assert(said.length > 0 && why.test(said.join("\n")), JSON.stringify(said));
+    assert(!valid(canvas([bad])), `the schema takes ${JSON.stringify(bad)}`);
+  }
+});
+
+Deno.test("what the word a value holds looks like is what its device's driver says, and nothing is made up", () => {
+  const desk = {
+    notes: [
+      { key: "console/input/9/color", choices: [{ value: "1", title: "Special", color: "#000000" }] },
+      {
+        key: "console/*/*/color",
+        title: "Label color",
+        choices: [{ value: "1", title: "Gray", color: "#8a8f98" }, {
+          value: "2",
+          title: "Red",
+          color: "#e5484d",
+        }, {
+          value: "3",
+          title: "Odd",
+          color: "red",
+        }],
+      },
+      {
+        key: "console/*/*/icon",
+        choices: [{ value: "0", title: "None" }, { value: "1", title: "Mic", image: "icons/mic.svg" }],
+      },
+      { key: "console/*/*/own/eq/model", choices: [{ value: "STD", title: "Standard" }] },
+    ],
+  };
+  assertEquals(C.look(desk, "console/input/3/color", "2"), { title: "Red", color: "#e5484d" });
+  assertEquals(C.look(desk, "console/bus/3/icon", "1"), { title: "Mic", image: "icons/mic.svg" });
+  assertEquals(C.look(desk, "console/input/3/icon", "0"), { title: "None" });
+  // The first note that fits a value is the one for it, as on the hub.
+  assertEquals(C.look(desk, "console/input/9/color", "1"), { title: "Special", color: "#000000" });
+  // A star is one part of a name: a section's color is not an input's.
+  assertEquals(C.look(desk, "console/section/dca/1/color", "2"), null);
+  // A word the driver does not list, a value that is not a word, a color that is not one, a device with no notes.
+  assertEquals(C.look(desk, "console/input/3/color", "7"), null);
+  assertEquals(C.look(desk, "console/input/3/color", 2), null);
+  assertEquals(C.look(desk, "console/input/3/color", "3"), { title: "Odd" });
+  assertEquals(C.look({}, "console/input/3/color", "2"), null);
+  assertEquals(C.look(undefined, "console/input/3/color", "2"), null);
+  assertEquals(
+    ["console/input/3/color", "console/input/3/icon", "console/input/3/own/eq/model", "console/input/3/mute"]
+      .map((k) => C.looks(desk, k)),
+    [{ color: true, image: false }, { color: false, image: true }, { color: false, image: false }, {
+      color: false,
+      image: false,
+    }],
+  );
+  // A name is written dark on a light color and light on a dark one.
+  assertEquals(["#f5d21f", "#f2f2f2", "#27c4e8", "#2f6fe0", "#e5383b", "#000000", "#8e4ec6"].map(C.inkOn), [
+    "dark",
+    "dark",
+    "dark",
+    "light",
+    "dark",
+    "light",
+    "light",
+  ]);
+});
+
+Deno.test("what stands beside a value is the name, label and meter of the nearest thing above it that has a name", () => {
+  const held = new Set([
+    "console/input/3/name",
+    "console/input/3/color",
+    "console/input/3/icon",
+    "console/input/3/meter",
+    "console/input/3/fader",
+    "console/input/3/bus/2/level",
+    "console/bus/2/name",
+    "console/bus/2/fader",
+    "switch/outlet/4/name",
+    "switch/outlet/4/brightness",
+    "console/section/fx/1/par/time",
+  ]);
+  const has = (k: string) => held.has(k);
+  const whole = {
+    name: "console/input/3/name",
+    color: "console/input/3/color",
+    icon: "console/input/3/icon",
+    meter: "console/input/3/meter",
+  };
+  assertEquals(C.beside("console/input/3/fader", has), whole);
+  // A send belongs to the input it is a send of.
+  assertEquals(C.beside("console/input/3/bus/2/level", has), whole);
+  // Only what the device has, and never the value itself.
+  assertEquals(C.beside("console/bus/2/fader", has), { name: "console/bus/2/name" });
+  assertEquals(C.beside("console/input/3/meter", has), {
+    name: whole.name,
+    color: whole.color,
+    icon: whole.icon,
+  });
+  assertEquals(C.beside("switch/outlet/4/brightness", has), { name: "switch/outlet/4/name" });
+  // Nothing above it has a name.
+  assertEquals(C.beside("console/section/fx/1/par/time", has), null);
+  assertEquals(C.beside("console/input/7/fader", has), null);
+});
