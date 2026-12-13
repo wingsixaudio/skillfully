@@ -174,12 +174,25 @@ function kindOf(type: string): Exclude<LogKind, "all" | "problems"> | "hub" {
 function shown(v: unknown): string {
   if (v === undefined || v === null) return "nothing";
   if (typeof v === "boolean") return v ? "on" : "off";
-  if (typeof v === "number") return String(Math.round(v * 100) / 100);
+  // To a tenth where that is fine enough, as a fader's level is read. The entry itself has it exactly.
+  if (typeof v === "number") {
+    return String(Math.abs(v) >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100);
+  }
   const text = typeof v === "string" ? v : JSON.stringify(v);
   return text.length > 60 ? text.slice(0, 57) + "…" : text;
 }
 const text = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v.trim() : undefined);
 const count = (n: unknown, one: string, many: string) => (n === 1 ? `1 ${one}` : `${Number(n) || 0} ${many}`);
+
+/** The one value a change at the device was about, when it was about one: its name, and before and after. */
+function oneChange(d: Record<string, unknown>): { key: string; before: unknown; value: unknown } | undefined {
+  const changes = d.changes && typeof d.changes === "object" ? Object.entries(d.changes) : [];
+  if (changes.length !== 1) return undefined;
+  const [key, change] = changes[0];
+  return change && typeof change === "object" && "value" in change
+    ? { key, before: (change as { before?: unknown }).before, value: (change as { value: unknown }).value }
+    : { key, before: undefined, value: change };
+}
 
 /** The heart of an entry, from its data: the change that was made, or why it was not. */
 function detailOf(
@@ -207,12 +220,10 @@ function detailOf(
     case "command.failed":
       return (d.requested !== undefined ? `to ${shown(d.requested)}: ` : "") + (why ?? "no reason given");
     case "state.changed": {
-      const changes = d.changes && typeof d.changes === "object" ? Object.entries(d.changes) : [];
-      if (changes.length === 1 && device) {
-        const [key, value] = changes[0];
-        return `${names.value({ device, key })}: ${shown(value)}`;
-      }
-      return count(d.count ?? changes.length, "value", "values") +
+      // One value changed at the device is said like any other change: what it was, and what it is.
+      const one = oneChange(d);
+      if (one && device) return `${shown(one.before)} → ${shown(one.value)}`;
+      return count(d.count ?? Object.keys(d.changes ?? {}).length, "value", "values") +
         (d.foundBy === "resync" ? ", found on reading it again" : "");
     }
     case "automation.fired":
@@ -264,15 +275,19 @@ export function lineOf(e: LogEntry, names: LogNames): LogLine {
   if (rule) about = text(e.data.name) ?? names.rule(rule[1]) ?? rule[1];
   else if (colon > 0 && deviceName !== undefined) {
     about = names.value({ device: head, key: subject.slice(colon + 1) });
-  } else if (deviceName !== undefined) about = deviceName;
-  else if (subject) about = names.person(subject) ?? names.screen(subject) ?? subject;
+  } else if (deviceName !== undefined) {
+    // A change at the device is written against the device. Where it was one value, that value is what it is about.
+    const one = type === "state.changed" ? oneChange(e.data) : undefined;
+    about = one ? names.value({ device: head, key: one.key }) : deviceName;
+  } else if (subject) about = names.person(subject) ?? names.screen(subject) ?? subject;
 
   let by: string | undefined;
   const actor = e.actor ?? "";
   if (actor.startsWith("automation/")) {
     // A rule's own entries are about the rule already. Said again as who did it only where it acted on something else.
     if (!rule) by = `Automation: ${names.rule(actor.slice(11)) ?? actor.slice(11)}`;
-  } else if (actor && actor !== "hub" && actor !== "core") {
+  } else if (actor && actor !== "hub" && actor !== "core" && actor !== head) {
+    // A device's own news is about that device already, and is not said to be by it as well.
     by = names.person(actor) ?? names.device(actor) ?? actor;
   }
   const via = e.via ?? "";
