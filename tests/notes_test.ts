@@ -1,12 +1,13 @@
 // What a driver says about its own values: data in its package, shown to people and to an agent as what the
 // driver says, and held to where it says a value written as text is one of a few words.
 
-import { checkNotes, type DriverManifest } from "../contract/mod.ts";
+import { checkNotes, type DriverManifest, type Value, type Values } from "../contract/mod.ts";
+import { propose } from "../core/agent_acts.ts";
 import { look, type Looking, toolsFor } from "../core/agent_tools.ts";
 import { Notes, NOTES_MAX, readNotes } from "../core/notes.ts";
 import { inspectPlugin } from "../core/plugins.ts";
 import { assert, assertEquals } from "./assert.ts";
-import { board, hubWith, SIM, SWITCH } from "./helpers.ts";
+import { board, CONTROLS, hubWith, Phone, SIM, SWITCH } from "./helpers.ts";
 
 Deno.test("notes are a list of what is said about values, by name, and nothing else", () => {
   const ok = (notes: unknown) => checkNotes({ notes }).ok;
@@ -233,6 +234,111 @@ Deno.test("the agent is told what a driver says about a value, finds a value by 
     ]);
     const none = JSON.parse((await look(l, "device_notes", { device: "sim-switch" })).content);
     assertEquals(none.notes, []);
+  } finally {
+    await hub.stop();
+  }
+});
+
+Deno.test("a screen is told what a driver says about the values it may read, and nothing of the rest", async () => {
+  const hub = await hubWith([{ dir: SIM, mode: "act" }, { dir: CONTROLS }]);
+  try {
+    const phone = await Phone.connect(hub, hub.owner, "controls");
+    const desk = phone.plugins.find((p) => p.id === "sim-console") as {
+      notes?: { key: string; title?: string }[];
+    };
+    assertEquals(desk.notes?.length, 11);
+    assertEquals(desk.notes?.[1], {
+      key: "console/*/*/own/eq/on",
+      title: "EQ on",
+      description: "Whether the strip's EQ is in the signal.",
+      choices: [{ value: "0", title: "Off" }, { value: "1", title: "On" }],
+    } as never);
+    await phone.close();
+    // A screen that may read only a few values is told only the notes that are about those. A musician's
+    // one fader reads their own sends, and the driver says nothing of a send, so they are told none.
+    const sam = await hub.member("Sam");
+    const fader = await Phone.connect(hub, sam, "one-fader");
+    const seen = fader.plugins.find((p) => p.id === "sim-console") as { notes?: unknown[] } | undefined;
+    assert(seen && !("notes" in seen), JSON.stringify(seen?.notes));
+    await fader.close();
+  } finally {
+    await hub.stop();
+  }
+});
+
+Deno.test("the agent is told what else a device says moved when it set one value", async () => {
+  const hub = await hubWith([{ dir: SIM, mode: "act" }]);
+  try {
+    // A device that ties two values together, as a board keeps one setting for a pair of buses: set one and
+    // it says the other moved. Nothing in either name says so.
+    const state = new Map<string, Value>([
+      ["console/input/1/bus/1/pan", 0],
+      ["console/input/1/bus/2/pan", 0],
+      ["console/input/2/bus/1/pan", 0],
+    ]);
+    const listeners = new Set<(changed: Values, cause?: { traceid: string }) => void>();
+    const device = {
+      id: "paired",
+      name: "Paired board",
+      capabilities: { console: { inputs: 2, buses: 2, level: { min: -90, max: 10 }, pan: true } },
+      mode: "act",
+      state,
+      onChange: (l: (changed: Values) => void) => listeners.add(l),
+      offChange: (l: (changed: Values) => void) => listeners.delete(l),
+      set: (key: string, value: Value, ctx: { traceid?: string }) => {
+        const other = key.replace(/bus\/\d+/, (m) => (m === "bus/1" ? "bus/2" : "bus/1"));
+        state.set(key, value);
+        // The value asked for is told under the trace of whoever asked. The one the device moved with it is
+        // told a moment later, as a change at the device.
+        for (const l of listeners) l({ [key]: value }, { traceid: ctx.traceid ?? "" });
+        setTimeout(() => {
+          state.set(other, value);
+          for (const l of listeners) l({ [other]: value });
+        }, 20);
+        // Somebody else's change at the same moment is theirs, and is not put down to this one.
+        setTimeout(() => {
+          state.set("console/input/2/bus/1/pan", 50);
+          for (const l of listeners) l({ "console/input/2/bus/1/pan": 50 }, { traceid: "someone-else" });
+        }, 30);
+        return Promise.resolve({ ok: true, superseded: false, value, requested: value, adjusted: false });
+      },
+    };
+    const looking = (see: (key: string) => boolean) =>
+      ({
+        hosts: () => [device],
+        sees: () => true,
+        seer: () => see,
+        writesThrough: () => "controls",
+        capabilities: hub.capabilities,
+      }) as unknown as Looking;
+    const ask = async (l: Looking) => {
+      const p = propose(l, { device: "paired", value: "console/input/1/bus/1/pan", to: -30 });
+      if (!p.ok) throw new Error(JSON.stringify(p));
+      return await p.proposal.carry({ agent: "p_agent", traceid: "t1" });
+    };
+    const done = await ask(looking(() => true));
+    assert(done.done && done.content.includes("The device now holds -30."), done.content);
+    assert(
+      done.content.includes(
+        'The device says these changed at the same moment, which usually means it ties them to what was set: {"console/input/1/bus/2/pan":-30}.',
+      ),
+      done.content,
+    );
+    assert(!done.content.includes("input/2"), "somebody else's change is not put down to this one");
+    // Nobody is left listening once it has been said.
+    assertEquals(listeners.size, 0);
+    // What the asker may not see is not named, even when it moved.
+    const narrow = await ask(looking((key) => key === "console/input/1/bus/1/pan"));
+    assert(narrow.done && !narrow.content.includes("changed at the same moment"), narrow.content);
+    // A change that moves nothing else says nothing more than it did.
+    const sim = board(hub);
+    const alone = propose(
+      { ...looking(() => true), hosts: () => [sim] } as unknown as Looking,
+      { device: "sim-console", value: "console/input/3/mute", to: true },
+    );
+    if (!alone.ok) throw new Error(JSON.stringify(alone));
+    const quiet = await alone.proposal.carry({ agent: hub.owner.id, traceid: "t2" });
+    assert(quiet.done && !quiet.content.includes("changed at the same moment"), quiet.content);
   } finally {
     await hub.stop();
   }

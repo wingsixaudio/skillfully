@@ -136,6 +136,9 @@ export class HubDevice implements Source {
   onChange(l: (changed: Values, cause?: Cause) => void): void {
     this.#changeListeners.add(l);
   }
+  offChange(l: (changed: Values, cause?: Cause) => void): void {
+    this.#changeListeners.delete(l);
+  }
   onHealth(l: () => void): void {
     this.#healthListeners.add(l);
   }

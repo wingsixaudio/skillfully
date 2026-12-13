@@ -176,6 +176,15 @@
       color: var(--dim);
       overflow-wrap: anywhere;
     }
+    /* What the device's driver says the value is. */
+    .name small {
+      display: block;
+      margin-top: 2px;
+      max-width: 64ch;
+      font-size: var(--size-caption);
+      line-height: 1.4;
+      color: var(--dim);
+    }
     .ctl {
       display: flex;
       align-items: center;
@@ -324,6 +333,15 @@
         }
         return null;
       }
+      /** The driver's note for a value: the first of its notes whose name fits. A star is any run within a part. */
+      const noteOf = (plugin, key) => {
+        if (!plugin.notes || !plugin.notes.length) return undefined;
+        plugin.fits ||= plugin.notes.map((n) =>
+          new RegExp("^" + n.key.replace(/[.$+?^{}()|[\]\\-]/g, "\\$&").replaceAll("*", "[^/]*") + "$")
+        );
+        const at = plugin.fits.findIndex((t) => t.test(key));
+        return at < 0 ? undefined : plugin.notes[at];
+      };
       const bound = (plugin, key, v) => {
         if (typeof v === "number") return v;
         if (typeof v !== "string") return undefined;
@@ -380,12 +398,22 @@
           }
           const def = defOf(key);
           if (!def) continue;
+          // What the driver says about this value, where it says anything: a plainer name for a setting the
+          // device spells its own way, what it does, and what text the device writes can be.
+          const note = noteOf(plugin, key);
+          const text = def.kind === "text" && !def.format && !def.choices;
           out.push({
             key,
-            label: def.title,
+            label: (note && note.title) || def.title,
+            about: note && note.description,
             kind: def.kind,
             writable: def.writable,
-            unit: def.unit,
+            unit: def.unit || (text && note ? note.unit : undefined),
+            // One of a few words, by the definition or, for text of the device's own, by its driver.
+            choices: def.choices || (text && note ? note.choices : undefined),
+            range: text && note && note.min !== undefined && note.max !== undefined
+              ? `${note.min} to ${note.max}`
+              : undefined,
             format: def.format,
             // What a device knows a person by is for the hub to match on, not for reading.
             columns: (def.fields || []).filter((f) => !(def.people && f.name === def.people.id)),
@@ -422,6 +450,7 @@
             { className: "name" },
             el("b", { textContent: item.label }),
             el("code", { textContent: item.key }),
+            ...(item.about ? [el("small", { textContent: item.about })] : []),
           ),
         );
         const ctl = el("div", { className: "ctl" });
@@ -492,6 +521,23 @@
           };
           ctl.append(b);
           row.append(ctl, said);
+        } else if (item.writable && item.kind === "text" && item.choices) {
+          // One of a few words: picked, not typed. What it holds now is always among them, even when it is
+          // a word nobody listed.
+          const pick = el("select", { disabled: !can, "aria-label": item.label });
+          const option = (value, title) => el("option", { value, textContent: title || value });
+          show = (v) => {
+            const now = v == null ? "" : String(v);
+            const listed = item.choices.some((c) => c.value === now);
+            pick.replaceChildren(
+              ...(listed ? [] : [option(now, now === "" ? "—" : now)]),
+              ...item.choices.map((c) => option(c.value, c.title)),
+            );
+            pick.value = now;
+          };
+          pick.onchange = () => send(plugin, item.key, pick.value);
+          ctl.append(pick);
+          row.append(ctl, said);
         } else if (item.writable && (item.kind === "number" || item.kind === "text")) {
           const number = item.kind === "number";
           const input = el("input", {
@@ -502,6 +548,7 @@
           });
           if (number && item.min !== undefined) input.min = item.min;
           if (number && item.max !== undefined) input.max = item.max;
+          if (item.range) input.placeholder = item.range;
           const set = el("button", { type: "button", textContent: "Set", disabled: !can });
           const commit = () =>
             input.value !== "" && send(plugin, item.key, number ? Number(input.value) : input.value);

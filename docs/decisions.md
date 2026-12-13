@@ -1450,6 +1450,22 @@ yet: showing a driver's notes to a superuser when it is added and to a person on
 them to screens so a canvas can draw a slider for a setting the board writes as text, and checking a rule
 against them before it runs.
 
+**What else moved, and notes for people.** Two things followed from a driver's notes. First, a device ties
+values together and nothing in a name says so: a board keeps one tap for a pair of buses, two strips are
+linked, a preamp feeds two inputs. A note can say so, and the agent reads notes, but a note is only as good as
+its author. So the hub also says what it saw. When the agent has set a value, the hub tells it which other
+values on that device changed while it was being set and for a quarter second after, as far as the asker may
+see them. It needs nothing from the driver and holds on any device. A change someone else asked for at that
+moment is left out, by its trace. One made at the device in the same quarter second cannot be told apart, so
+the agent is told these changed at the same moment, which usually means the device ties them, and not that the
+one caused the other. A listener that listens for a moment can now stop listening. Second, the notes are not
+only for the agent. A screen is handed the notes that are about values it may read, and the Controls screen
+shows them: the driver's name for a setting above the device's own spelling of it, what the driver says it
+does, a list to pick from where it is one of a few words, and its range and unit where it is a number written
+as text. The hub's own pages are not sent notes with their list of devices, which they ask for often. Not
+done: showing a driver's notes to a superuser before it is added, what else moved for a person's own change on
+a screen and for a rule, and a Canvas control drawn from a note.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

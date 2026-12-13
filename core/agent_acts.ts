@@ -23,7 +23,8 @@ export const SET: Tool = {
     "read said to. Give the value's whole name, from find_values or read_values, where it is marked " +
     "can_be_set or is a button. For a value, `to` is what it should become: a number, true or false, or " +
     "text, whichever it holds now. For a button, `to` is true. You are told afterward whether it was " +
-    "done and what the device then held, which may differ a little from what was asked.",
+    "done, what the device then held, which may differ a little from what was asked, and which other " +
+    "values the device says changed at the same moment.",
   input: {
     type: "object",
     properties: {
@@ -114,7 +115,10 @@ export function propose(l: Looking, input: Record<string, unknown>): Proposed {
     // A button may have a label of its own beside it, in the device's words.
     const label = host.state.get(`${key}/title`);
     const what = typeof label === "string" && label ? `“${label.slice(0, 80)}”` : `${def.title} (${key})`;
-    return { ok: true, proposal: change(host, key, to, undefined, through, `Press ${what} on ${name}?`) };
+    return {
+      ok: true,
+      proposal: change(l.seer(host.id), host, key, to, undefined, through, `Press ${what} on ${name}?`),
+    };
   }
   // What can be set is never a list.
   const held = host.state.get(key);
@@ -122,6 +126,7 @@ export function propose(l: Looking, input: Record<string, unknown>): Proposed {
   return {
     ok: true,
     proposal: change(
+      l.seer(host.id),
       host,
       key,
       to,
@@ -133,6 +138,7 @@ export function propose(l: Looking, input: Record<string, unknown>): Proposed {
 }
 
 function change(
+  sees: (key: string) => boolean,
   host: Source,
   key: string,
   to: Value,
@@ -146,15 +152,51 @@ function change(
     where: host.name,
     data: { to, through },
     same: JSON.stringify([host.id, key, to]),
-    carry: (who) => carryOut({ host, key, to, from, through }, who),
+    carry: (who) => carryOut({ host, key, to, from, through, sees }, who),
+  };
+}
+
+/** How long after a change is done the device is given to say what else moved with it. */
+const SETTLE_MS = 250;
+/** The most other values named as having moved with a change. */
+const ALSO_MOST = 12;
+
+/**
+ * What else a device says changed while one value was being set. A device may tie values together: two
+ * buses that share one setting, two strips linked as a pair, a preamp that feeds two inputs. Setting one
+ * moves the other, and nothing in a value's name says so. The hub does not need to be told which: it sees
+ * what the device reports. A change somebody else asked for at the same moment is theirs and is left out.
+ * One made at the device in the same quarter second cannot be told apart, so this is what moved, not why.
+ */
+function watching(host: Source, key: string, traceid: string): { also(): Promise<Record<string, Value>> } {
+  const moved = new Set<string>();
+  let on = true;
+  const hear = (changed: Record<string, unknown>, cause?: { traceid: string }) => {
+    if (!on || (cause && cause.traceid !== traceid)) return;
+    for (const k of Object.keys(changed)) if (k !== key) moved.add(k);
+  };
+  host.onChange(hear);
+  return {
+    async also() {
+      await new Promise((r) => setTimeout(r, SETTLE_MS));
+      on = false;
+      host.offChange?.(hear);
+      const out: Record<string, Value> = {};
+      for (const k of [...moved].sort().slice(0, ALSO_MOST)) {
+        const v = host.state.get(k);
+        if (v !== undefined && !Array.isArray(v)) out[k] = typeof v === "string" ? v.slice(0, 120) : v;
+      }
+      return out;
+    },
   };
 }
 
 /** Do what a person said yes to, as the agent, and say how it went. */
 async function carryOut(
-  p: { host: Source; key: string; to: Value; from?: Value; through: string },
+  p: { host: Source; key: string; to: Value; from?: Value; through: string; sees: (key: string) => boolean },
   who: { agent: string; traceid: string },
 ): Promise<{ content: string; words: string; done: boolean }> {
+  const watch = watching(p.host, p.key, who.traceid);
   const r = await p.host.set(p.key, p.to, {
     actor: who.agent,
     via: `agent/${p.through}`,
@@ -177,10 +219,17 @@ async function carryOut(
   const held = p.to === true && p.from === undefined
     ? ""
     : ` The device now holds ${JSON.stringify(r.value)}.`;
+  // Only what the agent may see for this person is named.
+  const also = Object.fromEntries(Object.entries(await watch.also()).filter(([k]) => p.sees(k)));
+  const moved = Object.keys(also).length
+    ? ` The device says these changed at the same moment, which usually means it ties them to what was set: ${
+      JSON.stringify(also)
+    }. If the person may not expect that, tell them.`
+    : "";
   return {
     content: `The person said yes, and it was done.${held}${
       r.adjusted ? " That is not exactly what was asked: the device adjusted it." : ""
-    }`,
+    }${moved}`,
     words: p.from === undefined
       ? "Done"
       : `Done: now ${typeof r.value === "string" ? `“${r.value.slice(0, 80)}”` : r.value}`,

@@ -1750,6 +1750,39 @@ async def main():
         check("and the second list beside it, without what the device knows each person by", len(people) == 6 and "Drums" in " ".join(people) and people[0] == "Ada Okafor · Band · Vocals · confirmed", str(people[:2]))
         if shots: await owner.screenshot(path=f"{shots}/23-controls-lists.png", full_page=True)
 
+        # What a driver says about its own settings is shown beside them: a name a person would use, what the
+        # setting does, and a list to pick from where the driver says the text is one of a few words.
+        await admin("/admin/api/screen/connections", {"id": "controls", "drivers": ["sim-console"], "confirm": OWNER_PIN})
+        await owner.goto(base + "/s/controls")
+        nf = owner.frame_locator("#screen")
+        await nf.locator("#find").fill("input/3/own/eq")
+        model = nf.locator(".row", has_text="console/input/3/own/eq/model")
+        await model.wait_for(timeout=10000)
+        check("a setting the board spells its own way is called what its driver calls it", await model.locator(".name b").inner_text() == "EQ model", await model.locator(".name b").inner_text())
+        check("with what the driver says it does, under its name", "Which EQ the strip uses" in await model.locator(".name small").inner_text())
+        picks = await model.locator("select option").all_inner_texts()
+        check("where the driver says it is one of a few words, they are picked from a list by what each is called", picks == ["Standard", "Vintage"], str(picks))
+        await model.locator("select").select_option("VINTAGE"); await owner.wait_for_timeout(700)
+        check("picking one sets it on the device", (await state("sim-console"))["console/input/3/own/eq/model"] == "VINTAGE")
+        gain = nf.locator(".row", has_text="console/input/3/own/eq/low-gain")
+        check("a setting with a range says the range and its unit where it is typed", await gain.locator("input").get_attribute("placeholder") == "-15 to 15" and "dB" in await gain.locator(".ctl").inner_text(), await gain.locator(".ctl").inner_text())
+        await nf.locator("#find").fill("eq model")
+        await nf.locator(".row .name b", has_text="EQ model").first.wait_for(timeout=5000)
+        check("and it is found by the driver's name for it", await nf.locator(".row .name b", has_text="EQ model").count() > 1)
+        await nf.locator("#find").fill("input/3/mute")
+        plain = nf.locator(".row", has_text="console/input/3/mute")
+        await plain.wait_for(timeout=5000)
+        check("a value the driver says nothing of is shown as before", await plain.locator(".name small").count() == 0 and await plain.locator(".name b").inner_text() == "Mute")
+        if shots:
+            was = owner.viewport_size
+            await nf.locator("#find").fill("input/3/own")
+            await owner.set_viewport_size({"width": 1280, "height": 800}); await owner.wait_for_timeout(300)
+            await owner.screenshot(path=f"{shots}/23b-controls-notes.png", full_page=True)
+            await owner.set_viewport_size({"width": 390, "height": 844}); await owner.wait_for_timeout(300)
+            await owner.screenshot(path=f"{shots}/23c-controls-notes-phone.png", full_page=True)
+            await owner.set_viewport_size(was)
+        await admin("/admin/api/screen/connections", {"id": "controls", "drivers": ["sim-plan"], "confirm": OWNER_PIN})
+
         # People a device knows are offered under the people the hub has: each can be added, or linked to an account.
         await owner.set_viewport_size({"width": 1280, "height": 900})
         await owner.goto(base + "/admin/people"); await owner.wait_for_selector("#foundList .item")

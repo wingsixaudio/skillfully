@@ -58,6 +58,8 @@ export interface Source {
   readonly state: ReadonlyMap<string, Reported>;
   /** Told what changed, and why when the hub knows. */
   onChange(listener: (changed: Values, cause?: Cause) => void): void;
+  /** Stop telling a listener. For one that only listens for a moment. */
+  offChange?(listener: (changed: Values, cause?: Cause) => void): void;
   /** Told that its status or health changed. */
   onHealth(listener: () => void): void;
   /** Ask for a value to be set. Resolves when it has been, or says why not. */
