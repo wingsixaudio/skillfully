@@ -118,6 +118,7 @@ Deno.test("the agent writes a canvas, the person sees it on Canvas before it is 
     "find_values",
     "read_values",
     "device_notes",
+    "read_meters",
     "meter_history",
     "documents",
     "read_document",

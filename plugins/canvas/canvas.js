@@ -650,7 +650,9 @@
       if (which === null) continue;
       return {
         kind: def.kind,
-        writable: !!def.writable,
+        // Some values can be set only on a device that says it can set them.
+        writable: !!def.writable ||
+          !!(def.writableWhen && plugin && optionOf(plugin, capability, def.writableWhen)),
         title: def.title,
         which,
         unit: def.unit,

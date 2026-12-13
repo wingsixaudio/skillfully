@@ -1466,6 +1466,21 @@ as text. The hub's own pages are not sent notes with their list of devices, whic
 done: showing a driver's notes to a superuser before it is added, what else moved for a person's own change on
 a screen and for a rule, and a Canvas control drawn from a note.
 
+**What a real model could not do on a real board, and what was done about it.** On Dec 13, 2026 the agent was
+asked on a real X32 whether it understood the whole board, and to rename an input. It read the driver's notes
+and gave a fair account of what it could and could not see. It could not rename the input: a name was
+read-only in the definition, for every board, because the first board's driver could not set one. That is the
+wrong place for it. Whether a value can be set is sometimes a fact about the device and not about the kind of
+value, so a value may now say `writableWhen`, the option in which a driver says its device can set it. A
+board's names say so, each sort apart, and a driver sets `rename`. Everything that asks whether a value can be
+set is answered for that device, so nothing else changed. The agent also said it could not see what feeds an
+input, or what a meter reads now. So an input says its `source`, in the board's own words and read-only, since
+patching a board from here is a larger thing than a value. And the agent can read a device's meters as they
+are at this moment. The hub keeps the newest reading of each meter in memory for that, and nothing of it is
+logged or kept past the next reading: the log says a meter was read and never what it read. A reading is one
+moment, and the tool says to read twice before calling something silent. Still outside what a driver shows:
+how a board's outputs are patched, its scenes, its monitor and talkback, and its effects.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

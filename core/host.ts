@@ -165,6 +165,8 @@ export class PluginHost implements Source {
    * board could have.
    */
   #metersHeard = new Set<string>();
+  /** The newest reading of each meter and when it came, for a question about right now. */
+  #metersLast = new Map<string, { value: number; at: number }>();
   #healthListeners = new Set<() => void>();
 
   constructor(
@@ -247,6 +249,9 @@ export class PluginHost implements Source {
   }
   metersHeard(): readonly string[] {
     return [...this.#metersHeard];
+  }
+  metersNow(): ReadonlyMap<string, { value: number; at: number }> {
+    return this.#metersLast;
   }
 
   /** What its meters read, the newest of each, a few times a second while it is sending them. */
@@ -449,7 +454,9 @@ export class PluginHost implements Source {
         refused++;
         continue;
       }
-      this.#meters.set(key, Math.min(found.max, Math.max(found.min, reading)));
+      const held = Math.min(found.max, Math.max(found.min, reading));
+      this.#meters.set(key, held);
+      this.#metersLast.set(key, { value: held, at: Date.now() });
       if (
         found.def.names?.length && !this.#metersHeard.has(key) && this.#metersHeard.size < METERS_HEARD_MOST
       ) {
@@ -876,6 +883,7 @@ export class PluginHost implements Source {
       clearTimeout(this.#metersDue);
       this.#metersDue = undefined;
       this.#meters.clear();
+      this.#metersLast.clear();
       this.#metersRefused = false;
     }
     for (const l of this.#healthListeners) l();

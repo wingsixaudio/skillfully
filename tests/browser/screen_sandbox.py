@@ -1773,6 +1773,18 @@ async def main():
         plain = nf.locator(".row", has_text="console/input/3/mute")
         await plain.wait_for(timeout=5000)
         check("a value the driver says nothing of is shown as before", await plain.locator(".name small").count() == 0 and await plain.locator(".name b").inner_text() == "Mute")
+        # A name is set where the board says its names can be, and the board keeps as much of it as it keeps.
+        await nf.locator("#find").fill("input/40/name")
+        named = nf.locator(".row", has_text="console/input/40/name")
+        await named.wait_for(timeout=5000)
+        await named.locator("input").fill("Keys left hand side"); await named.get_by_role("button", name="Set").click(); await owner.wait_for_timeout(700)
+        check("a name is typed and set on a board that says its names can be", (await state("sim-console"))["console/input/40/name"] == "Keys left hand s", (await state("sim-console"))["console/input/40/name"])
+        check("with what the driver says of a name under it", "keeps the first 16 characters" in await named.locator(".name small").inner_text())
+        await named.locator("input").fill("Input 40"); await named.get_by_role("button", name="Set").click(); await owner.wait_for_timeout(500)
+        await nf.locator("#find").fill("input/40/source")
+        fed = nf.locator(".row", has_text="console/input/40/source")
+        await fed.wait_for(timeout=5000)
+        check("what feeds an input is shown and cannot be typed over", await fed.locator("input").count() == 0 and "USB 8" in await fed.locator(".ctl").inner_text(), await fed.locator(".ctl").inner_text())
         if shots:
             was = owner.viewport_size
             await nf.locator("#find").fill("input/3/own")

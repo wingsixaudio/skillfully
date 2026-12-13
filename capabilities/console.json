@@ -233,6 +233,11 @@
             "description": "True when the board says which of its control groups and mute groups each bus is in, and lets that be changed.",
             "type": "boolean",
             "default": false
+          },
+          "rename": {
+            "description": "True when a bus's name can be set from outside the board. The board may cut a name to the length it keeps.",
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -353,6 +358,11 @@
             "description": "True when the board says which of its control groups and mute groups each of its other sections is in, and lets that be changed.",
             "type": "boolean",
             "default": false
+          },
+          "rename": {
+            "description": "True when the name of one of its other sections can be set from outside the board. The board may cut a name to the length it keeps.",
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -426,6 +436,16 @@
         "description": "True when the board says which of its control groups and mute groups each input is in, and lets that be changed.",
         "type": "boolean",
         "default": false
+      },
+      "rename": {
+        "description": "True when an input's name can be set from outside the board. The board may cut a name to the length it keeps.",
+        "type": "boolean",
+        "default": false
+      },
+      "source": {
+        "description": "True when the board says what feeds each input.",
+        "type": "boolean",
+        "default": false
       }
     }
   },
@@ -435,6 +455,18 @@
       "title": "Input name",
       "kind": "text",
       "writable": false,
+      "bounds": {
+        "input": "inputs"
+      },
+      "writableWhen": "rename"
+    },
+    {
+      "key": "input/{input}/source",
+      "title": "Fed by",
+      "description": "What feeds the input, as the board writes it: a socket, a stream from a computer or a stage box, or another part of the board. It changes when someone patches the board, and is read and not set.",
+      "kind": "text",
+      "writable": false,
+      "when": "source",
       "bounds": {
         "input": "inputs"
       }
@@ -727,7 +759,8 @@
       "when": "bus.name",
       "bounds": {
         "bus": "buses"
-      }
+      },
+      "writableWhen": "bus.rename"
     },
     {
       "key": "bus/{bus}/mute",
@@ -961,7 +994,8 @@
       "names": [
         "sort",
         "which"
-      ]
+      ],
+      "writableWhen": "section.rename"
     },
     {
       "key": "section/{sort}/{which}/mute",

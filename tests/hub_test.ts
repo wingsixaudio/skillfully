@@ -149,7 +149,7 @@ Deno.test("requests the console cannot honor are refused and recorded", async ()
   // A superuser, so that the hub lets every request through and the device's own answers are what is tested.
   const phone = await Phone.connect(hub, hub.owner);
   assertEquals((await phone.set("console/input/49/bus/1/level", 0)).error.code, "unknown_key");
-  assertEquals((await phone.set("console/input/1/name", "Evan")).error.code, "read_only");
+  assertEquals((await phone.set("console/input/1/source", "Socket 2")).error.code, "read_only");
   assertEquals((await phone.set(LEVEL, "loud")).error.code, "invalid");
   assertEquals((await phone.set("console/ch/1/fader", 0)).error.code, "unknown_key");
   assertEquals(ofType(hub, "skillfully.command.rejected").length, 4);

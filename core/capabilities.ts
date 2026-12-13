@@ -112,12 +112,17 @@ function pathsOf(parts: string[], bounds: Record<string, string> | undefined, op
 export class Capability {
   // deno-lint-ignore no-explicit-any
   #checkOptions: any;
-  #templates: { def: ValueDef; parts: string[] }[];
+  /** `open` is the same definition as one that can be set, for a driver that says it can set it. */
+  #templates: { def: ValueDef; parts: string[]; open?: ValueDef }[];
   #meters: { def: MeterDef; parts: string[] }[];
 
   constructor(readonly def: CapabilityDef) {
     this.#checkOptions = ajv.compile(def.options);
-    this.#templates = def.values.map((v) => ({ def: v, parts: v.key.split("/") }));
+    this.#templates = def.values.map((v) => ({
+      def: v,
+      parts: v.key.split("/"),
+      ...(v.writableWhen ? { open: { ...v, writable: true } } : {}),
+    }));
     this.#meters = (def.meters ?? []).map((m) => ({ def: m, parts: m.key.split("/") }));
   }
 
@@ -189,7 +194,9 @@ export class Capability {
         const most = bound ? option(options, bound) : undefined;
         if (typeof most === "number" && Number(parts[i]) > most) continue next;
       }
-      return { capability: this.name, def: t.def, ...this.#range(t.def, options) };
+      // A value only some devices can set is one that can be, for a driver that says it can.
+      const def = t.open && option(options, t.def.writableWhen!) ? t.open : t.def;
+      return { capability: this.name, def, ...this.#range(t.def, options) };
     }
     return null;
   }
@@ -203,7 +210,8 @@ export class Capability {
       // for some of what it counts. A trigger holds nothing to report.
       if (t.def.names?.length || t.def.sometimes || t.def.kind === "trigger") continue;
       const range = this.#range(t.def, options);
-      for (const path of pathsOf(t.parts, t.def.bounds, options)) out.push({ path, def: t.def, ...range });
+      const def = t.open && option(options, t.def.writableWhen!) ? t.open : t.def;
+      for (const path of pathsOf(t.parts, t.def.bounds, options)) out.push({ path, def, ...range });
     }
     return out;
   }
@@ -311,6 +319,12 @@ export class Capabilities {
           if (new Set(words).size !== words.length) {
             throw new Error(`${dir}/${name}: "${v.key}" gives the same choice twice`);
           }
+        }
+        // A value that can always be set has no need of an option for when it can.
+        if (v.writableWhen && v.writable) {
+          throw new Error(
+            `${dir}/${name}: "${v.key}" can always be set, and also names an option for when it can`,
+          );
         }
         // Which choices a device has can only be said of a value that has choices.
         if (v.offered && !v.choices) {

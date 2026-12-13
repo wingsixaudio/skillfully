@@ -47,6 +47,9 @@ Add one file, `capabilities/<name>.json`. Start from `capabilities/switch.json`,
   and what it means. Use it to say what kind of thing something is, so that nothing has to read a device's own
   names to find out. A board's main is its main on every make of board. Where a device may have only some of
   the words, name the option a driver lists them in with `"offered"`.
+- A value that some devices can set and others only report says `"writableWhen"`, the option a driver sets
+  when its device can. Do not make a value writable for everyone because one device can set it, or read-only
+  for everyone because one cannot.
 - Use the words a person setting up a room would use. Never a vendor's names. The one place a device's own
   names belong is a value the definition leaves for them, such as a board's `own/{group}/{setting}` or
   anything under `generic`: there the driver names the setting as the device does and reports it as text,

@@ -125,6 +125,12 @@ its device has: `"offered": "taps"` beside the choices, and `"taps": ["pre", "po
 The hub then offers and accepts only those for that device. Without `"offered"`, every device has every
 choice.
 
+Some values can be set on one device and only read on another: a board's names, for one. Such a value says
+`"writableWhen"`, the option in which a driver says its device can set it: `"writableWhen": "rename"` on the
+value, and `"rename": true` in a driver's manifest. For that device the hub treats the value as one that can
+be set, everywhere: a screen draws a field for it, a rule may set it, and an agent is told it can. For every
+other device it is read and not set.
+
 ### Meters
 
 A meter is what a device is doing right now: how loud an input is, how hard a compressor is working. It never

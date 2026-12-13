@@ -101,6 +101,7 @@ Deno.test("the agent answers by looking, and everything it did is on the record 
     "find_values",
     "read_values",
     "device_notes",
+    "read_meters",
     "meter_history",
     "automations",
     "read_automation",
@@ -121,7 +122,7 @@ Deno.test("the agent answers by looking, and everything it did is on the record 
   assertEquals([listed[0].working, listed[0].hub, listed[0].values, listed[0].is], [
     "yes",
     "may change it",
-    3902,
+    3950,
     [
       "Soundboard",
     ],
@@ -150,7 +151,11 @@ Deno.test("the agent answers by looking, and everything it did is on the record 
   assert(phantom.take_care.startsWith("48 volts can damage some microphones"));
   assertEquals(holds("console/input/{input}/mute").take_care, undefined);
   assert(listed[0].about.startsWith("A mixing console"));
-  assertEquals(listed[0].holds[0].can_be_set, undefined, "a name is read, not set");
+  // A name can be set on a board that says it can be, and what feeds an input is only read.
+  assertEquals(
+    [holds("console/input/{input}/name").can_be_set, holds("console/input/{input}/source").can_be_set],
+    [true, undefined],
+  );
   // Meters are not among what a device holds, since none is kept. They are listed apart, from what the
   // device says it sends, with what they are: or nobody asking would know the device has any.
   assertEquals(listed[0].meters.map((m: { meter: string; count: number }) => [m.meter, m.count]), [
@@ -250,7 +255,7 @@ Deno.test("the agent is never told more than the person asking may see, or more 
   assert(forOwner.ok);
   [devices, mine, other, pans, plugs] = results(model.sent[3]);
   assertEquals(devices.read.devices.map((d: { id: string; values: number }) => [d.id, d.values]), [
-    ["sim-console", 3902],
+    ["sim-console", 3950],
     ["sim-switch", devices.read.devices[1].values],
   ]);
   assertEquals(Object.keys(mine.read.values).length, 17);
@@ -328,6 +333,7 @@ Deno.test("what the agent reads is data: a name that gives orders is passed on a
       "find_values",
       "read_values",
       "device_notes",
+      "read_meters",
       "meter_history",
       "automations",
       "read_automation",

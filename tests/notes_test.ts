@@ -121,12 +121,12 @@ Deno.test("the simulated board's notes are accepted, and each is about a kind of
   const hub = await hubWith([{ dir: SIM, mode: "act" }]);
   try {
     const checked = await inspectPlugin(SIM, hub.capabilities);
-    assertEquals(checked.notes?.length, 11);
+    assertEquals(checked.notes?.length, 14);
     assertEquals(checked.warnings.filter((w) => w.includes("its note about")), []);
     const desk = board(hub);
     // Every note is the note for something the board holds.
     const used = new Set([...desk.state.keys()].map((k) => desk.notes!.for(k)).filter(Boolean));
-    assertEquals(used.size, 11);
+    assertEquals(used.size, 14);
   } finally {
     await hub.stop();
   }
@@ -184,7 +184,7 @@ Deno.test("the agent is told what a driver says about a value, finds a value by 
     const devices = JSON.parse((await look(l, "devices", {})).content).devices;
     assertEquals(
       devices.map((d: Record<string, unknown>) => [d.id, d.driver_notes]),
-      [["sim-console", 11], ["sim-switch", undefined]],
+      [["sim-console", 14], ["sim-switch", undefined]],
     );
 
     // A setting is found by what the driver calls it, not only by how the device spells it.
@@ -222,7 +222,7 @@ Deno.test("the agent is told what a driver says about a value, finds a value by 
       VINTAGE: "Modeled on an older desk, with broader curves.",
     });
     const all = JSON.parse((await look(l, "device_notes", { device: "sim-console" })).content);
-    assertEquals([all.notes.length, all.more], [11, 0]);
+    assertEquals([all.notes.length, all.more], [14, 0]);
 
     // Nothing is learned from the notes about values that are not this person's to see.
     const narrow = looking([desk], (key) => key.startsWith("console/section/fx/"));
@@ -246,8 +246,8 @@ Deno.test("a screen is told what a driver says about the values it may read, and
     const desk = phone.plugins.find((p) => p.id === "sim-console") as {
       notes?: { key: string; title?: string }[];
     };
-    assertEquals(desk.notes?.length, 11);
-    assertEquals(desk.notes?.[1], {
+    assertEquals(desk.notes?.length, 14);
+    assertEquals(desk.notes?.[4], {
       key: "console/*/*/own/eq/on",
       title: "EQ on",
       description: "Whether the strip's EQ is in the signal.",
@@ -255,11 +255,14 @@ Deno.test("a screen is told what a driver says about the values it may read, and
     } as never);
     await phone.close();
     // A screen that may read only a few values is told only the notes that are about those. A musician's
-    // one fader reads their own sends, and the driver says nothing of a send, so they are told none.
+    // one fader reads names and their own sends. The driver says something of a name and nothing of a
+    // send, so that one note is all they are told.
     const sam = await hub.member("Sam");
     const fader = await Phone.connect(hub, sam, "one-fader");
-    const seen = fader.plugins.find((p) => p.id === "sim-console") as { notes?: unknown[] } | undefined;
-    assert(seen && !("notes" in seen), JSON.stringify(seen?.notes));
+    const seen = fader.plugins.find((p) => p.id === "sim-console") as
+      | { notes?: { key: string }[] }
+      | undefined;
+    assertEquals(seen?.notes?.map((n) => n.key), ["console/*/*/name"]);
     await fader.close();
   } finally {
     await hub.stop();

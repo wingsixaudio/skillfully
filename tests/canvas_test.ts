@@ -441,6 +441,14 @@ Deno.test("a section of a board is described by the names the board gives it", a
     { value: "pre", title: "Before fader" },
     { value: "post", title: "After fader" },
   ]);
+  // A name can be set on a board that says its names can be, and is only read on one that does not.
+  assertEquals(
+    [
+      C.describe("console/section/dca/1/name", defs, has({ section: { name: true, rename: true } })).writable,
+      C.describe("console/section/dca/1/name", defs, has({ section: { name: true } })).writable,
+    ],
+    [true, false],
+  );
   // A fixed word between two things the board names keeps them apart.
   assertEquals(C.describe("console/input/3/to/main/st/on", defs, has({ to: {} })).which, "input 3, main st");
   assertEquals(

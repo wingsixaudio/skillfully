@@ -329,6 +329,10 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "writableWhen": {
+            "description": "For a value only some devices can set: the option that says this device can. A board whose names can be changed from outside says so, and the hub then lets a person, a rule or an agent set them. Without the option the value is read and not set. Leave writable out, or false, beside it.",
+            "type": "string"
           }
         },
         "allOf": [
