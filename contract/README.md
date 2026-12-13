@@ -104,6 +104,22 @@ else for it. The definition says only what the value is. What to do with a time 
 screen shows it in the time zone of whoever is looking, a countdown counts to it, a rule runs before or after
 it.
 
+A text value can be one of a few fixed words: `"choices"`, a list of each word it can be, with what a person
+is shown for it and what it means.
+
+```json
+"choices": [
+  { "value": "main", "title": "Main", "description": "A mix that goes to the room: what everyone hears." },
+  { "value": "group", "title": "Control group", "description": "Carries no sound and governs what is assigned to it." }
+]
+```
+
+This is how a definition says what kind of thing something is, in words every driver uses alike. A device's
+own name for a thing differs from maker to maker, and a screen, a rule or a skill cannot be built on reading
+names. The hub refuses a value that is not one of the words, whether it is set or reported. A word is
+lowercase, with hyphens. Keep the words few: add one when a device has something none of them fits, not when a
+maker has another name for one of them.
+
 ### Meters
 
 A meter is what a device is doing right now: how loud an input is, how hard a compressor is working. It never

@@ -124,6 +124,39 @@
               "date-time"
             ]
           },
+          "choices": {
+            "description": "For a text value that is one of a few fixed words: every word it can be, with what a person is shown for it and what it means. A definition uses this to say what kind of thing something is in words every driver uses alike, whatever its device calls the thing. The hub refuses a value that is not one of them, whether it is set or reported.",
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 32,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "value",
+                "title"
+              ],
+              "properties": {
+                "value": {
+                  "description": "The word itself, as it is held and set.",
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                  "maxLength": 40
+                },
+                "title": {
+                  "description": "What a person is shown in its place.",
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "description": {
+                  "description": "What it means, in a sentence.",
+                  "type": "string",
+                  "maxLength": 300
+                }
+              }
+            }
+          },
           "fields": {
             "description": "For a list: what every row holds. A row has each of these unless it is marked optional. A field a row carries that is not named here is left out by the hub, so a list cannot carry what its definition does not name.",
             "type": "array",

@@ -2,7 +2,7 @@
   "capability": "console",
   "version": 1,
   "title": "Soundboard",
-  "description": "A mixing console: inputs sent to buses at a level, and optionally panned. Inputs and buses count from 1. A board can also offer each input's mute, fader and preamp, a switch on each send, each bus's own name, mute and fader, its own settings under its own names, meters that say how loud each input and bus is right now, and its other sections, such as a main, a matrix or a DCA, under the names it has for them, each with a name, a mute, a fader and a meter where it has one.",
+  "description": "A mixing console: inputs sent to buses at a level, and optionally panned. Inputs and buses count from 1. A board can also offer each input's mute, fader and preamp, a switch on each send, each bus's name, mute and fader, meters for how loud each is right now, and its own settings under its own names. Its other sections, such as a main, a matrix or a DCA, are under the board's own names, each with what kind of thing it is in words every board shares. It can say which strips are stereo pairs.",
   "options": {
     "type": "object",
     "additionalProperties": false,
@@ -178,6 +178,16 @@
                 "minimum": 0
               }
             }
+          },
+          "linked": {
+            "description": "True when the board says which of its buses are tied together as a stereo pair.",
+            "type": "boolean",
+            "default": false
+          },
+          "width": {
+            "description": "True when the board says whether each bus is mono or stereo.",
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -238,8 +248,33 @@
                 "minimum": 0
               }
             }
+          },
+          "kind": {
+            "description": "True when the board says what kind of thing each of its other sections is, in the words every board uses alike: a main, a matrix, a control group and so on.",
+            "type": "boolean",
+            "default": false
+          },
+          "linked": {
+            "description": "True when the board says which of its other sections are tied together as a stereo pair.",
+            "type": "boolean",
+            "default": false
+          },
+          "width": {
+            "description": "True when the board says whether each of its other sections is mono or stereo.",
+            "type": "boolean",
+            "default": false
           }
         }
+      },
+      "linked": {
+        "description": "True when the board says which of its inputs are tied together as a stereo pair.",
+        "type": "boolean",
+        "default": false
+      },
+      "width": {
+        "description": "True when the board says whether each input is mono or stereo.",
+        "type": "boolean",
+        "default": false
       }
     }
   },
@@ -277,6 +312,47 @@
       "min": "fader.min",
       "max": "fader.max",
       "tolerance": 0.5
+    },
+    {
+      "key": "input/{input}/width",
+      "title": "Mono or stereo",
+      "description": "Whether the input is mono or stereo in itself. A board built this way has one strip for both sides. A board that makes stereo by tying two strips together says which with linked instead.",
+      "kind": "text",
+      "writable": false,
+      "when": "width",
+      "choices": [
+        {
+          "value": "mono",
+          "title": "Mono",
+          "description": "One signal, with one level and one meter."
+        },
+        {
+          "value": "stereo",
+          "title": "Stereo",
+          "description": "A left and a right side that are one strip, with one fader and one mute for both."
+        },
+        {
+          "value": "mid-side",
+          "title": "Mid-side",
+          "description": "Two sides that are one strip, carried as their sum and their difference rather than as left and right."
+        }
+      ],
+      "bounds": {
+        "input": "inputs"
+      }
+    },
+    {
+      "key": "input/{input}/linked",
+      "title": "Linked with",
+      "description": "The number of the input this one is tied to as a stereo pair, or 0 when it is tied to none. The board moves some of what the two have together, so the two are one thing with two sides.",
+      "kind": "number",
+      "writable": false,
+      "when": "linked",
+      "bounds": {
+        "input": "inputs"
+      },
+      "min": 0,
+      "max": "inputs"
     },
     {
       "key": "input/{input}/preamp/gain",
@@ -386,6 +462,47 @@
       "tolerance": 0.5
     },
     {
+      "key": "bus/{bus}/width",
+      "title": "Bus mono or stereo",
+      "description": "Whether the bus is mono or stereo in itself. A board built this way has one strip for both sides. A board that makes stereo by tying two strips together says which with linked instead.",
+      "kind": "text",
+      "writable": false,
+      "when": "bus.width",
+      "choices": [
+        {
+          "value": "mono",
+          "title": "Mono",
+          "description": "One signal, with one level and one meter."
+        },
+        {
+          "value": "stereo",
+          "title": "Stereo",
+          "description": "A left and a right side that are one strip, with one fader and one mute for both."
+        },
+        {
+          "value": "mid-side",
+          "title": "Mid-side",
+          "description": "Two sides that are one strip, carried as their sum and their difference rather than as left and right."
+        }
+      ],
+      "bounds": {
+        "bus": "buses"
+      }
+    },
+    {
+      "key": "bus/{bus}/linked",
+      "title": "Bus linked with",
+      "description": "The number of the bus this one is tied to as a stereo pair, or 0 when it is tied to none. The board moves some of what the two have together.",
+      "kind": "number",
+      "writable": false,
+      "when": "bus.linked",
+      "bounds": {
+        "bus": "buses"
+      },
+      "min": 0,
+      "max": "buses"
+    },
+    {
       "key": "bus/{bus}/own/{group}/{setting}",
       "title": "Board's own setting of a bus",
       "description": "A setting of a bus that the hub has no shared name for, such as its EQ. Named and grouped as the board names and groups it, with its value as text, written the board's way. The hub passes it on and does not say what it means.",
@@ -399,6 +516,50 @@
       "bounds": {
         "bus": "buses"
       }
+    },
+    {
+      "key": "section/{sort}/{which}/kind",
+      "title": "Section kind",
+      "description": "What kind of thing a section of the board is, in words every board uses alike whatever the board itself calls it. This is how to find a board's mains, or its control groups, without knowing its maker's names for them.",
+      "kind": "text",
+      "writable": false,
+      "when": "section.kind",
+      "names": [
+        "sort",
+        "which"
+      ],
+      "choices": [
+        {
+          "value": "main",
+          "title": "Main",
+          "description": "A mix that goes to the room or the audience: what everyone hears."
+        },
+        {
+          "value": "matrix",
+          "title": "Matrix",
+          "description": "A mix made from other mixes, for another place or purpose: a lobby, a recording, a delay speaker."
+        },
+        {
+          "value": "group",
+          "title": "Control group",
+          "description": "A group that carries no sound and governs the level and mute of everything assigned to it, such as a DCA or a VCA."
+        },
+        {
+          "value": "mute-group",
+          "title": "Mute group",
+          "description": "A group that carries no sound and mutes everything assigned to it at once."
+        },
+        {
+          "value": "effect",
+          "title": "Effect",
+          "description": "A processor that sound is sent to or through, such as a reverb or a delay."
+        },
+        {
+          "value": "other",
+          "title": "Other",
+          "description": "Anything else the board has."
+        }
+      ]
     },
     {
       "key": "section/{sort}/{which}/name",
@@ -439,6 +600,47 @@
       "min": "section.fader.min",
       "max": "section.fader.max",
       "tolerance": 0.5
+    },
+    {
+      "key": "section/{sort}/{which}/width",
+      "title": "Section mono or stereo",
+      "description": "Whether the section is mono or stereo in itself. A board built this way has one strip for both sides. A board that makes stereo by tying two strips together says which with linked instead.",
+      "kind": "text",
+      "writable": false,
+      "when": "section.width",
+      "choices": [
+        {
+          "value": "mono",
+          "title": "Mono",
+          "description": "One signal, with one level and one meter."
+        },
+        {
+          "value": "stereo",
+          "title": "Stereo",
+          "description": "A left and a right side that are one strip, with one fader and one mute for both."
+        },
+        {
+          "value": "mid-side",
+          "title": "Mid-side",
+          "description": "Two sides that are one strip, carried as their sum and their difference rather than as left and right."
+        }
+      ],
+      "names": [
+        "sort",
+        "which"
+      ]
+    },
+    {
+      "key": "section/{sort}/{which}/linked",
+      "title": "Section linked with",
+      "description": "Which other section of the same sort this one is tied to as a stereo pair, by the name the board gives it, or empty when it is tied to none. The board moves some of what the two have together.",
+      "kind": "text",
+      "writable": false,
+      "when": "section.linked",
+      "names": [
+        "sort",
+        "which"
+      ]
     },
     {
       "key": "section/{sort}/{which}/{group}/{setting}",

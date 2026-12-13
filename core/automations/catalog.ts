@@ -96,7 +96,11 @@ export class Catalog {
         what === "connected" ? "connected" : "status"
       }`;
     }
-    const options = hub && kind === "tag" && what === "choice" ? hubDevice.tag(name)?.options : undefined;
+    // What it can be, where that is a few fixed words: a tag that is a choice, or a value its kind of
+    // device says is one of a set.
+    const options = hub && kind === "tag" && what === "choice"
+      ? hubDevice.tag(name)?.options
+      : found.def.choices?.map((c) => c.value);
     const held = source.state.get(key);
     const now = Array.isArray(held) ? undefined : held;
     return {

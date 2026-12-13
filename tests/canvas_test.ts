@@ -424,6 +424,14 @@ Deno.test("a section of a board is described by the names the board gives it", a
   ]);
   const m = C.describe(main, defs, metered);
   assertEquals([m.meter, m.which, m.min, m.max, m.high, m.over], [true, "main st", -90, 0, -12, -3]);
+  // What kind of thing a section is: one of a few words, each with what a person is shown for it.
+  const kind = C.describe("console/section/main/st/kind", defs, board);
+  assertEquals([kind.kind, kind.writable, kind.choices.length, kind.choices[2]], [
+    "text",
+    false,
+    6,
+    { value: "group", title: "Control group" },
+  ]);
 });
 
 Deno.test("a key is described from the definitions a screen is handed, and a slider's travel follows", () => {

@@ -45,9 +45,13 @@ const OWN: Own = {
  * name, a mute and a fader of its own, as an input and a bus do: a main and a DCA have, and an effect has
  * not. A sort that is `metered` says how loud it is: a main does, and a DCA, which carries no sound, does not.
  */
-const SECTIONS: Record<string, { count: number; called?: string; metered?: boolean; own: Own }> = {
+const SECTIONS: Record<
+  string,
+  { count: number; kind: "main" | "group" | "effect"; called?: string; metered?: boolean; own: Own }
+> = {
   fx: {
     count: 4,
+    kind: "effect",
     own: {
       "model/name": {
         starts: "REVERB",
@@ -59,10 +63,11 @@ const SECTIONS: Record<string, { count: number; called?: string; metered?: boole
   },
   dca: {
     count: 2,
+    kind: "group",
     called: "DCA",
     own: { "strip/color": OWN["strip/color"] },
   },
-  main: { count: 1, called: "Main", metered: true, own: {} },
+  main: { count: 1, kind: "main", called: "Main", metered: true, own: {} },
 };
 
 for (let b = 1; b <= cap.buses; b++) {
@@ -77,6 +82,8 @@ for (const [sort, section] of Object.entries(SECTIONS)) {
     for (const [name, own] of Object.entries(section.own)) {
       board.set(`console/section/${sort}/${n}/${name}`, own.starts);
     }
+    // What kind of thing it is, in the words every board shares, whatever this one calls its sorts.
+    board.set(`console/section/${sort}/${n}/kind`, section.kind);
     if (section.called) {
       board.set(`console/section/${sort}/${n}/name`, `${section.called} ${n}`);
       board.set(`console/section/${sort}/${n}/mute`, false);

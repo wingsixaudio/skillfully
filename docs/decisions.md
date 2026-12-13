@@ -1392,6 +1392,26 @@ read. In the log a skill that is added, updated or removed is said to be a skill
 store, which need the same and more, since a screen has roles and permissions to decide; and telling a
 superuser, beside a skill, that their agent cannot use it yet and why.
 
+**A definition can say a value is one of a few fixed words, and a board says what kind of thing each of its
+sections is.** The contract was neutral about a board's shape: how many inputs, what ranges, which sections
+there are and what the board calls them. It had no way to say what a thing means. A main was known as a main
+only by its name, "main st" on one board and whatever the next maker writes on another. A model reading the
+name usually guesses right. A rule, a screen and a skill cannot be built on a guess, and the hub is meant for
+any board. So the contract's language gains one thing: a text value may have `choices`, the words it can be,
+each with what a person is shown for it and what it means. The hub refuses any other word, set or reported,
+and whatever lists a value says what it can be. With that, a section reports its `kind`: main, matrix, group,
+mute-group, effect or other. The board keeps its own names for its sorts, and the kind is what code goes by.
+The words are few on purpose. A kind is added when a board has something none of them fits, not when a maker
+has another name for one of them. A board also says which of its inputs, buses and sections are tied as a
+stereo pair (`linked`: the other one's number, or its name among sections), so that a screen or a rule can
+treat a pair as one thing on any board. A driver used to cope with pairs alone, and nothing else could know.
+Boards make stereo in two ways, and the contract has both: some tie two mono strips together, which is
+`linked`; others have strips that are stereo in themselves, which is `width` (mono, stereo or mid-side). A
+board says whichever is true of it. Not yet in the contract, and next: where a send is taken, before or after
+the fader; and what feeds what, which is whether an input goes to a main, what is in each control group, and
+what each matrix is fed from. Left as the board writes it, on purpose: EQ and dynamics, which a shared
+vocabulary across makers would be a large design of its own.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or
