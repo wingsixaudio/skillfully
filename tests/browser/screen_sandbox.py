@@ -1310,8 +1310,26 @@ async def main():
         await cv.locator("#done").click(); await cv.locator("#arrange").wait_for()
         after = on_disk("run-sheet")["pages"][0]["pieces"]
         check("Done keeps the canvas, as the same kind of file anyone could have written", [p["at"] for p in after if p.get("title") == "Band back"] == [[2, 6, 1, 2]] and any(p.get("key") == "console/input/3/bus/2/level" and p["type"] == "slider" for p in after) and len(after) == len(before["pages"][0]["pieces"]) + 1, json.dumps(after)[-400:])
-        await cv.locator("#board .slider", has_text="Send level").wait_for(timeout=8000)
+        made = next((p for p in after if p.get("key") == "console/input/3/bus/2/level"), {})
+        check("a slider put on a canvas is a whole strip: it takes the name, the label and the meter of the input it belongs to", [made.get(k) for k in ("title", "tint", "icon", "meter")] == [{"key": f"console/input/3/{k}"} for k in ("name", "color", "icon", "meter")], str(made))
+        strip = cv.locator("#board .slider.metered", has_text="Input 3")
+        await strip.wait_for(timeout=8000)
         check("and the canvas is in use again, with the new piece on it", not await cv.locator("#bar").is_visible() and await cv.locator("#board .cell").count() == 0)
+        # The strip: its name on the color of the input's label, over both the slider and the meter beside it.
+        await owner.wait_for_timeout(600)
+        laid = await strip.evaluate("""e => { const r = (q) => e.querySelector(q).getBoundingClientRect(); const n = r('.name'), t = r('.lanes > .track'), m = r('.meter.beside');
+          return [getComputedStyle(e.querySelector('.name')).backgroundColor, n.left <= t.left, n.right >= m.right, n.bottom <= t.top, m.left > t.right, e.querySelector('.meter.beside').classList.contains('live')]; }""")
+        check("its name is on the color of the input's label, across the top, over the slider and over a meter that stands beside it", laid == ["rgb(138, 143, 152)", True, True, True, True, True], str(laid))
+        check("a label with no picture on it shows none", await strip.locator(".pic").is_hidden())
+        put = """(e, pairs) => { for (const [k, v] of pairs) parent.postMessage({ type: "set", plugin: "sim-console", key: "console/input/3/" + k, value: v, ref: "strip-" + k + v }, "*"); }"""
+        await strip.evaluate(put, [["color", "2"], ["icon", "1"]]); await owner.wait_for_timeout(900)
+        look = await strip.evaluate("""e => { const n = e.querySelector('.name'), p = e.querySelector('.pic');
+          const probe = document.createElement('i'); probe.style.color = 'var(--on-accent)'; e.append(probe); const dark = getComputedStyle(probe).color; probe.remove();
+          return [getComputedStyle(n).backgroundColor, getComputedStyle(n).color === dark, p.hidden, (getComputedStyle(p).webkitMaskImage || getComputedStyle(p).maskImage).slice(0, 31), p.title]; }""")
+        check("when the label changes on the device the strip follows: its new color, ink that reads on it, and the picture its driver ships", look == ["rgb(229, 72, 77)", True, False, 'url("data:image/svg+xml;base64,', "Microphone"], str(look))
+        if shots: await owner.screenshot(path=f"{shots}/11b-canvas-strip.png")
+        await strip.evaluate(put, [["color", "1"], ["icon", "0"]]); await owner.wait_for_timeout(600)
+        check("and goes back when the label does", await strip.locator(".pic").is_hidden() and await strip.locator(".name").evaluate("e => getComputedStyle(e).backgroundColor") == "rgb(138, 143, 152)")
         # Cancel loses what was done, after asking once.
         await cv.locator("#arrange").click(); await cv.locator("#board .cell").first.wait_for()
         await cv.locator("#board .slot", has_text="Band back").click(); await cv.locator("#removePiece").click()

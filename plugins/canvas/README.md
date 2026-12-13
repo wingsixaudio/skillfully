@@ -108,22 +108,22 @@ pages and pieces, for a computer or a monitor:
 
 Every piece has `type` and `at`. A piece tied to a device has a `key`, and may name a `device`.
 
-| Type        | What it is                                                               | Its own words                                                    |
-| ----------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| `label`     | Words on the canvas                                                      | `text`, `size` (`small`, `normal`, `large`)                      |
-| `readout`   | A value, shown                                                           | `key`, `device`, `title`                                         |
-| `button`    | Triggers an action, or sets a value to one thing. With `steps`, several  | `key`, `device`, `title`, `value`, `lit`, `color`, `steps`       |
-| `toggle`    | A switch between two values                                              | `key`, `device`, `title`, `on`, `off`, `color`                   |
-| `slider`    | A value you drag. Taller than wide it stands up, otherwise it lies down  | `key`, `device`, `title`, `min`, `max`, `step`, `sends`, `shows` |
-| `stepper`   | A number with a button each side, down and up by a step                  | `key`, `device`, `title`, `min`, `max`, `step`, `sends`, `shows` |
-| `choice`    | One of a few, in a row, with the one in use lit                          | `key`, `device`, `title`, `options`, `sends`, `shows`, `color`   |
-| `meter`     | A number shown as a bar, for looking at. Taller than wide it stands up   | `key`, `device`, `title`, `min`, `max`, `color`                  |
-| `light`     | Lit while a value is one thing: on air, recording, live, muted           | `key`, `device`, `title`, `is`, `color`                          |
-| `goto`      | A button that goes to another page of this canvas                        | `page`, `title`, `color`                                         |
-| `countdown` | Counts down to a time of day or to a time a device holds, then counts up | `until`, `title`                                                 |
-| `list`      | A list a device holds, a row to a line, with one row marked              | `key`, `device`, `title`, `show`, `mark`                         |
-| `clock`     | The time                                                                 | `title`, `seconds`                                               |
-| `group`     | Pieces placed together, which can repeat                                 | `title`, `pieces`, `repeat`                                      |
+| Type        | What it is                                                               | Its own words                                                                             |
+| ----------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `label`     | Words on the canvas                                                      | `text`, `size` (`small`, `normal`, `large`)                                               |
+| `readout`   | A value, shown                                                           | `key`, `device`, `title`                                                                  |
+| `button`    | Triggers an action, or sets a value to one thing. With `steps`, several  | `key`, `device`, `title`, `value`, `lit`, `color`, `steps`                                |
+| `toggle`    | A switch between two values                                              | `key`, `device`, `title`, `on`, `off`, `color`                                            |
+| `slider`    | A value you drag. Taller than wide it stands up, otherwise it lies down  | `key`, `device`, `title`, `min`, `max`, `step`, `sends`, `shows`, `tint`, `icon`, `meter` |
+| `stepper`   | A number with a button each side, down and up by a step                  | `key`, `device`, `title`, `min`, `max`, `step`, `sends`, `shows`                          |
+| `choice`    | One of a few, in a row, with the one in use lit                          | `key`, `device`, `title`, `options`, `sends`, `shows`, `color`                            |
+| `meter`     | A number shown as a bar, for looking at. Taller than wide it stands up   | `key`, `device`, `title`, `min`, `max`, `color`, `tint`, `icon`                           |
+| `light`     | Lit while a value is one thing: on air, recording, live, muted           | `key`, `device`, `title`, `is`, `color`                                                   |
+| `goto`      | A button that goes to another page of this canvas                        | `page`, `title`, `color`                                                                  |
+| `countdown` | Counts down to a time of day or to a time a device holds, then counts up | `until`, `title`                                                                          |
+| `list`      | A list a device holds, a row to a line, with one row marked              | `key`, `device`, `title`, `show`, `mark`                                                  |
+| `clock`     | The time                                                                 | `title`, `seconds`                                                                        |
+| `group`     | Pieces placed together, which can repeat                                 | `title`, `pieces`, `repeat`                                                               |
 
 - **`key`** is a value or an action of a device, as the Controls screen lists them: the kind of device, a
   slash, then the value. `console/input/1/bus/2/level`, `switch/outlet/3/on`, `generic/ready/lamp_on`.
@@ -206,6 +206,27 @@ Every piece has `type` and `at`. A piece tied to a device has a `key`, and may n
   live when it is not. A device that does not say it has the meter shows "No meter". Where the device's kind
   says a reading is high, and where it is too much, the bar is colored from there up: a warning color, then
   the color for trouble. `color` sets the color below that.
+- A slider or a meter can be a **strip**, with the label the thing has on the device. **`tint`** is the value
+  that holds the color of its label and **`icon`** the value that holds the picture on it, such as
+  `console/input/3/color` and `console/input/3/icon`. The name is then written on that color, with that
+  picture beside it, across the whole top of the piece. What a color or a picture looks like is the device's
+  driver's to say: Canvas shows what the driver ships, and on a device whose driver says nothing the name is
+  plain. On a slider, **`meter`** names a meter to stand beside the track under the same label, such as
+  `console/input/3/meter`, so one piece is the fader and how loud the thing is. A meter the device does not
+  have, or that is not this person's to see, is simply not drawn.
+  ```json
+  {
+    "type": "slider",
+    "at": [1, 1, 3, 12],
+    "key": "console/input/3/fader",
+    "title": { "key": "console/input/3/name" },
+    "tint": { "key": "console/input/3/color" },
+    "icon": { "key": "console/input/3/icon" },
+    "meter": { "key": "console/input/3/meter" }
+  }
+  ```
+  A slider or a meter added on the page takes all of these by itself, from the nearest thing above its value
+  that has a name: a send's level takes its input's name, label and meter.
 - A **light** is lit while its value is `is` (`true` if left out). In `red` it is an on-air light. Taller than
   one row, the light is larger and its name is under it.
 - A **goto** button goes to the page named in `page`, as it is written in this canvas. It is how a canvas with
@@ -300,8 +321,9 @@ row of sources with the live one lit, camera presets, and a run sheet across thr
 
 ## What it cannot do yet
 
-- **Colors on a meter for how loud is too loud.** A meter is one color. Where the loud part starts is the
-  device's to say, and the hub's definition of a meter has no place for it yet.
+- **A label drawn the other way round.** Some boards can show a label as colored letters on a dark ground. A
+  strip shows the label's color either way.
+- **A label on other pieces.** Only a slider and a meter take `tint` and `icon`.
 - **A button that acts on press and again on release**, for moving a camera while it is held.
 - **Companion's own button feedback.** A button is lit from a reading, with `lit`.
 - **Giving a role one canvas and not another.** Reach is set by the abilities above, for the whole screen.

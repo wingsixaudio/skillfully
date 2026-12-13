@@ -447,6 +447,18 @@
                   "$ref": "#/$defs/device"
                 }
               }
+            },
+            "tint": {
+              "description": "The value that holds the color of this strip's label on the device, such as console/input/3/color. The name is then written on that color, as the device's driver says it looks. Left out, or on a device whose driver gives no colors, the name is plain.",
+              "$ref": "#/$defs/held"
+            },
+            "icon": {
+              "description": "The value that holds the picture on this strip's label on the device, such as console/input/3/icon. The picture its driver ships for it is shown beside the name. Left out, or on a device whose driver ships no pictures, there is none.",
+              "$ref": "#/$defs/held"
+            },
+            "meter": {
+              "description": "A meter to stand beside the slider, under the same name, such as console/input/3/meter: how loud the thing the slider moves is right now. Left out, there is none.",
+              "$ref": "#/$defs/held"
             }
           }
         },
@@ -485,6 +497,14 @@
             },
             "color": {
               "$ref": "#/$defs/color"
+            },
+            "tint": {
+              "description": "The value that holds the color of this strip's label on the device, such as console/input/3/color. The name is then written on that color, as the device's driver says it looks. Left out, or on a device whose driver gives no colors, the name is plain.",
+              "$ref": "#/$defs/held"
+            },
+            "icon": {
+              "description": "The value that holds the picture on this strip's label on the device, such as console/input/3/icon. The picture its driver ships for it is shown beside the name. Left out, or on a device whose driver ships no pictures, there is none.",
+              "$ref": "#/$defs/held"
             }
           }
         },
@@ -907,6 +927,22 @@
           }
         }
       ]
+    },
+    "held": {
+      "description": "One value of a device, named the way a piece's key is.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/key"
+        },
+        "device": {
+          "$ref": "#/$defs/device"
+        }
+      }
     }
   }
 }

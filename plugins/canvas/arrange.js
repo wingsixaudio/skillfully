@@ -288,17 +288,23 @@
             ? item.writable && item.kind !== "trigger"
             : kind === "slider" || kind === "stepper"
             ? item.writable && item.kind === "number"
+            // The color and the picture of a label: values whose words the driver gives a color, or a picture.
+            : kind === "tint"
+            ? C.looks(plugin, key).color
+            : kind === "icon"
+            ? C.looks(plugin, key).image
             : kind === "choice"
             ? item.writable
             // A list is rows, not one thing to show. It is offered to a list and to nothing else.
             : kind === "list"
             ? item.kind === "list"
             : item.kind !== "trigger" && item.kind !== "list";
-          if (fits) out.push({ ...item, plugin });
+          // A meter beside a slider is one of the device's own meters, listed below, and nothing else.
+          if (fits && kind !== "beside") out.push({ ...item, plugin });
         }
         // A device's meters are not among its values: they are listed from what the device says it has. Only
         // a meter can draw one.
-        if (kind === "meter") {
+        if (kind === "meter" || kind === "beside") {
           for (const key of C.meters(host.defs(), plugin)) {
             const info = C.describe(key, host.defs(), plugin);
             if (!info || !host.sees(key)) continue;
@@ -403,6 +409,25 @@
       fillList();
     }
 
+    /**
+     * What a new strip shows with the value it is tied to: the name of the thing that value belongs to, the
+     * color and picture of its label where the driver says what they look like, and for a slider its meter.
+     * So a fader put on a canvas is a strip, without anyone having to know those are values of their own.
+     */
+    function withIts(type, i) {
+      const held = host.values(i.plugin.id);
+      const meters = new Set(C.meters(host.defs(), i.plugin));
+      const found = C.beside(i.key, (k) => host.sees(k) && (held.has(k) || meters.has(k)));
+      if (!found) return {};
+      const ref = (key) => ({ key, ...named(i) });
+      return {
+        ...(found.name !== i.key ? { title: ref(found.name) } : {}),
+        ...(found.color && C.looks(i.plugin, found.color).color ? { tint: ref(found.color) } : {}),
+        ...(found.icon && C.looks(i.plugin, found.icon).image ? { icon: ref(found.icon) } : {}),
+        ...(type === "slider" && found.meter ? { meter: ref(found.meter) } : {}),
+      };
+    }
+
     function addPiece(type, into) {
       const columns = into
         ? (E.spot(session.doc, session.page, into).piece.at[2] ?? 1)
@@ -419,6 +444,7 @@
         put({
           key: i.key,
           ...named(i),
+          ...(type === "slider" || type === "meter" ? withIts(type, i) : {}),
           // A button on a value that is not an action has to say what it sets it to.
           ...(type === "button" && i.kind !== "trigger"
             ? { value: i.kind === "boolean" ? true : i.kind === "number" ? 0 : "" }
@@ -578,6 +604,28 @@
           ),
         ),
       );
+    }
+    /** One of the values a strip shows with its own: chosen from the device's, changed, or taken away. */
+    function shows(p, box, word, label, kind, title, id) {
+      const choose = el("button", {
+        type: "button",
+        className: "quiet",
+        id,
+        textContent: p[word] ? "Change" : "Choose",
+      });
+      choose.onclick = () => pick(kind, title, (i) => change((x) => (x[word] = { key: i.key, ...named(i) })));
+      const row = el(
+        "div",
+        { className: "with" },
+        el("code", { textContent: p[word] ? p[word].key : "None" }),
+        choose,
+      );
+      if (p[word]) {
+        const never = el("button", { type: "button", className: "quiet", textContent: "Clear" });
+        never.onclick = () => change((x) => delete x[word]);
+        row.append(never);
+      }
+      box.append(el("div", { className: "field" }, el("span", { textContent: label }), row));
     }
     const colors = (p) =>
       field(
@@ -813,6 +861,14 @@
         );
       }
       if (p.type === "meter") box.append(colors(p));
+      // A strip's label, as the device has it, and the meter that stands beside a slider.
+      if (p.type === "slider" || p.type === "meter") {
+        shows(p, box, "tint", "Label color", "tint", "Value that holds its label's color", "chooseTint");
+        shows(p, box, "icon", "Label icon", "icon", "Value that holds its label's icon", "chooseIcon");
+      }
+      if (p.type === "slider") {
+        shows(p, box, "meter", "Meter beside it", "beside", "Meter to show beside it", "chooseMeter");
+      }
       // What an action's option a piece sends, and the options of a choice, are written by the agent or in
       // the canvas's file. Here they are said, so nobody wonders where they went.
       if (p.sends || p.type === "choice" || p.type === "goto" || p.steps) {

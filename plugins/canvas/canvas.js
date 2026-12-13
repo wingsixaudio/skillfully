@@ -54,8 +54,8 @@
     readout: ["key", "device", "title"],
     button: ["key", "device", "title", "value", "lit", "color", "steps"],
     toggle: ["key", "device", "title", "on", "off", "color"],
-    slider: ["key", "device", "title", "min", "max", "step", "sends", "shows"],
-    meter: ["key", "device", "title", "min", "max", "color"],
+    slider: ["key", "device", "title", "min", "max", "step", "sends", "shows", "tint", "icon", "meter"],
+    meter: ["key", "device", "title", "min", "max", "color", "tint", "icon"],
     light: ["key", "device", "title", "is", "color"],
     choice: ["key", "device", "title", "options", "sends", "shows", "color"],
     stepper: ["key", "device", "title", "min", "max", "step", "sends", "shows"],
@@ -259,6 +259,25 @@
         if (!isObject(p.shows) || Object.keys(p.shows).some((k) => !["key", "device"].includes(k))) {
           out.push(`${where}: "shows" is { "key": ... }: the value that says what it is now`);
         } else key(p.shows.key, "its shows");
+      }
+    }
+    // What a strip shows beside its name, each a value of a device: the color of its label, the picture on
+    // it, and for a slider the meter that stands beside it.
+    for (
+      const [k, means] of [
+        ["tint", "the value that holds the color of its label, such as console/input/1/color"],
+        ["icon", "the value that holds the picture on its label, such as console/input/1/icon"],
+        ["meter", "the meter shown beside it, such as console/input/1/meter"],
+      ]
+    ) {
+      if (p[k] === undefined || !WORDS[p.type].includes(k)) continue;
+      if (!isObject(p[k]) || Object.keys(p[k]).some((w) => !["key", "device"].includes(w))) {
+        out.push(`${where}: "${k}" is { "key": ... }: ${means}`);
+        continue;
+      }
+      key(p[k].key, `its ${k}`);
+      if (p[k].device !== undefined && (typeof p[k].device !== "string" || !p[k].device)) {
+        out.push(`${where}: "${k}" names a device that is not text`);
       }
     }
     if (p.type === "light" && p.is !== undefined && !isScalar(p.is)) {
@@ -549,10 +568,10 @@
             key: fill(p.mark.key, scope, missing),
             ...(p.mark.device === undefined ? {} : { device: fill(p.mark.device, scope, missing) }),
           };
-        } else if (k === "shows") {
-          made.shows = {
-            key: fill(p.shows.key, scope, missing),
-            ...(p.shows.device === undefined ? {} : { device: fill(p.shows.device, scope, missing) }),
+        } else if (k === "shows" || k === "tint" || k === "icon" || k === "meter") {
+          made[k] = {
+            key: fill(p[k].key, scope, missing),
+            ...(p[k].device === undefined ? {} : { device: fill(p[k].device, scope, missing) }),
           };
         } else made[k] = p[k];
       }
@@ -849,6 +868,78 @@
   /** The step a slider moves in when its canvas does not say. */
   const stepFor = (r) => r.unit === "dB" ? 0.5 : r.max - r.min <= 2 ? 0.01 : 1;
 
+  // --- What a word a value holds looks like, as the device's driver says ---
+
+  const NOTE_TESTS = new WeakMap();
+  /** The driver's note for a value: the first whose name fits, a star being any run within one part. */
+  function noteFor(plugin, key) {
+    const notes = (plugin && plugin.notes) || [];
+    if (!notes.length) return undefined;
+    let tests = NOTE_TESTS.get(notes);
+    if (!tests) {
+      tests = notes.map((n) =>
+        new RegExp(
+          "^" + String(n.key).replace(/[.$+?^{}()|[\]\\-]/g, "\\$&").replaceAll("*", "[^/]*") + "$",
+        )
+      );
+      NOTE_TESTS.set(notes, tests);
+    }
+    const at = tests.findIndex((t) => t.test(key));
+    return at < 0 ? undefined : notes[at];
+  }
+  /**
+   * What the word a value holds is called and looks like, where its device's driver says: its title, its
+   * color as #rrggbb, and the path of a picture of it. Null when the driver says nothing of that word.
+   */
+  function look(plugin, key, value) {
+    const note = noteFor(plugin, key);
+    const choice = note && Array.isArray(note.choices) && typeof value === "string"
+      ? note.choices.find((c) => c && c.value === value)
+      : undefined;
+    if (!choice) return null;
+    return {
+      ...(typeof choice.title === "string" ? { title: choice.title } : {}),
+      ...(typeof choice.color === "string" && /^#[0-9a-f]{6}$/.test(choice.color)
+        ? { color: choice.color }
+        : {}),
+      ...(typeof choice.image === "string" ? { image: choice.image } : {}),
+    };
+  }
+  /** Whether the words a value can hold have colors, and whether they have pictures. */
+  function looks(plugin, key) {
+    const choices = (noteFor(plugin, key) || {}).choices || [];
+    return { color: choices.some((c) => c && c.color), image: choices.some((c) => c && c.image) };
+  }
+  /** What to write in on a color so that it reads: "dark" on a light color, "light" on a dark one. */
+  function inkOn(color) {
+    const n = parseInt(color.slice(1), 16);
+    const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((v) => {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    // Where black and white stand out equally from it.
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? "dark" : "light";
+  }
+  /**
+   * What a piece tied to a value can show with it. The thing a value belongs to is the nearest part of its
+   * name that has a name of its own: console/input/3 for console/input/3/bus/2/level. That thing's name, the
+   * color and picture of its label and its meter are each given where `has` says the device has one. Null
+   * when nothing above the value has a name.
+   */
+  function beside(key, has) {
+    const parts = key.split("/");
+    for (let n = parts.length - 1; n >= 2; n--) {
+      const base = parts.slice(0, n).join("/");
+      if (!has(base + "/name")) continue;
+      const out = { name: base + "/name" };
+      for (const k of ["color", "icon", "meter"]) {
+        if (base + "/" + k !== key && has(base + "/" + k)) out[k] = base + "/" + k;
+      }
+      return out;
+    }
+    return null;
+  }
+
   globalThis.SkillfullyCanvas = {
     TYPES,
     COLORS,
@@ -866,6 +957,10 @@
     deviceFor,
     describe,
     meters,
+    look,
+    looks,
+    inkOn,
+    beside,
     timeWords,
     timeInFull,
     lengthWords,
