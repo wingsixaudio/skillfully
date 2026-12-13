@@ -1478,8 +1478,11 @@ input, or what a meter reads now. So an input says its `source`, in the board's 
 patching a board from here is a larger thing than a value. And the agent can read a device's meters as they
 are at this moment. The hub keeps the newest reading of each meter in memory for that, and nothing of it is
 logged or kept past the next reading: the log says a meter was read and never what it read. A reading is one
-moment, and the tool says to read twice before calling something silent. Still outside what a driver shows:
-how a board's outputs are patched, its scenes, its monitor and talkback, and its effects.
+moment, and the tool says to read twice before calling something silent. A Team profile is put on other
+inputs, so it leaves out what says which input this is and not how it sounds: its name, what feeds it, and
+whether it is stereo or tied to another. The last of those had been getting into profiles since the X32 driver
+began to report it. Still outside what a driver shows: how a board's outputs are patched, its scenes, its
+monitor and talkback, and its effects.
 
 ## Open, and worth deciding before the next stage
 
