@@ -1376,6 +1376,22 @@ device is for a run with one in reach, and one that changes things is for a run 
 log says which skill was read and which version, never what it said. A skill is at most 20,000 bytes, handed
 over whole or not at all.
 
+**A skill is added from the store, and the store lists skills apart from devices.** A hub took only drivers
+from the store, so a skill could reach a team only inside a hub release. A package may now be a skill: one
+folder with its `plugin.json`, its `SKILL.md`, and at most other text. No runtime has to recognize it, since
+nothing in it runs, so it is read in the hub's own code, and anything in one that is not words is refused. A
+skill keeps the id and the name it came with: there is no second copy of a skill as there is of a device.
+Adding one asks a superuser to say who they are and nothing else, because a skill reaches nothing and is
+allowed nothing. Before that they are shown what it is for, what it needs, and every word the agent would be
+handed, as text. It is kept under the hub's data like an added device, is there for the agent's next question
+with nothing started again, and is replaced or removed from the same place. Where it came from is a record in
+the hub's database, and a skill with no such record came with the hub and stays. The store's list has its
+skills under a key of their own, `skills`, beside `modules`. A hub from before this reads only `modules`, so
+it is shown nothing it would then refuse. Whatever a list says a skill may reach is dropped when the list is
+read. In the log a skill that is added, updated or removed is said to be a skill. Not built: screens from the
+store, which need the same and more, since a screen has roles and permissions to decide; and telling a
+superuser, beside a skill, that their agent cannot use it yet and why.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

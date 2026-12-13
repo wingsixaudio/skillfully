@@ -59,6 +59,8 @@ export interface StoreModule {
 
 const LIST_MAX = 16 * 1024 * 1024;
 const LISTED_MAX = 20000;
+/** The most skills read from one list. */
+const SKILLS_MAX = 500;
 const PACKAGE_MAX = 64 * 1024 * 1024;
 const KEPT_MS = 5 * 60 * 1000;
 const GRANT =
@@ -200,6 +202,12 @@ export class Store {
   /** How long a list that was read is used before the store is asked again. */
   #keptMs = KEPT_MS;
   #list: StoreModule[] | undefined;
+  /**
+   * The skills the store lists, apart from its devices: a hub from before skills could be added reads only
+   * the devices, and is shown nothing it cannot use. Each is described as a device is, less what a skill
+   * has no use for.
+   */
+  #skills: StoreModule[] = [];
   #general: Advice[] = [];
   #readAt = 0;
   #reading: Promise<StoreModule[]> | undefined;
@@ -252,7 +260,13 @@ export class Store {
         );
       }
     }
-    let parsed: { format?: unknown; generated?: unknown; modules?: unknown; advise?: unknown };
+    let parsed: {
+      format?: unknown;
+      generated?: unknown;
+      modules?: unknown;
+      skills?: unknown;
+      advise?: unknown;
+    };
     try {
       parsed = JSON.parse(new TextDecoder().decode(bytes));
     } catch {
@@ -275,9 +289,26 @@ export class Store {
     this.#list = parsed.modules.slice(0, LISTED_MAX).map((m) => entry(m, this.signed)).filter((
       m,
     ): m is StoreModule => m !== null);
+    this.#skills = (Array.isArray(parsed.skills) ? parsed.skills : []).slice(0, SKILLS_MAX)
+      .map((m) => entry(m, this.signed)).filter((m): m is StoreModule => m !== null)
+      // A skill reaches nothing, so a list cannot allow one anything, whatever it says.
+      .map((m) => ({ ...m, network: [], settings: {}, advise: [] }));
     this.#general = advice(parsed.advise);
     this.#readAt = Date.now();
     return this.#list;
+  }
+
+  /** The skills the store lists. Read with the rest of the list, and as often. */
+  async skills(): Promise<StoreModule[]> {
+    await this.list();
+    return this.#skills;
+  }
+
+  /** What the store lists as the skill with this id, as far as this hub has heard. Never waits. */
+  listedSkill(id: string): StoreModule | undefined {
+    if (!this.#url) return undefined;
+    this.#refresh();
+    return this.#skills.find((m) => m.id === id);
   }
 
   /**
@@ -316,8 +347,11 @@ export class Store {
   }
 
   /** Download one package and check it is the one the list describes. Nothing in it is run. */
-  async download(id: string): Promise<{ module: StoreModule; bytes: Uint8Array }> {
-    const module = (await this.list()).find((m) => m.id === id);
+  async download(
+    id: string,
+    what: "device" | "skill" = "device",
+  ): Promise<{ module: StoreModule; bytes: Uint8Array }> {
+    const module = (what === "skill" ? await this.skills() : await this.list()).find((m) => m.id === id);
     if (!module) throw new Error("No longer in the store.");
     let bytes: Uint8Array;
     try {

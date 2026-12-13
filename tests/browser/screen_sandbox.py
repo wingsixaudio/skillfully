@@ -1395,10 +1395,41 @@ async def main():
         check("trusting can be turned on for an hour, and the page says when it ends", "Trusted for 1 hour" in await owner.locator("#configTrust").inner_text())
         if shots: await owner.screenshot(path=f"{shots}/9b-config-trusting.png", full_page=True)
 
-        # --- The agent: someone on the team who is not a person ---
-        secret_key = "sk-browser-test-key-123456"
+        # --- Skills: written ways of doing a job, which the agent is offered ---
         async def ok_dialog():
             await confirm(); await owner.click("#dlgOk"); await owner.wait_for_selector("#dlg:not([open])", state="attached")
+        await owner.goto(base + "/admin/hub"); await owner.wait_for_selector("#secSkills .skill")
+        came = owner.locator("#secSkills .skill[data-skill='explain-a-change']")
+        told = await came.inner_text()
+        check("Settings lists the skill that comes with the hub, what it is for and what it needs", "Explain a change" in told and "Use when someone asks why" in told and "Included with Skillfully" in told and "Requires: the log" in told, told)
+        check("and one that came with the hub has no Remove", await came.locator("button").count() == 0)
+        await owner.click("#skillAdd"); await owner.wait_for_selector("#skillShelf .skill[data-skill='before-a-service']")
+        check("Add skill lists what the store has, and nothing is chosen yet", "Before a service" in await owner.locator("#skillShelf").inner_text() and await owner.locator("#dlgOk").is_disabled())
+        await owner.click("#skillShelf .skill[data-skill='before-a-service'] button"); await owner.wait_for_selector("#skillRest:not([hidden]) details.skill-text")
+        shown = await owner.locator("#skillRest").inner_text()
+        check("choosing one shows what it is for, what it needs, and that it adds no access", "Use when asked whether everything is ready" in shown and "Requires: any device." in shown and "It adds no access" in shown and "Built by the store" in shown, shown)
+        await owner.click("#skillRest details.skill-text summary")
+        words = owner.locator("#skillRest details.skill-text pre")
+        check("and every word of it can be read first, as text", "Never change a value." in await words.inner_text() and await words.locator("*").count() == 0)
+        await ok_dialog()
+        added = owner.locator("#secSkills .skill[data-skill='before-a-service']")
+        await added.wait_for()
+        told = await added.inner_text()
+        check("added, it is listed as from the store, with a Remove", "Version 1.0.0" in told and "From the store" in told and await added.locator("button", has_text="Remove").count() == 1, told)
+        check("and the page says it was added", "Added Before a service." in await owner.locator("#skillsMsg").inner_text())
+        await owner.click("#skillAdd"); await owner.wait_for_selector("#skillShelf .skill[data-skill='before-a-service']")
+        again = owner.locator("#skillShelf .skill[data-skill='before-a-service'] button")
+        check("the store's list then says it is installed", await again.inner_text() == "Installed" and await again.is_disabled())
+        await owner.keyboard.press("Escape"); await owner.wait_for_selector("#dlg:not([open])", state="attached")
+        await added.locator("button", has_text="Remove").click(); await ok_dialog()
+        await owner.wait_for_function("() => !document.querySelector(\"#secSkills .skill[data-skill='before-a-service']\")")
+        check("removed, it is gone and the one that came with the hub is still there", await owner.locator("#secSkills .skill").count() == 1)
+        said = await (await owner_ctx.request.get(base + "/admin/api/log?kind=devices")).json()
+        titles = [x["title"] + ": " + x.get("about", "") for x in said["lines"] if x["title"].startswith("Skill ")]
+        check("and both are in the log as what they were", titles[:2] == ["Skill removed: Before a service", "Skill added: Before a service"], str(titles))
+
+        # --- The agent: someone on the team who is not a person ---
+        secret_key = "sk-browser-test-key-123456"
         await owner.goto(base + "/admin/hub"); await owner.wait_for_selector("#agentMake")
         check("the Hub place says what an agent is before there is one", "team member backed by a language model" in await owner.locator("#secAgent").inner_text())
         await owner.click("#agentMake"); await owner.fill("#agentName", "Robin"); await ok_dialog()

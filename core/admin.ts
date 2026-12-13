@@ -6,7 +6,10 @@
 
 import type { Value } from "../contract/types.ts";
 import type { Accounts, Person } from "./accounts.ts";
-import { OWN } from "./access.ts";
+import * as fs from "node:fs/promises";
+import { AGENT, ANY, DOCUMENTS, OWN } from "./access.ts";
+import { parts as skillParts, SKILL_MAX } from "./agent_skills.ts";
+import type { Skills } from "./skills.ts";
 import type { AboutAgent, Agent } from "./agent.ts";
 import type { Engine } from "./engine.ts";
 import type { Updates } from "./update.ts";
@@ -78,6 +81,8 @@ export interface AdminDeps {
   rules: RuleStore;
   screens: Screens;
   store: Store;
+  /** The skills this hub keeps, and how one is added and taken away. */
+  skills: Skills;
   /** Whether any plugin, of any kind, already has this id. */
   taken: (id: string) => boolean;
   /** The colors the hub can be shown in. */
@@ -101,6 +106,7 @@ export function adminApi(deps: AdminDeps) {
     log,
     rules,
     screens,
+    skills,
     store,
     themes,
     updates,
@@ -230,8 +236,69 @@ export function adminApi(deps: AdminDeps) {
   });
 
   /** Everything the admin page shows. */
+  const clip = (v: unknown, long: number) => String(v ?? "").slice(0, long);
+  /** What a skill says it needs, in words: the hub's log, a kind of device by its own title, making changes. */
+  const needsOf = (uses: Record<string, string> | undefined): string[] => {
+    const out: string[] = [];
+    for (const [name, access] of Object.entries(uses ?? {})) {
+      const what = name === "log"
+        ? "the log"
+        : name === DOCUMENTS
+        ? "screens' saved documents"
+        : name === ANY
+        ? "any device"
+        : name === AGENT
+        ? ""
+        : (deps.capabilities.get(name)?.def.title ?? name).toLowerCase();
+      if (what) out.push(access === "write" ? `${what} (can ask for changes)` : what);
+    }
+    return out;
+  };
+  /** The store's other version of a skill this hub added from it, when it has one. */
+  const newerSkill = (id: string) => {
+    const origin = skills.origin(id);
+    const listed = origin?.store ? store.listedSkill(origin.store.id) : undefined;
+    if (!listed || !origin?.store) return undefined;
+    const other = listed.source.commit !== origin.store.commit;
+    return other || listed.recipe > (origin.store.recipe ?? 0) ? { listed, origin } : undefined;
+  };
+  /** Every skill this hub keeps, as the page sets them out. What a skill says of itself is shown as text. */
+  const skillsKept = async () => {
+    const out = [];
+    for (const s of [...skills.all.values()].sort((a, b) => a.manifest.name.localeCompare(b.manifest.name))) {
+      const origin = skills.origin(s.manifest.id);
+      const text = await fs.readFile(`${s.dir}/SKILL.md`, "utf8").then(skillParts, () => null);
+      const other = newerSkill(s.manifest.id);
+      out.push({
+        id: s.manifest.id,
+        name: clip(s.manifest.name, 80),
+        // What it is for, in the words its SKILL.md opens with: the same words the agent picks it by.
+        about: clip(text?.description ?? s.manifest.description ?? "", 500),
+        version: s.manifest.version,
+        needs: needsOf(s.manifest.uses),
+        from: origin ? (origin.store ? "store" : "file") : "hub",
+        ...(origin?.store ? { source: origin.store.repo, license: origin.store.license } : {}),
+        ...(other ? { update: { version: other.listed.version } } : {}),
+      });
+    }
+    return out;
+  };
+  /** A skill the store lists, as the page sets it out before it is added. */
+  const skillFromStore = (m: StoreModule) => ({
+    id: m.id,
+    name: m.name,
+    description: m.description,
+    version: m.version,
+    license: m.license,
+    source: m.source.repo,
+    here: skills.all.has(m.id),
+    signed: store.signed,
+  });
+
   async function overview(me: Person, session: string) {
     return {
+      // The skills the hub keeps for its agent, and whether more can be added here.
+      skills: { kept: await skillsKept(), canAdd: skills.canAdd, store: store.on },
       // How much the files in the config folder propose. The Hub place shows what.
       config: await config.counts(),
       ok: true,
@@ -487,6 +554,25 @@ export function adminApi(deps: AdminDeps) {
     }
   }
 
+  /** A package that is a skill, read and not yet kept: what it is, what it needs, and what it says to do. */
+  const skillLooked = (pkg: Package, from?: StoreModule) => {
+    const text = skillParts(
+      new TextDecoder().decode(pkg.files.find((f) => f.path === "SKILL.md")?.data ?? new Uint8Array()),
+    );
+    return {
+      ok: true,
+      kind: "skill",
+      upload: pkg.sha256,
+      module: pkg.about,
+      about: clip(text?.description ?? pkg.about.description, 500),
+      needs: needsOf(pkg.manifest.uses as Record<string, string> | undefined),
+      here: skills.all.has(pkg.about.id),
+      // The whole of what the agent would be handed, so it can be read before it is kept.
+      text: clip(text?.body.trim() ?? "", SKILL_MAX),
+      ...(from ? { store: skillFromStore(from) } : {}),
+    };
+  };
+
   /** Check a package file a superuser chose. Nothing is added by this. */
   async function inspect(req: Request, me: Person): Promise<Response> {
     if (!devices.canAdd) return refuse(400, NO_PLACE);
@@ -495,6 +581,7 @@ export function adminApi(deps: AdminDeps) {
     try {
       const pkg = await readPackage(bytes);
       looking.set(me.id, { pkg, at: Date.now() });
+      if (pkg.kind === "skill") return json(skillLooked(pkg));
       return json({
         ok: true,
         upload: pkg.sha256,
@@ -931,16 +1018,65 @@ export function adminApi(deps: AdminDeps) {
           return refuse(400, sentence(err));
         }
       }
+      case "skill/remove": {
+        if (!skills.all.has(id)) return refuse(404, "No such skill.");
+        if (!skills.origin(id)) {
+          return refuse(400, "This skill is included with Skillfully and cannot be removed.");
+        }
+        const no = await sure();
+        if (no) return no;
+        try {
+          await skills.remove(id, who);
+          return json({ ok: true });
+        } catch (err) {
+          return refuse(400, sentence(err));
+        }
+      }
+      case "skill/update": {
+        // Replace a skill from the store with the version the store lists now.
+        if (!skills.all.has(id)) return refuse(404, "No such skill.");
+        if (!skills.origin(id)?.store) return refuse(400, "This skill was not installed from the store.");
+        try {
+          store.forget();
+          await store.list();
+        } catch (err) {
+          return refuse(400, sentence(err));
+        }
+        const other = newerSkill(id);
+        if (!other) return refuse(400, "Already up to date.");
+        const no = await sure();
+        if (no) return no;
+        try {
+          const got = await store.download(other.listed.id, "skill");
+          const pkg = await readPackage(got.bytes);
+          if (pkg.kind !== "skill" || pkg.about.id !== id) {
+            throw new Error("what the store lists under that name is no longer the same skill");
+          }
+          const skill = await skills.update(
+            id,
+            pkg,
+            { ...storeOrigin(got.module, pkg), added: other.origin.added },
+            who,
+          );
+          return json({ ok: true, id, version: skill.manifest.version });
+        } catch (err) {
+          return refuse(400, sentence(err));
+        }
+      }
       case "store/fetch": {
         // Download one package from the store and check it against the list. Nothing is added by this.
         if (!devices.canAdd) return refuse(400, NO_PLACE);
         try {
-          const got = await store.download(id);
+          const got = await store.download(id, b.skill === true ? "skill" : "device");
           const pkg = await readPackage(got.bytes);
           if (pkg.about.id !== got.module.id) {
             throw new Error("the package is not the module the store lists");
           }
+          if ((pkg.kind === "skill") !== (b.skill === true)) {
+            throw new Error("the package is not the kind of thing the store lists it as");
+          }
           looking.set(me.id, { pkg, at: Date.now(), from: got.module });
+          if (pkg.kind === "skill") return json(skillLooked(pkg, got.module));
           return json({
             ok: true,
             upload: pkg.sha256,
@@ -956,6 +1092,26 @@ export function adminApi(deps: AdminDeps) {
         const up = looking.get(me.id);
         if (!up || up.pkg.sha256 !== b.upload || Date.now() - up.at > UPLOAD_KEPT_MS) {
           return refuse(400, "Upload expired. Select the package again.");
+        }
+        if (up.pkg.kind === "skill") {
+          // A skill is kept or it is not: it reaches nothing, so there is nothing to choose for it.
+          const no = await sure();
+          if (no) return no;
+          try {
+            const about = up.pkg.about;
+            const added = new Date().toISOString();
+            const origin: Origin = up.from ? { ...storeOrigin(up.from, up.pkg), added } : {
+              from: "file",
+              package: { id: about.id, name: about.name, version: about.version },
+              sha256: up.pkg.sha256,
+              added,
+            };
+            const skill = await skills.add(up.pkg, origin, deps.taken, who);
+            looking.delete(me.id);
+            return json({ ok: true, kind: "skill", id: skill.manifest.id, name: skill.manifest.name });
+          } catch (err) {
+            return refuse(400, sentence(err));
+          }
         }
         // Unless told otherwise a device starts with no access to the network and asks as it goes.
         const reach = String(b.reach ?? "ask").trim();
@@ -1040,6 +1196,18 @@ export function adminApi(deps: AdminDeps) {
     if (req.method === "GET") {
       if (path === "store") {
         return await shelf(new URL(req.url).searchParams);
+      }
+      if (path === "store/skills") {
+        // The skills the store lists. Few enough to send whole.
+        if (!store.on) return json({ ok: true, on: false, skills: [] });
+        try {
+          const listed = await store.skills();
+          return json({ ok: true, on: true, signed: store.signed, skills: listed.map(skillFromStore) }, 200, {
+            "cache-control": "no-store",
+          });
+        } catch (err) {
+          return json({ ok: true, on: true, signed: store.signed, skills: [], message: sentence(err) });
+        }
       }
       if (path === "all") return json(await overview(me, session), 200, { "cache-control": "no-store" });
       if (path === "log") {

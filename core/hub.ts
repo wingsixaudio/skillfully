@@ -35,6 +35,7 @@ import { PluginGateway } from "./process.ts";
 import { serve } from "./serve.ts";
 import { Registry } from "./registry.ts";
 import { type Screen, Screens } from "./screens.ts";
+import { Skills } from "./skills.ts";
 import { bringToShape } from "./shape.ts";
 import { Agent } from "./agent.ts";
 import { Engine, type EngineTuning } from "./engine.ts";
@@ -118,6 +119,8 @@ export interface Hub {
   hosts: Map<string, PluginHost>;
   screens: Map<string, Screen>;
   skills: Map<string, { manifest: SkillManifest; dir: string }>;
+  /** The same skills, with how one is added, replaced and taken away. */
+  skillsKept: Skills;
   stop(): Promise<void>;
 }
 
@@ -136,7 +139,9 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
   const approvals = new Approvals(db, log);
   const capabilities = await Capabilities.load(opts.capabilitiesDir ?? CAPABILITIES_DIR);
   const gateway = await PluginGateway.open();
-  const skills = new Map<string, { manifest: SkillManifest; dir: string }>();
+  // The skills: the ones in the plugin folders the hub is started with, and where a superuser adds more.
+  const skillsKept = new Skills({ db, capabilities, log, dataDir: opts.dataDir?.replace(/[\\/]$/, "") });
+  const skills = skillsKept.all;
 
   if (shaped.from !== shaped.to) {
     log.append({ type: "skillfully.hub.data", source: "core", data: { from: shaped.from, to: shaped.to } });
@@ -297,6 +302,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
     hubDevice,
     rules,
     screens,
+    skills: skillsKept,
     store,
     taken,
     themes,
@@ -574,6 +580,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
     hosts,
     screens: screens.all,
     skills,
+    skillsKept,
     async stop() {
       automations.stop();
       meterHistory.stop();

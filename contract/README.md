@@ -390,6 +390,10 @@ The folder holds a `SKILL.md` in the Agent Skills format, opening with a `name` 
 longer than 20,000 bytes. The hub checks that and lists the skill in its catalog. It runs nothing from the
 folder.
 
+A hub keeps the skills it came with and any a superuser added from the store or from a package file. A package
+is the skill's folder as one `.tgz`: `plugin.json`, `SKILL.md`, and at most other `.md` and `.txt` files and a
+`LICENSE`. A skill reaches nothing and is allowed nothing, so adding one asks only whether to keep it.
+
 The hub's agent is offered a skill in a run that can already do what `uses` says the skill needs, and reads
 its `SKILL.md` whole when it picks it. A skill is words: it adds no tool, and nothing in it can let the agent
 see or change what it otherwise could not.

@@ -260,7 +260,10 @@ function detailOf(type: string, d: Record<string, unknown>, device: string): str
 /** One entry in words. */
 export function lineOf(e: LogEntry, names: LogNames): LogLine {
   const type = e.type.replace(/^skillfully\./, "");
-  const { title, problem } = titleOf(type);
+  const said = titleOf(type);
+  // A skill is added, replaced and removed as a device is, and is said to be what it is.
+  const skill = e.data.kind === "skill" ? /^plugin\.(added|updated|removed)$/.exec(type)?.[1] : undefined;
+  const title = skill ? `Skill ${skill}` : said.title, problem = said.problem;
   const subject = e.subject ?? "";
   const colon = subject.indexOf(":");
   const head = colon > 0 ? subject.slice(0, colon) : subject;
@@ -274,7 +277,8 @@ export function lineOf(e: LogEntry, names: LogNames): LogLine {
     // A change at the device is written against the device. Where it was one value, that value is what it is about.
     const one = type === "state.changed" ? oneChange(e.data) : undefined;
     about = one ? names.value({ device: head, key: one.key }) : deviceName;
-  } else if (subject) about = names.person(subject) ?? names.screen(subject) ?? subject;
+  } else if (skill) about = text(e.data.name) ?? subject;
+  else if (subject) about = names.person(subject) ?? names.screen(subject) ?? subject;
 
   let by: string | undefined;
   const actor = e.actor ?? "";

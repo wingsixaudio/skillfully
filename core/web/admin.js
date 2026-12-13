@@ -206,6 +206,7 @@ async function load(onTimer) {
   agents = r.agents || [];
   drawAgent(agents.find((a) => a.person.id === agentShown) || r.agent);
   drawVersion(r.version);
+  drawSkills(r.skills);
   proposed = r.config || proposed;
   unlockedUntil = r.unlocked ? Date.now() + r.unlocked * 1000 : 0;
   drawLock();
@@ -1588,6 +1589,223 @@ async function waitForVersion(was) {
   say("versionMsg", "The hub did not restart. Check the Skillfully app on the hub computer.", "bad");
 }
 
+// --- Skills: what the agent knows how to do ---
+// Each skill the hub keeps: what it is for, in the words the agent picks it by, where it came from and what
+// it needs. One that was added can be replaced by the store's newer one, or removed.
+function drawSkills(s) {
+  const box = $("skills");
+  if (!box || !s) return;
+  box.innerHTML = "";
+  $("skillAdd").hidden = !s.canAdd;
+  if (!s.kept.length) box.append(el("p", { className: "dim", textContent: "No skills." }));
+  for (const k of s.kept) {
+    const from = k.from === "hub"
+      ? "Included with Skillfully"
+      : k.from === "store"
+      ? "From the store"
+      : "From a file";
+    const buttons = [];
+    if (k.update) {
+      const up = el("button", {
+        className: "small",
+        type: "button",
+        textContent: "Update to " + k.update.version,
+      });
+      up.onclick = () =>
+        ask("Update " + k.name, (x) => {
+          x.append(
+            el("p", {
+              className: "dim",
+              textContent: "Replaces version " + k.version + " with " + k.update.version +
+                " from the store. The agent uses the new one from its next question.",
+            }),
+          );
+          confirmField(x);
+        }, () =>
+          sureCall("/admin/api/skill/update", { id: k.id }), "Update");
+      buttons.push(up);
+    }
+    if (k.from !== "hub") {
+      const rm = el("button", { className: "small quiet", type: "button", textContent: "Remove" });
+      rm.onclick = () =>
+        ask("Remove " + k.name, (x) => {
+          x.append(
+            el("p", {
+              className: "dim",
+              textContent: "The agent no longer has this skill. Nothing else changes.",
+            }),
+          );
+          confirmField(x);
+        }, () =>
+          sureCall("/admin/api/skill/remove", { id: k.id }), "Remove");
+      buttons.push(rm);
+    }
+    const item = el(
+      "div",
+      { className: "item skill" },
+      el("h3", { textContent: k.name }),
+      el("p", { className: "dim", textContent: k.about }),
+      el("p", {
+        className: "help",
+        textContent: [
+          "Version " + k.version,
+          from,
+          ...(k.needs.length ? ["Requires: " + k.needs.join(", ")] : []),
+        ].join(" · "),
+      }),
+      ...(buttons.length ? [el("div", { className: "row", style: "margin-top:8px" }, ...buttons)] : []),
+    );
+    item.dataset.skill = k.id;
+    box.append(item);
+  }
+}
+// Adding a skill: choose one the store lists, or a package file. Either way what it is, what it needs and
+// every word of it are shown before it is kept.
+$("skillAdd").onclick = () => {
+  let seen = null;
+  ask("Add skill", (x) => {
+    $("dlgOk").disabled = true;
+    const pick = el("div", { id: "skillPick" });
+    const rest = el("div", { id: "skillRest", hidden: true });
+    x.append(pick, rest);
+    const chosen = (r) => {
+      if (r.kind !== "skill") {
+        return say("dlgMsg", "Not a skill: this package is a device. Add it under Devices.", "bad");
+      }
+      if (r.here) return say("dlgMsg", "Already installed: " + r.module.name + ".", "bad");
+      seen = r;
+      say("dlgMsg", "");
+      pick.hidden = true;
+      rest.innerHTML = "";
+      rest.append(
+        el("h3", { textContent: r.module.name, style: "font-size:16px;margin:0" }),
+        el("p", { className: "dim", textContent: r.about }),
+      );
+      const facts = el("ul", { className: "facts" });
+      facts.append(
+        el("li", {
+          textContent: "Version " + r.module.version + (r.module.license ? " · " + r.module.license : ""),
+        }),
+      );
+      facts.append(
+        el("li", {
+          textContent: r.needs.length ? "Requires: " + r.needs.join(", ") + "." : "Requires nothing.",
+        }),
+      );
+      facts.append(
+        el("li", {
+          textContent:
+            "Instructions only. It adds no access: the agent still sees and changes only what its roles and the person asking allow.",
+        }),
+      );
+      if (r.store) {
+        const src = el("a", {
+          href: r.store.source,
+          target: "_blank",
+          rel: "noopener noreferrer",
+          textContent: "source",
+        });
+        facts.append(el("li", {}, "Built by the store from its ", src, "."));
+        if (!r.store.signed) facts.append(el("li", { textContent: "The store list is not signed." }));
+      } else facts.append(el("li", { textContent: "From a file. Not reviewed." }));
+      rest.append(facts);
+      // Every word the agent would be handed, as text and never as a page.
+      const read = el(
+        "details",
+        { className: "skill-text" },
+        el("summary", { textContent: "Read the skill" }),
+      );
+      read.append(el("pre", { textContent: r.text }));
+      rest.append(read);
+      confirmField(rest);
+      const back = el("button", {
+        type: "button",
+        className: "small quiet",
+        textContent: "Back",
+        style: "margin-top:12px",
+      });
+      back.onclick = () => {
+        seen = null;
+        rest.hidden = true;
+        pick.hidden = false;
+        $("dlgOk").disabled = true;
+        say("dlgMsg", "");
+      };
+      rest.append(back);
+      rest.hidden = false;
+      $("dlgOk").disabled = false;
+    };
+    // From the store.
+    const shelf = el("div", { id: "skillShelf" }, el("p", { className: "dim", textContent: "Loading…" }));
+    pick.append(shelf);
+    call("/admin/api/store/skills").then((r) => {
+      shelf.innerHTML = "";
+      if (!r.ok || !r.on) return;
+      if (r.message) shelf.append(el("p", { className: "msg bad", textContent: r.message }));
+      else if (!r.skills.length) {
+        shelf.append(el("p", { className: "dim", textContent: "The store lists no skills yet." }));
+      }
+      for (const k of r.skills) {
+        const go = el("button", {
+          className: "small quiet",
+          type: "button",
+          textContent: k.here ? "Installed" : "View",
+          disabled: k.here,
+        });
+        go.onclick = async () => {
+          say("dlgMsg", "Downloading and verifying…");
+          const got = await call("/admin/api/store/fetch", { id: k.id, skill: true });
+          if (!got.ok) return say("dlgMsg", got.message, "bad");
+          chosen(got);
+        };
+        const item = el(
+          "div",
+          { className: "item skill" },
+          el("h3", { textContent: k.name }),
+          el("p", { className: "dim", textContent: k.description }),
+          el("p", {
+            className: "help",
+            textContent: "Version " + k.version + (k.license ? " · " + k.license : ""),
+          }),
+          el("div", { className: "row", style: "margin-top:8px" }, go),
+        );
+        item.dataset.skill = k.id;
+        shelf.append(item);
+      }
+    });
+    // From a file.
+    pick.append(el("h3", { textContent: "Install from file", style: "font-size:15px;margin:18px 0 0" }));
+    pick.append(
+      el("p", { className: "help", textContent: "Select a skill package (.tgz) that is not in the store." }),
+    );
+    const file = input(pick, "skillPkg", "Skill package", {
+      type: "file",
+      accept: ".tgz,.tar.gz,application/gzip",
+    });
+    file.onchange = async () => {
+      if (!file.files[0]) return;
+      say("dlgMsg", "Verifying package…");
+      let r;
+      try {
+        r = await (await fetch("/admin/api/module/inspect", {
+          method: "POST",
+          headers: { "content-type": "application/gzip" },
+          body: file.files[0],
+        })).json();
+      } catch {
+        r = { ok: false, message: "Could not read the file." };
+      }
+      if (!r.ok) return say("dlgMsg", r.message, "bad");
+      chosen(r);
+    };
+  }, async () => {
+    if (!seen) return { ok: false, message: "Select a skill first." };
+    const r = await sureCall("/admin/api/module/add", { upload: seen.upload });
+    if (r.ok) say("skillsMsg", "Added " + r.name + ".", "ok");
+    return r;
+  }, "Add skill");
+};
+
 // Asking the agent something. It stays put while the rest of the card is drawn again, so a question
 // being typed and an answer being read are not swept away.
 $("agentAsk").onsubmit = async (e) => {
@@ -2942,6 +3160,13 @@ function openAdd(storeId) {
 
     // Whatever was chosen, from the store or from a file: say what it is, then ask the same few things.
     const chosen = (r) => {
+      if (r.kind === "skill") {
+        return say(
+          "dlgMsg",
+          "Not a device: this package is a skill. Add it under Settings, in Skills.",
+          "bad",
+        );
+      }
       say("dlgMsg", "");
       seen = r;
       pick.hidden = true;
