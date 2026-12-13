@@ -118,11 +118,18 @@ jobs:
         env:
           HUB_SIGNING_KEY: ${{ secrets.HUB_SIGNING_KEY }}
         run: |
-          if deno run --allow-read=dist,core --allow-write=dist --allow-env=HUB_SIGNING_KEY tools/sign_release.ts; then
+          # 0: signed, and a hub would accept it. 3: there is no key yet. Anything else is a key that is
+          # wrong, and that stops here, loudly, and publishes nothing.
+          code=0
+          deno run --allow-read=dist,core --allow-write=dist --allow-env=HUB_SIGNING_KEY tools/sign_release.ts || code=$?
+          if [ "$code" = 0 ]; then
             echo "signed=true" >> "$GITHUB_OUTPUT"
-          else
+          elif [ "$code" = 3 ]; then
             echo "::notice::No signing key yet, so version ${{ needs.pack.outputs.number }} was packed and checked but not published. See tools/new_key.ts."
             echo "signed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Version ${{ needs.pack.outputs.number }} was not signed, because the signing key is wrong. Nothing was published."
+            exit 1
           fi
       - name: Publish it
         if: steps.sign.outputs.signed == 'true'

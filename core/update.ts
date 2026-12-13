@@ -27,7 +27,7 @@ import { verify } from "./signing.ts";
  * private half is a secret of the repository's release step and exists nowhere else. With no key here,
  * a hub can be told nothing about updates and offers none.
  */
-export const HUB_KEYS: string[] = [];
+export const HUB_KEYS: string[] = ["0qgacHU9Qnsz0L3c/dgZuJIMeaT+y4xvhNCxJJWErtQ="];
 /** Where the newest version's note is published. */
 export const UPDATES_URL = "https://github.com/wingsixaudio/skillfully/releases/latest/download";
 /** A pack is only ever fetched from here, whatever a note says. */
