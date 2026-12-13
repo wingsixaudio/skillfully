@@ -41,7 +41,7 @@ async function skillIn(
 
 /** A hub with a board, three skills, an agent that sees the board, and a pretend model. */
 async function withSkills(reply: (sent: Sent, nth: number) => Reply | Promise<Reply>) {
-  const root = await fs.mkdtemp(`${await fs.realpath(Deno.env.get("TMPDIR") ?? "/tmp")}/skills-`);
+  const root = await Deno.makeTempDir({ prefix: "skillfully-skills-" });
   const setting = await skillIn(root, "set-levels", { console: "write" });
   const planning = await skillIn(root, "read-the-plan", { plan: "read" });
   const model = pretendModel(reply);
@@ -67,7 +67,7 @@ async function withSkills(reply: (sent: Sent, nth: number) => Reply | Promise<Re
     async done() {
       await hub.stop();
       await model.stop();
-      await fs.rm(root, { recursive: true });
+      await fs.rm(root, { recursive: true }).catch(() => {});
     },
   };
 }
@@ -185,7 +185,7 @@ Deno.test("a skill opens with its name and what it is for, and is short enough t
     assertEquals(parts(not), null, not);
   }
   const caps = await Capabilities.load(CAPABILITIES_DIR);
-  const root = await fs.mkdtemp(`${await fs.realpath(Deno.env.get("TMPDIR") ?? "/tmp")}/skills-`);
+  const root = await Deno.makeTempDir({ prefix: "skillfully-skills-" });
   try {
     const fine = await skillIn(root, "fine", {}, "x".repeat(SKILL_MAX - 200));
     assertEquals((await inspectPlugin(fine, caps)).manifest.kind, "skill");
@@ -193,6 +193,6 @@ Deno.test("a skill opens with its name and what it is for, and is short enough t
     const said = await inspectPlugin(long, caps).then(() => "", (e) => String(e.message));
     assert(/SKILL\.md is \d+ bytes, and a skill can be 20000 at most/.test(said), said);
   } finally {
-    await fs.rm(root, { recursive: true });
+    await fs.rm(root, { recursive: true }).catch(() => {});
   }
 });
