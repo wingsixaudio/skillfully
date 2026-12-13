@@ -1484,6 +1484,20 @@ whether it is stereo or tied to another. The last of those had been getting into
 began to report it. Still outside what a driver shows: how a board's outputs are patched, its scenes, its
 monitor and talkback, and its effects.
 
+**A list the agent was shown as whole and was not.** A note can say a value is one of up to 100 words. The
+agent was handed the first 40 of them with nothing to say there were more, and a search of the notes did not
+look inside them. An X32 has 74 icons, and the one a person asks for by name, a handheld mic, is the 50th: the
+agent would have been certain there was no such icon. Now the note itself, read with `device_notes`, lists
+every word it has. Beside a value that was found the list is still cut at 40, since the same note stands
+beside every input's icon, and it says how many more there are and where all of them are. A note shared by
+several found values is given once, and the others name the value it is beside. What was searched for is kept
+in a cut list and is also given by itself as `matches`, because a list of numbers comes out in the numbers'
+order whatever order it was made in. A value says what the driver calls the thing it holds now (`which_is`),
+and is found by that: "handheld" finds the strip that shows one. A value is found by something it could be set
+to as well, after everything found by what it is, so that a channel called "Vocal mic" is never crowded out by
+every label that could show a mic. A number in a search is never looked for among what a value could be: it
+says which thing is meant.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

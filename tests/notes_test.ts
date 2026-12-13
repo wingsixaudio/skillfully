@@ -346,3 +346,137 @@ Deno.test("the agent is told what else a device says moved when it set one value
     await hub.stop();
   }
 });
+
+Deno.test("the agent is given every word a note says a value can be, finds a value by one, and is told what a held one is", async () => {
+  const hub = await hubWith([{ dir: SIM, mode: "act" }]);
+  try {
+    const desk = board(hub);
+    // A board whose driver names 74 icons, the way a real one does: more than fit beside every value.
+    const icons = Array.from({ length: 74 }, (_, i) => ({ value: String(i + 1), title: `Picture ${i + 1}` }));
+    icons[2].title = "Kick Front";
+    icons[49].title = "Handheld Mic";
+    icons[50].title = "Wireless Mic";
+    const state = new Map<string, Value>();
+    for (let n = 1; n <= 40; n++) {
+      state.set(`console/input/${n}/name`, n === 40 ? "Pastor mic" : `Input ${n}`);
+      state.set(`console/input/${n}/own/strip/icon`, n === 7 ? "50" : n === 8 ? "3" : "1");
+    }
+    const tall = {
+      id: "tall-desk",
+      name: "Tall desk",
+      capabilities: desk.capabilities,
+      state,
+      notes: new Notes([{
+        key: "console/input/*/own/strip/icon",
+        title: "Label icon",
+        description: "The picture on the strip's label, by the board's number for it.",
+        choices: icons,
+      }]),
+    };
+    const l = {
+      hosts: () => [tall],
+      sees: () => true,
+      seer: () => () => true,
+      writesThrough: () => "controls",
+      readsLog: false,
+      entry: () => false,
+      capabilities: hub.capabilities,
+      log: hub.log,
+      kept: { screens: () => [] },
+    } as unknown as Looking;
+    const find = async (words: string, limit?: number) =>
+      JSON.parse(
+        (await look(l, "find_values", { device: "tall-desk", words, ...(limit ? { limit } : {}) })).content,
+      );
+    const notes = async (words?: string) =>
+      JSON.parse(
+        (await look(l, "device_notes", { device: "tall-desk", ...(words ? { words } : {}) })).content,
+      ).notes;
+
+    // The note itself lists all 74, not the first 40 of them.
+    const [note] = await notes("icon");
+    assertEquals([Object.keys(note.one_of).length, note.more_choices], [74, undefined]);
+    assertEquals([note.one_of["50"], note.one_of["74"]], ["Handheld Mic", "Picture 74"]);
+    // A note is found by something it says the value can be, and says which of them that was.
+    const [byChoice] = await notes("handheld");
+    assertEquals([byChoice.title, byChoice.matches], ["Label icon", { "50": "Handheld Mic" }]);
+    assertEquals((await notes("mic"))[0].matches, { "50": "Handheld Mic", "51": "Wireless Mic" });
+    assertEquals(note.matches, undefined);
+    assertEquals((await notes("nosuchthing")).length, 0);
+
+    // Beside a value that was found, the list is cut, says so, and holds what was searched for.
+    const seven = (await find("input 7 icon")).values;
+    assertEquals(seven.map((v: Record<string, unknown>) => [v.name, v.holds, v.which_is]), [
+      ["console/input/7/own/strip/icon", "50", "Handheld Mic"],
+    ]);
+    assertEquals(
+      [Object.keys(seven[0].driver_says.one_of).length, seven[0].driver_says.more_choices],
+      [40, 34],
+    );
+    assert(/device_notes/.test(seven[0].driver_says.all_of_them));
+
+    // What holds the thing asked for comes first: the one strip showing a handheld mic. After it, the ones
+    // that could be set to it, and the note is given once.
+    const held = await find("handheld", 5);
+    assertEquals(held.values.map((v: Record<string, unknown>) => v.name), [
+      "console/input/7/own/strip/icon",
+      "console/input/1/own/strip/icon",
+      "console/input/2/own/strip/icon",
+      "console/input/3/own/strip/icon",
+      "console/input/4/own/strip/icon",
+    ]);
+    assertEquals(held.more, 35);
+    assertEquals(
+      [held.values[0].driver_says.matches, held.values[0].driver_says.one_of["50"]],
+      [{ "50": "Handheld Mic" }, "Handheld Mic"],
+    );
+    assertEquals(held.values[1].driver_says, {
+      title: "Label icon",
+      the_same_as_for: "console/input/7/own/strip/icon",
+    });
+    assertEquals(held.values[1].which_is, "Picture 1");
+
+    // Something found by what it is, or by what it holds, is never crowded out by everything that could be
+    // set to it: the last input is called "Pastor mic", one label shows a mic, and 40 could.
+    const mic = await find("mic", 5);
+    assertEquals(mic.values.slice(0, 2).map((v: Record<string, unknown>) => v.name), [
+      "console/input/7/own/strip/icon",
+      "console/input/40/name",
+    ]);
+    assertEquals(mic.values.length, 5);
+    assert(mic.values.slice(2).every((v: Record<string, unknown>) => String(v.name).endsWith("/icon")));
+    // A number says which thing is meant. It is never looked for among what a value could be.
+    const seventeen = (await find("17 handheld")).values;
+    assertEquals(
+      seventeen.map((
+        v: { name: string; driver_says: { matches: unknown } },
+      ) => [v.name, v.driver_says.matches]),
+      [
+        ["console/input/17/own/strip/icon", { "50": "Handheld Mic" }],
+      ],
+    );
+    // Asked of the notes themselves, a number is one of the words a value can be.
+    assertEquals((await notes("icon 50"))[0].matches, { "50": "Handheld Mic" });
+
+    // A person is asked in the driver's words, and told what the device then holds in them: what the
+    // setting is called, and beside a word the device writes, what the driver calls it.
+    const real = { ...l, hosts: () => [desk] } as unknown as Looking;
+    const key = "console/input/3/own/eq/model";
+    const was = String(desk.state.get(key));
+    const to = was === "STD" ? "VINTAGE" : "STD";
+    const called = { STD: "Standard", VINTAGE: "Vintage" } as Record<string, string>;
+    const p = propose(real, { device: "sim-console", value: key, to });
+    if (!p.ok) throw new Error(JSON.stringify(p));
+    assertEquals(
+      p.proposal.message,
+      `Set EQ model (${key}) on ${desk.name} to “${to}” (${called[to]})? It is “${was}” (${
+        called[was]
+      }) now.`,
+    );
+    const done = await p.proposal.carry({ agent: hub.owner.id, traceid: "t3" });
+    assert(done.content.includes(`The device now holds "${to}", which is ${called[to]}.`), done.content);
+    assertEquals(done.words, `Done: now “${to}” (${called[to]})`);
+  } finally {
+    await hub.stop();
+  }
+});
