@@ -53,6 +53,23 @@ export interface DriverManifest extends ManifestBase {
   permissions?: { network?: string[] };
   settings?: Record<string, unknown>;
   limits?: { writesPerSecond?: number; memoryMb?: number; cpuPercent?: number; messagesPerSecond?: number };
+  /** The file in its own folder that holds its notes on its values. */
+  notes?: string;
+}
+
+/**
+ * What a driver says about one of its values, or a run of them that are alike: what it is, how it behaves on
+ * this device, and for a value the device writes as text, what the text holds.
+ */
+export interface Note {
+  /** The values it is about, by name. A star stands for any run of characters within one part. */
+  key: string;
+  title?: string;
+  description?: string;
+  unit?: string;
+  min?: number;
+  max?: number;
+  choices?: { value: string; title?: string; description?: string }[];
 }
 
 /** What an ability allows on one capability: all of it, or only the values named. */

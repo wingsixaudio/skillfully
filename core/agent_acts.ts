@@ -97,7 +97,8 @@ export function propose(l: Looking, input: Record<string, unknown>): Proposed {
   if (!["number", "boolean", "string"].includes(typeof to)) {
     return no("Say what it should become, as `to`.", "Asked for a change without saying to what");
   }
-  const bad = l.capabilities.writeProblem(host.capabilities, key, to);
+  const bad = l.capabilities.writeProblem(host.capabilities, key, to) ??
+    host.notes?.problem(key, to as Value, l.capabilities.resolve(host.capabilities, key)?.def.title);
   if (bad) {
     return no(`That cannot be done: ${bad.message}.`, `Asked for a change ${host.name} cannot make`);
   }

@@ -20,6 +20,7 @@ import type {
 import type { Capabilities } from "./capabilities.ts";
 import { type Ask, classify, covered, declared } from "./asks.ts";
 import { type Log, type LogEntry, newId } from "./log.ts";
+import { Notes } from "./notes.ts";
 import { Moves } from "./travel.ts";
 import {
   type Held,
@@ -175,6 +176,7 @@ export class PluginHost implements Source {
     private vocabulary: Capabilities,
     private tuning: Tuning = {},
   ) {
+    this.notes = Notes.of(dir, manifest);
     this.settings = held.settings;
     this.mode = held.mode;
     this.granted = held.granted;
@@ -213,6 +215,8 @@ export class PluginHost implements Source {
   }
 
   private settings: Record<string, unknown>;
+  /** What the driver says about its values. The same for as long as this version of it runs. */
+  readonly notes: Notes;
   mode: Mode;
   /** What it may reach on the network: what a superuser allowed, never what it asked for. */
   readonly granted: string[];
@@ -624,7 +628,9 @@ export class PluginHost implements Source {
       return Promise.resolve({ ok: false, error: { code, message } });
     };
 
-    const bad = this.vocabulary.writeProblem(this.manifest.capabilities, key, value);
+    const bad = this.vocabulary.writeProblem(this.manifest.capabilities, key, value) ??
+      // Then what the driver itself says the value can be, where it is text of the device's own.
+      this.notes.problem(key, value, this.vocabulary.resolve(this.manifest.capabilities, key)?.def.title);
     if (bad) return refuse("skillfully.command.rejected", bad.code, bad.message);
     if (this.mode === "listen") {
       return refuse(

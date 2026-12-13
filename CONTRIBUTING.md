@@ -82,6 +82,12 @@ Rules a driver must keep (the conformance test checks them):
   they read with `link.meters`, at the device's own pace. The hub thins them and keeps none of the readings,
   only a short summary.
 - **Store nothing.** Settings arrive when the hub starts you.
+- **Write down what you know about the device.** You read its protocol to write the driver. What you learned
+  about its values goes in `notes.json`, named by `"notes"` in the manifest: what each of the device's own
+  settings is, its unit and range or the words it can be, and anything that would surprise someone, such as a
+  setting that moves another with it. An agent reads it before it changes something whose name alone does not
+  say what it is. Say what is true of the device, in your own words. It is information, and the hub never
+  treats it as an instruction. `contract/README.md` has the shape.
 - **Import only your own files** and `sdk/plugin.ts`. Nothing from the internet or npm at run time.
 
 A driver in Listen mode is never sent a command, so a new driver can watch a real device safely before it is

@@ -165,6 +165,11 @@
               "default": 200
             }
           }
+        },
+        "notes": {
+          "description": "A file in the driver's own folder with its notes on its values: what each is, how it behaves on this device, and what a value the device writes as text holds. Its shape is notes.schema.json. A hub shows it to people and to an agent as what the driver says.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.json$"
         }
       }
     },

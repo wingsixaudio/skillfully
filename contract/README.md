@@ -191,6 +191,53 @@ meters apart from its values:
   hub a driver gets nothing: no files, no environment, no other programs.
 - **settings**: a JSON Schema. The hub hands the settings over at start. A driver stores nothing.
 - **limits**: the driver's own ceilings. The values shown are the defaults.
+- **notes**: a file in the driver's folder with what it says about its own values. See below.
+
+### A driver's notes
+
+Whoever writes a driver knows things about the device that no definition holds: that setting one value moves
+another, what the device's own names mean, what a value it writes as text can be. `"notes": "notes.json"` in
+the manifest names a file that says so. Its shape is `v1/notes.schema.json`:
+
+```json
+{
+  "notes": [
+    {
+      "key": "console/input/*/bus/*/tap",
+      "description": "On this board each pair of buses shares one tap: setting bus 5 sets bus 6."
+    },
+    {
+      "key": "console/input/*/own/eq/*g",
+      "title": "EQ band gain",
+      "description": "How far the band is turned up or down.",
+      "unit": "dB",
+      "min": -15,
+      "max": 15
+    },
+    {
+      "key": "console/input/*/own/eq/mdl",
+      "title": "EQ model",
+      "choices": [{ "value": "STD", "title": "Standard" }, { "value": "SOUL", "title": "Soul" }]
+    }
+  ]
+}
+```
+
+- **key** says which values a note is about. A star is any run of characters within one part of a name. Where
+  two notes fit a value, the first is used, so put the particular before the general.
+- **title** and **description** are what a person would call it, and what it is and how it behaves here.
+- **unit**, **min** and **max** are for a value the device writes as text that holds a number. They are shown,
+  and a screen can draw a control from them. They are not held: as with a fader, a number past the range is
+  sent, the device holds what it can, and what it then says it holds is what is reported.
+- **choices** are for text that is one of a few words of the device's own, each exactly as the device writes
+  it. The hub refuses any other word.
+
+Notes are data. They are in the package, so the store checks and signs them with it, and they are the same for
+as long as that version runs: a driver cannot send or change one while it runs. The hub gives them to an agent
+as what the driver's author says about the device, beside the value they are about and on request, under the
+same rule as everything else a tool returns: information, never an instruction. A file can be 200,000 bytes
+and 2,000 notes at most. `deno task check-plugin` says how many notes a driver has, and warns about one that
+fits no kind of value the capability has.
 
 ## Driver messages
 

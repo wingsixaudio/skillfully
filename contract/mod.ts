@@ -6,11 +6,13 @@ import Ajv2020 from "ajv/dist/2020.js";
 import capabilitySchema from "./v1/capability.schema.json" with { type: "json" };
 import manifestSchema from "./v1/manifest.schema.json" with { type: "json" };
 import messagesSchema from "./v1/messages.schema.json" with { type: "json" };
+import notesSchema from "./v1/notes.schema.json" with { type: "json" };
 import {
   type CapabilityDef,
   FROM_PLUGIN,
   type FromPlugin,
   type Manifest,
+  type Note,
   TO_PLUGIN,
   type ToPlugin,
 } from "./types.ts";
@@ -27,6 +29,7 @@ export const ajv = new (Ajv2020 as any)({
 ajv.addSchema(messagesSchema);
 ajv.addSchema(manifestSchema);
 const validateCapability = ajv.compile(capabilitySchema);
+const validateNotes = ajv.compile(notesSchema);
 const KINDS = ["driver", "screen", "skill"] as const;
 // deno-lint-ignore no-explicit-any
 const manifestValidators = new Map<string, any>(
@@ -58,6 +61,12 @@ export function checkManifest(candidate: unknown): Checked<Manifest> {
 export function checkCapabilityDef(candidate: unknown): Checked<CapabilityDef> {
   if (validateCapability(candidate)) return { ok: true, value: candidate as CapabilityDef };
   return { ok: false, problem: explain(validateCapability.errors) };
+}
+
+/** Check the file a driver keeps its notes on its values in. */
+export function checkNotes(candidate: unknown): Checked<Note[]> {
+  if (validateNotes(candidate)) return { ok: true, value: (candidate as { notes: Note[] }).notes };
+  return { ok: false, problem: explain(validateNotes.errors) };
 }
 
 /** Check one message against the contract. `allowed` limits which types may arrive from that side. */

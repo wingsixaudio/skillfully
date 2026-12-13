@@ -1,0 +1,85 @@
+{
+  "notes": [
+    {
+      "key": "console/input/*/preamp/gain",
+      "description": "On this board a preamp's gain moves in steps of 2.5 dB. A value between two steps is set to the nearer one."
+    },
+    {
+      "key": "console/*/*/own/eq/on",
+      "title": "EQ on",
+      "description": "Whether the strip's EQ is in the signal.",
+      "choices": [{ "value": "0", "title": "Off" }, { "value": "1", "title": "On" }]
+    },
+    {
+      "key": "console/*/*/own/eq/model",
+      "title": "EQ model",
+      "description": "Which EQ the strip uses. Changing it keeps the gains and changes how they sound.",
+      "choices": [
+        { "value": "STD", "title": "Standard", "description": "The board's own EQ." },
+        {
+          "value": "VINTAGE",
+          "title": "Vintage",
+          "description": "Modeled on an older desk, with broader curves."
+        }
+      ]
+    },
+    {
+      "key": "console/*/*/own/eq/low-gain",
+      "title": "EQ low gain",
+      "description": "How far the low band is turned up or down.",
+      "unit": "dB",
+      "min": -15,
+      "max": 15
+    },
+    {
+      "key": "console/*/*/own/dynamics/on",
+      "title": "Compressor on",
+      "description": "Whether the strip's compressor is in the signal.",
+      "choices": [{ "value": "0", "title": "Off" }, { "value": "1", "title": "On" }]
+    },
+    {
+      "key": "console/*/*/own/dynamics/threshold",
+      "title": "Compressor threshold",
+      "description": "The level above which the compressor starts to turn the strip down.",
+      "unit": "dB",
+      "min": -60,
+      "max": 0
+    },
+    {
+      "key": "console/*/*/own/strip/color",
+      "title": "Strip color",
+      "description": "The color of the strip's label on the board, by its number.",
+      "min": 1,
+      "max": 12
+    },
+    {
+      "key": "console/section/dca/*/strip/color",
+      "title": "Strip color",
+      "description": "The color of the DCA's label on the board, by its number.",
+      "min": 1,
+      "max": 12
+    },
+    {
+      "key": "console/section/fx/*/model/name",
+      "title": "Effect",
+      "description": "Which effect is in this slot. Its time and mix keep their values when it changes.",
+      "choices": [{ "value": "REVERB" }, { "value": "DELAY" }, { "value": "CHORUS" }]
+    },
+    {
+      "key": "console/section/fx/*/par/time",
+      "title": "Effect time",
+      "description": "How long the effect lasts: a reverb's tail, or the gap before a delay repeats.",
+      "unit": "s",
+      "min": 0,
+      "max": 10
+    },
+    {
+      "key": "console/section/fx/*/par/mix",
+      "title": "Effect mix",
+      "description": "How much of what comes out of the slot is the effect and how much is the sound that went in.",
+      "unit": "%",
+      "min": 0,
+      "max": 100
+    }
+  ]
+}

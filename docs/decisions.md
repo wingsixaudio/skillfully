@@ -1430,6 +1430,26 @@ now holds where each send is taken along with its level, with no change to the s
 bus sent to another bus, which one of the two has and stays among its own settings, and where a board's
 outputs are patched, which is a different question from what a mix is made of.
 
+**A driver ships its documentation, as data.** A driver's author reads the device's protocol to write the
+driver and then throws away most of what they learned: what the device's own settings mean, their units and
+ranges, which setting moves another with it. The agent was left to guess a meaning from a name such as
+`eq/1g`, and so was a person on the Controls screen. The contract's definitions cannot hold this: it is true
+of one make of device, and often of one model. So a driver may name a file of notes, each about the values
+whose names fit a pattern: a title, a description, and for a value the device writes as text, its unit and
+range or the words it can be. Three choices in this were weighed. First, where the text lives. Words a driver
+sends while it runs would be somebody else's writing arriving at the model unseen, changing as it pleased. A
+file in the package is checked and signed with the package and is the same for as long as that version runs.
+It reaches an agent as a tool's answer, marked as the driver author's, under the rule every tool's answer is
+under: data, never an instruction. Nothing about it is in the agent's standing instructions. Second, what the
+hub holds a write to. A word that is not one of a note's choices is refused, as a word outside a definition's
+choices is. A number past a note's range is not: the hub has never refused a fader past its range either. It
+sends it, the device holds what it can, and what the device then says is what is reported. A note's range is
+there so that whoever asks knows it beforehand. Third, what an agent is shown. A note is given only when it is
+the note for some value the asker may see, so the notes say nothing about what is not theirs to see. Not done
+yet: showing a driver's notes to a superuser when it is added and to a person on the Controls screen, handing
+them to screens so a canvas can draw a slider for a setting the board writes as text, and checking a rule
+against them before it runs.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or
