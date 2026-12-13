@@ -4,10 +4,10 @@
 // Changes that hand out power, or take a device out of Listen, ask for the superuser's own PIN or
 // password again. What is wrong with a request is always said before that is asked for.
 
-import type { Value } from "../contract/types.ts";
+import type { ScreenManifest, Value } from "../contract/types.ts";
 import type { Accounts, Person } from "./accounts.ts";
 import * as fs from "node:fs/promises";
-import { AGENT, ANY, DOCUMENTS, OWN } from "./access.ts";
+import { abilitiesProblem, AGENT, ANY, DOCUMENTS, OWN, RESERVED } from "./access.ts";
 import { parts as skillParts, SKILL_MAX } from "./agent_skills.ts";
 import type { Skills } from "./skills.ts";
 import type { AboutAgent, Agent } from "./agent.ts";
@@ -30,6 +30,7 @@ import { json, notOurPage, outcome, readFile, readJson, refuse, sentence } from 
 import { networkNotes, type Package, readPackage } from "./packages.ts";
 import type { Origin } from "./registry.ts";
 import type { Screens } from "./screens.ts";
+import { reachesFurther, type ScreenChange, screenChange, type ScreensAdded } from "./screens_added.ts";
 import type { Store, StoreModule } from "./store.ts";
 import type { Themes } from "./themes.ts";
 
@@ -83,6 +84,8 @@ export interface AdminDeps {
   store: Store;
   /** The skills this hub keeps, and how one is added and taken away. */
   skills: Skills;
+  /** How a screen is added to this hub, replaced and taken away. */
+  screensAdded: ScreensAdded;
   /** Whether any plugin, of any kind, already has this id. */
   taken: (id: string) => boolean;
   /** The colors the hub can be shown in. */
@@ -106,6 +109,7 @@ export function adminApi(deps: AdminDeps) {
     log,
     rules,
     screens,
+    screensAdded,
     skills,
     store,
     themes,
@@ -283,6 +287,54 @@ export function adminApi(deps: AdminDeps) {
     }
     return out;
   };
+  /** The store's other version of a screen this hub added from it, when it has one. */
+  const newerScreen = (id: string) => {
+    const origin = screensAdded.origin(id);
+    const listed = origin?.store ? store.listedScreen(origin.store.id) : undefined;
+    if (!listed || !origin?.store) return undefined;
+    const other = listed.source.commit !== origin.store.commit;
+    return other || listed.recipe > (origin.store.recipe ?? 0) ? { listed, origin } : undefined;
+  };
+  /** What a screen says it can use, in words a superuser can weigh: each thing, and whether it can change it. */
+  const screenUses = (uses: Record<string, string>): string[] =>
+    Object.entries(uses).map(([name, access]) => {
+      const can = access === "write";
+      if (name === AGENT) return can ? "The agent: ask it, and have it make changes" : "The agent: ask it";
+      const what = name === "log"
+        ? "The log"
+        : name === DOCUMENTS
+        ? "Documents it keeps on the hub"
+        : name === ANY
+        ? "Any device"
+        : (deps.capabilities.get(name)?.def.title ?? name);
+      return `${what}: ${can ? "read and change" : "read only"}`;
+    });
+  const abilityShown = (a: { id: string; title: string; description?: string; caution?: string }) => ({
+    id: a.id,
+    title: clip(a.title, 80),
+    description: clip(a.description ?? "", 300),
+    ...(a.caution ? { caution: clip(a.caution, 300) } : {}),
+  });
+  /** What a newer version of a screen could do that the one here cannot, in words. */
+  const changeShown = (c: ScreenChange) => ({
+    usesMore: screenUses(Object.fromEntries(c.usesMore.map((u) => [u.name, u.access]))),
+    abilitiesMore: c.abilitiesMore.map((a) => clip(a.title, 80)),
+    abilitiesLess: c.abilitiesLess.map((a) => clip(a.title, 80)),
+    abilitiesAdded: c.abilitiesAdded.map((a) => clip(a.title, 80)),
+    abilitiesRemoved: c.abilitiesRemoved.map((a) => clip(a.title, 80)),
+    further: reachesFurther(c),
+  });
+  /** A screen the store lists, as the page sets it out before it is added. */
+  const screenFromStore = (m: StoreModule) => ({
+    id: m.id,
+    name: m.name,
+    description: m.description,
+    version: m.version,
+    license: m.license,
+    source: m.source.repo,
+    here: screens.all.has(m.id),
+    signed: store.signed,
+  });
   /** A skill the store lists, as the page sets it out before it is added. */
   const skillFromStore = (m: StoreModule) => ({
     id: m.id,
@@ -395,9 +447,16 @@ export function adminApi(deps: AdminDeps) {
       // The tags the hub holds, with what each holds now.
       tags: hubDevice.tags().map((t) => ({ ...t, value: hubDevice.state.get(`tag/${t.kind}/${t.name}`) })),
       // What each screen offers a role, and which per-person slots its abilities refer to.
+      // Whether a screen can be added here, and whether there is a store to add one from.
+      screensCan: { add: screensAdded.canAdd, store: store.on },
       offered: screens.manifests().map((m) => ({
         plugin: m.id,
         name: m.name,
+        about: clip(m.description ?? "", 500),
+        version: m.version,
+        // Where it came from: with the hub, or added by a superuser from the store or from a file.
+        from: screensAdded.origin(m.id) ? (screensAdded.origin(m.id)!.store ? "store" : "file") : "hub",
+        ...(newerScreen(m.id) ? { update: { version: newerScreen(m.id)!.listed.version } } : {}),
         abilities: m.abilities.map((a) => ({
           id: a.id,
           title: a.title,
@@ -573,6 +632,48 @@ export function adminApi(deps: AdminDeps) {
     };
   };
 
+  /**
+   * A package that is a screen, read and not yet kept: what it is, what it can ever use, and what it offers
+   * a role. When this hub already has an added screen of that name, what would differ is set out too.
+   */
+  const screenLooked = (pkg: Package, from?: StoreModule) => {
+    const manifest = pkg.manifest as unknown as ScreenManifest;
+    // What would stop it being kept is said now, before anyone is asked to say yes to it.
+    const unknown = Object.keys(manifest.uses).find((n) =>
+      !RESERVED.includes(n) && !deps.capabilities.get(n)
+    );
+    if (unknown) throw new Error(`it uses "${clip(unknown, 60)}", which this hub has no definition for`);
+    const problem = abilitiesProblem(
+      { ...manifest, id: pkg.about.id, name: pkg.about.name } as ScreenManifest,
+    );
+    if (problem) throw new Error(problem);
+    const has = screens.all.get(pkg.about.id);
+    const added = has ? screensAdded.origin(pkg.about.id) : undefined;
+    return {
+      ok: true,
+      kind: "screen",
+      upload: pkg.sha256,
+      module: pkg.about,
+      about: clip(pkg.about.description, 500),
+      uses: screenUses(manifest.uses),
+      abilities: manifest.abilities.map(abilityShown),
+      here: !!has,
+      // One that came with the hub is the hub's to replace, with a newer hub.
+      ...(has && !added ? { builtIn: true } : {}),
+      ...(has && added
+        ? {
+          replaces: {
+            version: has.manifest.version,
+            change: changeShown(
+              screenChange(has.manifest, { ...manifest, id: has.manifest.id } as ScreenManifest),
+            ),
+          },
+        }
+        : {}),
+      ...(from ? { store: screenFromStore(from) } : {}),
+    };
+  };
+
   /** Check a package file a superuser chose. Nothing is added by this. */
   async function inspect(req: Request, me: Person): Promise<Response> {
     if (!devices.canAdd) return refuse(400, NO_PLACE);
@@ -582,6 +683,7 @@ export function adminApi(deps: AdminDeps) {
       const pkg = await readPackage(bytes);
       looking.set(me.id, { pkg, at: Date.now() });
       if (pkg.kind === "skill") return json(skillLooked(pkg));
+      if (pkg.kind === "screen") return json(screenLooked(pkg));
       return json({
         ok: true,
         upload: pkg.sha256,
@@ -1063,20 +1165,56 @@ export function adminApi(deps: AdminDeps) {
           return refuse(400, sentence(err));
         }
       }
+      case "screen/remove": {
+        if (!screens.all.has(id)) return refuse(404, "No such screen.");
+        if (!screensAdded.origin(id)) {
+          return refuse(400, "This screen is included with Skillfully and cannot be removed.");
+        }
+        const no = await sure();
+        if (no) return no;
+        try {
+          const gone = await screensAdded.remove(id, who);
+          return json({ ok: true, roles: gone.roles.length });
+        } catch (err) {
+          return refuse(400, sentence(err));
+        }
+      }
+      case "screen/newer": {
+        // Fetch the version of a screen the store lists now, to be looked at. Nothing is replaced by this.
+        if (!screens.all.has(id)) return refuse(404, "No such screen.");
+        const came = screensAdded.origin(id);
+        if (!came?.store) return refuse(400, "This screen was not installed from the store.");
+        try {
+          store.forget();
+          await store.list();
+          if (!newerScreen(id)) return refuse(400, "Already up to date.");
+          const got = await store.download(came.store.id, "screen");
+          const pkg = await readPackage(got.bytes);
+          if (pkg.kind !== "screen" || pkg.about.id !== id) {
+            throw new Error("what the store lists under that name is no longer the same screen");
+          }
+          looking.set(me.id, { pkg, at: Date.now(), from: got.module });
+          return json(screenLooked(pkg, got.module));
+        } catch (err) {
+          return refuse(400, sentence(err));
+        }
+      }
       case "store/fetch": {
         // Download one package from the store and check it against the list. Nothing is added by this.
         if (!devices.canAdd) return refuse(400, NO_PLACE);
         try {
-          const got = await store.download(id, b.skill === true ? "skill" : "device");
+          const what = b.skill === true ? "skill" : b.screen === true ? "screen" : "device";
+          const got = await store.download(id, what);
           const pkg = await readPackage(got.bytes);
           if (pkg.about.id !== got.module.id) {
             throw new Error("the package is not the module the store lists");
           }
-          if ((pkg.kind === "skill") !== (b.skill === true)) {
+          if ((pkg.kind ?? "device") !== what) {
             throw new Error("the package is not the kind of thing the store lists it as");
           }
           looking.set(me.id, { pkg, at: Date.now(), from: got.module });
           if (pkg.kind === "skill") return json(skillLooked(pkg, got.module));
+          if (pkg.kind === "screen") return json(screenLooked(pkg, got.module));
           return json({
             ok: true,
             upload: pkg.sha256,
@@ -1109,6 +1247,44 @@ export function adminApi(deps: AdminDeps) {
             const skill = await skills.add(up.pkg, origin, deps.taken, who);
             looking.delete(me.id);
             return json({ ok: true, kind: "skill", id: skill.manifest.id, name: skill.manifest.name });
+          } catch (err) {
+            return refuse(400, sentence(err));
+          }
+        }
+        if (up.pkg.kind === "screen") {
+          // A screen is kept or it is not. Adding one gives nobody anything: its devices and who may use it
+          // are decided afterward, where they are for every screen.
+          const id = up.pkg.about.id;
+          const has = screens.all.get(id), came = has ? screensAdded.origin(id) : undefined;
+          if (has && !came) {
+            return refuse(
+              400,
+              "This screen is included with Skillfully. A newer one comes with a newer hub.",
+            );
+          }
+          const no = await sure();
+          if (no) return no;
+          try {
+            const about = up.pkg.about;
+            const added = came?.added ?? new Date().toISOString();
+            const origin: Origin = up.from ? { ...storeOrigin(up.from, up.pkg), added } : {
+              from: "file",
+              package: { id: about.id, name: about.name, version: about.version },
+              sha256: up.pkg.sha256,
+              added,
+            };
+            const screen = has
+              ? await screensAdded.update(id, up.pkg, origin, who)
+              : await screensAdded.add(up.pkg, origin, deps.taken, who);
+            looking.delete(me.id);
+            return json({
+              ok: true,
+              kind: "screen",
+              id: screen.manifest.id,
+              name: screen.manifest.name,
+              version: screen.manifest.version,
+              replaced: !!has,
+            });
           } catch (err) {
             return refuse(400, sentence(err));
           }
@@ -1196,6 +1372,20 @@ export function adminApi(deps: AdminDeps) {
     if (req.method === "GET") {
       if (path === "store") {
         return await shelf(new URL(req.url).searchParams);
+      }
+      if (path === "store/screens") {
+        // The screens the store lists. Few enough to send whole.
+        if (!store.on) return json({ ok: true, on: false, screens: [] });
+        try {
+          const listed = await store.screens();
+          return json(
+            { ok: true, on: true, signed: store.signed, screens: listed.map(screenFromStore) },
+            200,
+            { "cache-control": "no-store" },
+          );
+        } catch (err) {
+          return json({ ok: true, on: true, signed: store.signed, screens: [], message: sentence(err) });
+        }
       }
       if (path === "store/skills") {
         // The skills the store lists. Few enough to send whole.

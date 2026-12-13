@@ -1512,8 +1512,9 @@ so it is held to plain shapes when the driver is checked, and again by only ever
 its shape is used, so one drawing reads on any theme and on any label color. A color and a picture are for
 people: the agent is given names. Whether a label can be set is the board's to say, as with a name
 (`relabel`). A Team profile leaves the label out with the name: it says which strip this is, not how it
-sounds. Not done: the WING driver, which still reports its colors and icons under names of its own. The X32
-driver uses the shared names and ships a picture for each of its icons.
+sounds. The X32 driver uses the shared names and ships a picture for each of its icons. The WING driver uses
+them too, with a color for each of its eighteen and no picture for an icon, since nothing this project may
+read says which icon is which.
 
 **A strip on a canvas.** A fader on a canvas had its name over it, and a meter was a piece of its own with a
 name of its own. A person asked for what a board has: the label, with its color and its picture, across the
@@ -1539,6 +1540,40 @@ so could not ask for the picture. That is no wider than what the person was alre
 only about a value they may set. The question still says everything in words, and the yes is still to exactly
 what the words say. The look is not what would be done, so it plays no part in checking that a yes is to the
 same thing. It is for people: the agent is told names as before, and the log holds none of it.
+
+**A screen is added like a driver, and gets nothing by being added.** The hub took drivers and skills from the
+store and refused a screen, so every screen shipped inside the hub and changed only with it. A screen is code
+a browser runs, and the question was what adding one should be allowed to mean. It means the least it can. A
+package is read here and nothing in it is run by the hub: it may hold only the kinds of file a hub serves for
+a screen, and words. Its pages are served the way every screen's are, shut in a frame with no origin and no
+network, so what it can do is what the hub will do for it, and that is settled as it always was: by what its
+manifest says it uses, by the devices a superuser chooses for it, and by the abilities a role switches on.
+Adding one decides none of those. It has no devices, and nobody but a superuser can open it. A superuser reads
+what it can ever use and what it offers a role before saying yes, in words the hub writes from the manifest
+and never the screen's own account of itself.
+
+A newer version is the delicate part. A role names an ability by its id, so a version that keeps the id and
+has it allow more would hand more to everyone with that role, and nobody would have been asked. So a newer
+version is fetched and read first, and what it could do that the one here cannot is set out before the yes:
+anything more under `uses`, and each ability that would allow more. An ability that is new does nothing until
+a role switches it on, and one that allows less is said and is no cause for care. That is the same whether the
+newer one comes from the store or from a file. Whoever has the screen open is sent the new one: the hub says
+which version it has when a page connects, and a page showing another loads again.
+
+Removing a screen takes away what was decided for it: its devices, and what every role allowed on it, so that
+something added later under the same name starts with nothing. The same is done when one is added, for
+whatever a folder removed by hand left behind. The documents people saved with it are their work, kept where
+they are, and there again if the screen is. The five screens that come with the hub are not the hub's data:
+they are replaced with the hub, and a package under one of their names replaces nothing. From here on a new
+screen goes in the store and not in this repository. Not done: showing a screen's pages to a superuser before
+it is added, and telling them when the store has a newer one without their opening the page.
+
+**A screen can ask how loud things were.** The hub has kept a summary of each half minute a meter was playing
+since it first heard one, and only the agent could read them. The first screen meant for the store is one that
+draws them, and a screen in the store can use only what the contract gives every screen. So a screen may ask:
+every meter of a device that played in a stretch of time, each as one summary, or one meter in steps. It is
+told of the meters its person could watch through it now, and of no others, so the past is no wider than the
+present. What it is sent are the summaries. A reading is still never kept and never sent this way.
 
 ## Open, and worth deciding before the next stage
 

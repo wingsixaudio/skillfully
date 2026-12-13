@@ -2,7 +2,8 @@
 // The package is the Companion module the tests use. It makes itself a key at start and prints the public
 // half, so the hub under test can be told who signs this store's list.
 // Asked for /publish-newer, it publishes version 1.1.0 of the same module, the way a store would after its
-// author released one.
+// author released one. Asked for /publish-newer-screen, it publishes a newer version of its screen, one
+// that can do more than the first.
 //   deno run --allow-net=127.0.0.1:7008 --allow-read tests/browser/pretend_store.ts 7008
 import { createHash } from "node:crypto";
 import { newKey, sign } from "../../core/signing.ts";
@@ -28,6 +29,46 @@ const skill = await gzipped(tar({
   "before-a-service/SKILL.md":
     "---\nname: before-a-service\ndescription: Use when asked whether everything is ready before a service.\n---\n\n# Before a service\n\nLook at every device and say which is not ready. Never change a value.\n",
 }));
+// A screen the store lists apart from its devices and skills: a page that says which version it is and
+// which devices it was given.
+const screenOf = async (version: string, access: "read" | "write") =>
+  await gzipped(tar({
+    "stage-list/plugin.json": JSON.stringify({
+      kind: "screen",
+      id: "stage-list",
+      name: "Stage list",
+      description: "The devices on stage, by name.",
+      version,
+      license: "MIT",
+      contract: "1",
+      entry: "index.html",
+      uses: { any: access },
+      abilities: [{
+        id: "see",
+        title: "See the list",
+        description: "See the names of the devices this screen has been given.",
+        allows: { any: access },
+      }],
+      roles: [{ name: "Stage hand", abilities: ["see"] }],
+    }),
+    "stage-list/index.html":
+      `<!doctype html><meta charset="utf-8"><title>Stage list</title><h1 id="v">Stage list ${version}</h1><ul id="devices"></ul><script>addEventListener("message", (e) => { const m = e.data; if (m && (m.type === "hello" || m.type === "plugins")) document.getElementById("devices").replaceChildren(...m.plugins.map((p) => Object.assign(document.createElement("li"), { textContent: p.name }))); }); parent.postMessage({ type: "ready" }, "*");</script>`,
+  }));
+const screen = await screenOf("1.0.0", "read");
+const screenListed = (bytes: Uint8Array, version: string, commit: string, path: string) => ({
+  id: "stage-list",
+  name: "Stage list",
+  description: "The devices on stage, by name.",
+  version,
+  license: "MIT",
+  section: "skillfully",
+  source: { repo: "https://github.com/wingsixaudio/skillfully", commit },
+  recipe: 1,
+  network: [],
+  settings: {},
+  tested: "starts",
+  package: { path, sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.length },
+});
 const index = {
   format: 1,
   generated: new Date().toISOString(),
@@ -66,6 +107,7 @@ const index = {
       bytes: skill.length,
     },
   }],
+  screens: [screenListed(screen, "1.0.0", "3".repeat(40), "packages/stage-list-1.0.0.tgz")],
   // What this store's reviewers say about anything a device asks for.
   advise: [{
     about: "this-computer",
@@ -84,7 +126,10 @@ let now = await signed(index);
 const packages = new Map<string, Uint8Array>([
   ["/packages/skillfully-test-lamp-1.0.0.tgz", bytes],
   ["/packages/before-a-service.tgz", skill],
+  ["/packages/stage-list-1.0.0.tgz", screen],
 ]);
+/** What the list says now, so that one thing can be published anew without taking back another. */
+let listed: typeof index = index;
 
 async function publishNewer(): Promise<void> {
   const newer = await repacked(bytes, (files) => {
@@ -93,8 +138,8 @@ async function publishNewer(): Promise<void> {
     files["pkg/companion/manifest.json"] = JSON.stringify(theirs);
   });
   packages.set("/packages/skillfully-test-lamp-1.1.0.tgz", newer);
-  now = await signed({
-    ...index,
+  listed = {
+    ...listed,
     generated: new Date().toISOString(),
     modules: [{
       ...index.modules[0],
@@ -108,7 +153,19 @@ async function publishNewer(): Promise<void> {
         bytes: newer.length,
       },
     }],
-  });
+  };
+  now = await signed(listed);
+}
+
+async function publishNewerScreen(): Promise<void> {
+  const newer = await screenOf("1.1.0", "write");
+  packages.set("/packages/stage-list-1.1.0.tgz", newer);
+  listed = {
+    ...listed,
+    generated: new Date().toISOString(),
+    screens: [screenListed(newer, "1.1.0", "4".repeat(40), "packages/stage-list-1.1.0.tgz")],
+  };
+  now = await signed(listed);
 }
 
 Deno.serve(
@@ -120,6 +177,10 @@ Deno.serve(
     if (path === "/publish-newer") {
       await publishNewer();
       return new Response("published 1.1.0");
+    }
+    if (path === "/publish-newer-screen") {
+      await publishNewerScreen();
+      return new Response("published the screen's 1.1.0");
     }
     const pkg = packages.get(path);
     return pkg ? new Response(pkg as BodyInit) : new Response("not found", { status: 404 });

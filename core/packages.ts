@@ -5,12 +5,12 @@
 // it puts the plugin's files in the hub's data folder and nothing else: what the hub then lets it do is
 // the hub's own record (registry.ts), never a file in the plugin's folder.
 //
-// A skill is a package too, and the one kind no runtime has to recognize: nothing in it runs. It is
-// read here.
+// A skill is a package too, and so is a screen. Neither is for a runtime to recognize: nothing in a skill
+// runs, and a screen runs only in a person's browser, shut in a frame. Both are read here.
 
 import * as fs from "node:fs/promises";
 import { createHash } from "node:crypto";
-import type { DriverManifest, SkillManifest } from "../contract/types.ts";
+import type { DriverManifest, ScreenManifest, SkillManifest } from "../contract/types.ts";
 import { checkManifest } from "../contract/mod.ts";
 import { runtimes } from "./runtimes.ts";
 
@@ -47,8 +47,8 @@ export interface PackageContents {
   manifest: Record<string, unknown>;
   /** The files to keep, by where they go in the plugin's folder. */
   files: PackedFile[];
-  /** Set on a package that is a skill. Anything else is a driver. */
-  kind?: "skill";
+  /** Set on a package that is a skill or a screen. Anything else is a driver. */
+  kind?: "skill" | "screen";
 }
 
 /** A package, read and checked, with nothing written yet. */
@@ -133,6 +133,8 @@ export async function readPackage(packed: Uint8Array): Promise<Package> {
   const sha256 = createHash("sha256").update(packed).digest("hex");
   const skill = readSkill(inside);
   if (skill) return { ...skill, sha256 };
+  const screen = readScreen(inside);
+  if (screen) return { ...screen, sha256 };
   for (const kind of kinds) {
     const contents = kind.read(inside);
     if (contents) return { ...contents, sha256 };
@@ -176,6 +178,68 @@ function readSkill(files: PackedFile[]): PackageContents | undefined {
   const { id, name, ...kept } = manifest;
   return {
     kind: "skill",
+    about: {
+      id,
+      name,
+      version: manifest.version,
+      license: manifest.license ?? "",
+      description: manifest.description ?? "",
+      makes: name,
+    },
+    idStart: id,
+    manifest: kept,
+    files: rest,
+  };
+}
+
+/** The most files a screen's package may hold, the most any one may be, and the most they may be together. */
+const SCREEN_FILES_MAX = 400, SCREEN_FILE_MAX = 2_000_000, SCREEN_MAX = 16_000_000;
+/**
+ * What a screen may hold: the kinds of file the hub serves for one (pages, scripts and styles for a browser,
+ * pictures, type and data), and words to read. Nothing a computer could be told to run. What a browser runs
+ * of it is shut in a frame that can reach only the hub.
+ */
+const SCREEN_FILE =
+  /^(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.(?:html|js|mjs|css|json|svg|png|jpg|webp|woff2|md|txt)$|^(?:LICENSE|NOTICE)$/;
+
+/**
+ * Read the files of a package as a screen. Returns nothing when they are not one, and throws with a plain
+ * reason when they are one this hub will not keep.
+ */
+function readScreen(files: PackedFile[]): PackageContents | undefined {
+  const written = files.find((f) => f.path === "plugin.json");
+  if (!written) return undefined;
+  let said: unknown;
+  try {
+    said = JSON.parse(new TextDecoder().decode(written.data));
+  } catch {
+    return undefined; // for whichever runtime it is for to say so
+  }
+  if (!said || typeof said !== "object" || (said as { kind?: unknown }).kind !== "screen") return undefined;
+  const checked = checkManifest(said);
+  if (!checked.ok) throw new Error(`its plugin.json is not one this hub accepts: ${checked.problem}`);
+  const manifest = checked.value as ScreenManifest;
+  const rest = files.filter((f) => f.path !== "plugin.json");
+  if (!rest.some((f) => f.path === manifest.entry)) {
+    throw new Error(`it is a screen with no ${printable(manifest.entry).slice(0, 80)}`);
+  }
+  if (rest.length > SCREEN_FILES_MAX) throw new Error(`a screen can hold ${SCREEN_FILES_MAX} files at most`);
+  let all = 0;
+  for (const f of rest) {
+    if (!SCREEN_FILE.test(f.path)) {
+      throw new Error(
+        `a screen is pages for a browser, and this one holds something else: ${
+          printable(f.path).slice(0, 80)
+        }`,
+      );
+    }
+    if (f.data.length > SCREEN_FILE_MAX) throw new Error(`a file in it is too large: ${f.path.slice(0, 80)}`);
+    all += f.data.length;
+  }
+  if (all > SCREEN_MAX) throw new Error("the screen is larger than this hub accepts");
+  const { id, name, ...kept } = manifest;
+  return {
+    kind: "screen",
     about: {
       id,
       name,
@@ -236,13 +300,18 @@ export async function writeSkillTo(pkg: Package, dir: string): Promise<Written<S
   return await writeAs(pkg, dir, pkg.about.id, "skill") as Written<SkillManifest>;
 }
 
+/** Write a checked package that is a screen into one folder. A screen keeps the id and the name it came with. */
+export async function writeScreenTo(pkg: Package, dir: string): Promise<Written<ScreenManifest>> {
+  return await writeAs(pkg, dir, pkg.about.id, "screen") as Written<ScreenManifest>;
+}
+
 async function writeAs(
   pkg: Package,
   dir: string,
   id: string,
-  kind: "driver" | "skill",
+  kind: "driver" | "skill" | "screen",
   called?: string,
-): Promise<Written<DriverManifest | SkillManifest>> {
+): Promise<Written<DriverManifest | SkillManifest | ScreenManifest>> {
   const name = printable(called ?? "").trim().slice(0, 80) || pkg.about.name;
   const checked = checkManifest(JSON.parse(JSON.stringify({ ...pkg.manifest, id, name })));
   if (!checked.ok || checked.value.kind !== kind || (pkg.kind ?? "driver") !== kind) {
@@ -259,7 +328,7 @@ async function writeAs(
     await fs.writeFile(path, f.data);
   }
   await fs.writeFile(`${dir}/plugin.json`, JSON.stringify(checked.value, null, 2) + "\n");
-  return { id, dir, manifest: checked.value as DriverManifest | SkillManifest };
+  return { id, dir, manifest: checked.value as DriverManifest | SkillManifest | ScreenManifest };
 }
 
 /** What holding these grants means, in words a person can weigh before trusting a plugin. */

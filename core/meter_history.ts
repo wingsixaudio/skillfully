@@ -39,6 +39,15 @@ const MOST_ROWS = 1_000_000;
 const LONGEST_STEP_MS = 1000;
 const PRUNE_EVERY_MS = 3_600_000;
 
+/** The lengths of step one meter's history can be asked for in. A step is a whole number of windows. */
+export const STEPS: Record<string, number> = {
+  "30s": 30_000,
+  "5m": 300_000,
+  "30m": 1_800_000,
+  "1h": 3_600_000,
+  "1d": 86_400_000,
+};
+
 /** One meter's summary for one stretch of time: a single window, or several put together. */
 export interface MeterSummary {
   meter: string;

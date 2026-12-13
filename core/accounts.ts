@@ -621,6 +621,29 @@ export class Accounts {
     return { ok: true, role: saved };
   }
 
+  /**
+   * A screen was taken away. No role goes on allowing anything on it, or opening on it, so that something
+   * added later under the same name starts with nothing, like anything new. Returns the roles that changed.
+   */
+  forgetScreen(by: string, screen: string, why = "screen removed"): string[] {
+    const changed: string[] = [];
+    for (const before of this.roles()) {
+      if (!(screen in before.grants) && before.home !== screen) continue;
+      const { [screen]: _gone, ...grants } = before.grants;
+      const home = before.home === screen ? null : before.home ?? null;
+      this.#run(
+        "UPDATE roles SET home = ?, grants = ? WHERE id = ?",
+        home,
+        JSON.stringify(grants),
+        before.id,
+      );
+      const role = this.roles().find((x) => x.id === before.id)!;
+      this.#note("skillfully.role.saved", by, before.id, { before, role, why });
+      changed.push(before.id);
+    }
+    return changed;
+  }
+
   deleteRole(by: string, id: string): Outcome<Record<never, never>> {
     const before = this.roles().find((x) => x.id === id);
     if (!before) return no("unknown", "Role not found.");

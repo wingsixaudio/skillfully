@@ -3,7 +3,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { assert, assertEquals } from "./assert.ts";
 import { MeterHistory } from "../core/meter_history.ts";
-import { board, hubWith, SIM, sleep, until } from "./helpers.ts";
+import { board, CONTROLS, hubWith, Phone, SIM, sleep, until } from "./helpers.ts";
 
 const IN1 = "console/input/1/meter", IN2 = "console/input/2/meter", BUS1 = "console/bus/1/meter";
 /** The start of a half minute, a while ago. */
@@ -110,6 +110,58 @@ Deno.test("the hub sums up what a board's meters read as it arrives, and a board
     const before = ofIt();
     await sleep(1000);
     assertEquals(ofIt(), before);
+  } finally {
+    await hub.stop();
+  }
+});
+
+Deno.test("a screen is told how loud things were, of the meters its person may watch and no others", async () => {
+  const hub = await hubWith([{ dir: SIM, mode: "act" }, { dir: CONTROLS }], ":memory:", {
+    meters: { windowMs: 400 },
+  });
+  try {
+    const desk = board(hub), who = { actor: "p_test", via: "test" };
+    const began = Date.now();
+    assert((await desk.set("console/input/1/fader", 0, who)).ok);
+    assert((await desk.set("console/input/1/mute", false, who)).ok);
+    await until(
+      "it is summed up",
+      () => hub.meterHistory.totals(desk.id, began - 1000, Date.now() + 1000).some((r) => r.meter === IN1),
+      8000,
+    );
+    await sleep(900);
+    // Someone who may see everything on the board, through a screen that was given it.
+    const owner = await Phone.connect(hub, hub.owner, "controls");
+    const all = await owner.history({ since: began - 1000 });
+    assertEquals([all.type, all.plugin, all.more], ["meter-history", "sim-console", false]);
+    const mine = all.totals.find((r: { meter: string }) => r.meter === IN1);
+    assert(mine && mine.peak <= -14 && mine.peak >= -22 && mine.playing > 0.3, JSON.stringify(all.totals));
+    assert(mine.at >= began - 1000 && mine.last > mine.at);
+    // The same summaries the hub keeps, to one decimal. A reading is never among them.
+    const kept = hub.meterHistory.totals(desk.id, began - 1000, Date.now() + 1000).find((r) =>
+      r.meter === IN1
+    )!;
+    assertEquals(mine.peak, Math.round(kept.peak * 10) / 10);
+    // One meter in steps: a summary for each step in which it played.
+    const steps = await owner.history({ since: began - 1000, meter: IN1, every: "30s" });
+    assertEquals([steps.meter, steps.every, steps.more, steps.totals], [IN1, "30s", false, undefined]);
+    assert(steps.points.length >= 1 && steps.points.every((p: { peak: number }) => p.peak <= -14));
+    // A step that is not one, a stretch of time that is not one, and a device that is not there: nothing.
+    assertEquals((await owner.history({ meter: IN1, every: "7s" })).points, []);
+    assertEquals((await owner.history({ since: Date.now(), until: began })).totals, []);
+    assertEquals((await owner.history({}, "no-such-device")).totals, []);
+    // Nothing before the hub began.
+    assertEquals((await owner.history({ since: began - 9_000_000, until: began - 8_000_000 })).totals, []);
+
+    // A musician may move their own ear mix and may not watch the board's meters, now or after the fact.
+    const sam = await Phone.connect(hub, "Sam", "one-fader");
+    assertEquals((await sam.history({ since: began - 1000 })).totals, []);
+    assertEquals((await sam.history({ since: began - 1000, meter: IN1, every: "30s" })).points, []);
+    // A screen that was not given the board is told nothing of it, whoever is at it.
+    hub.approvals.set(hub.owner.id, "controls", []);
+    const again = await Phone.connect(hub, hub.owner, "controls");
+    assertEquals((await again.history({ since: began - 1000 })).totals, []);
+    for (const p of [owner, sam, again]) await p.close();
   } finally {
     await hub.stop();
   }

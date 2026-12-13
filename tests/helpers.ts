@@ -300,7 +300,7 @@ export class Phone {
         if (m.full) this.values[m.plugin] = { ...m.values };
         else Object.assign(this.values[m.plugin] ??= {}, m.values);
       }
-      if (["ack", "ack-many", "log", "docs", "doc-ack", "pictures"].includes(m.type)) {
+      if (["ack", "ack-many", "log", "docs", "doc-ack", "pictures", "meter-history"].includes(m.type)) {
         this.#acks.get(m.ref)?.(m);
       }
     };
@@ -350,6 +350,11 @@ export class Phone {
       this.#acks.set(ref, resolve);
       this.#ws.send(JSON.stringify({ ...m, ref }));
     });
+  }
+
+  /** Ask how loud a device's meters were: each as one summary, or one of them in steps. */
+  history(asked: Record<string, unknown> = {}, plugin = "sim-console"): Promise<Msg> {
+    return this.#ask({ type: "meter-history", plugin, ...asked });
   }
 
   /** Ask for the pictures a device's driver ships, by the paths its notes give. */

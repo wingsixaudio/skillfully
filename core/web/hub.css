@@ -548,6 +548,20 @@ dialog h2 {
   color: var(--dim);
   line-height: 1.45;
 }
+/* A small heading over a list of facts, in a dialog. */
+h4.sub {
+  margin: 16px 0 0;
+  font-size: var(--size-small);
+  font-weight: 600;
+  color: var(--text);
+}
+h4.sub + .facts {
+  margin-top: 4px;
+}
+.facts strong {
+  color: var(--text);
+  font-weight: 500;
+}
 .about {
   background: var(--well);
   border: 1px solid var(--rail);

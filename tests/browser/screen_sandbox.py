@@ -1446,6 +1446,57 @@ async def main():
         titles = [x["title"] + ": " + x.get("about", "") for x in said["lines"] if x["title"].startswith("Skill ")]
         check("and both are in the log as what they were", titles[:2] == ["Skill removed: Before a service", "Skill added: Before a service"], str(titles))
 
+        # --- Screens from the store: added, opened, replaced by a newer one, and removed ---
+        await owner.goto(base + "/admin/screens"); await owner.wait_for_selector("#screens .item")
+        built_in = owner.locator("#screens .item[data-screen='controls']")
+        told = await built_in.inner_text()
+        check("Screens says which version each screen is and that it came with the hub, and one that did has no Remove", "Version " in told and "Included with Skillfully" in told and await built_in.locator("button", has_text="Remove").count() == 0, told)
+        await owner.click("#screenAdd"); await owner.wait_for_selector("#screenShelf .item[data-screen='stage-list']")
+        check("Add screen lists what the store has, and nothing is chosen yet", "Stage list" in await owner.locator("#screenShelf").inner_text() and await owner.locator("#dlgOk").is_disabled())
+        await owner.click("#screenShelf .item[data-screen='stage-list'] button"); await owner.wait_for_selector("#screenRest:not([hidden]) h4")
+        seen = await owner.locator("#screenRest").inner_text()
+        check("choosing one shows what it can use, what it offers a role, and that adding it gives nobody anything", "Any device: read only" in seen and "See the list" in seen and "Adding it gives nobody anything" in seen and "Built by the store" in seen, seen)
+        if shots: await owner.screenshot(path=f"{shots}/15b-screen-from-store.png")
+        await ok_dialog()
+        listed = owner.locator("#screens .item[data-screen='stage-list']")
+        await listed.wait_for()
+        told = await listed.inner_text()
+        check("added, it is listed as from the store, with a Remove and no devices", "Version 1.0.0" in told and "From the store" in told and await listed.locator("button", has_text="Remove").count() == 1 and "No devices" in told, told)
+        check("and the page says what to do next", "Added Stage list. Choose its devices here" in await owner.locator("#screensMsg").inner_text())
+        await listed.get_by_role("button", name="Choose devices").click()
+        await owner.locator("#dlgBody label.check", has_text="Simulated board").locator("input").check()
+        await ok_dialog()
+        await owner.wait_for_function("() => document.querySelector(\"#screens .item[data-screen='stage-list'] .chip.on\")")
+        # Someone has it open while a newer one takes its place.
+        watcher = await owner_ctx.new_page()
+        await watcher.goto(base + "/s/stage-list")
+        stage = watcher.frame_locator("#screen")
+        await stage.locator("#devices li", has_text="Simulated board").wait_for(timeout=8000)
+        check("it opens like any screen, shut in its frame, and is told of the device it was given", await stage.locator("#v").inner_text() == "Stage list 1.0.0" and await watcher.locator("#screen").get_attribute("sandbox") is not None)
+        urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f"http://127.0.0.1:{os.environ.get('STORE_PORT', '7008')}/publish-newer-screen").read()
+        up = owner.locator("#screens .item[data-screen='stage-list'] button", has_text="Update to 1.1.0")
+        for _ in range(40):
+            await owner.reload(); await owner.wait_for_selector("#screens .item[data-screen='stage-list']")
+            if await up.count(): break
+            await owner.wait_for_timeout(500)
+        check("when the store has a newer one, the screen offers the update", await up.count() == 1)
+        await up.click(); await owner.wait_for_selector("#screenRest h4")
+        seen = await owner.locator("#screenRest").inner_text()
+        check("before it is replaced, what the newer one could do that this one cannot is set out", "What changes: it can do more" in seen and "Can now use: Any device: read and change" in seen and "“See the list” would allow more" in seen and "replaces 1.0.0" in seen, seen)
+        if shots: await owner.screenshot(path=f"{shots}/15c-screen-update.png")
+        await ok_dialog()
+        await owner.wait_for_function("() => document.querySelector(\"#screens .item[data-screen='stage-list']\")?.textContent.includes('Version 1.1.0')")
+        await stage.locator("#v", has_text="1.1.0").wait_for(timeout=15000)
+        check("replaced, it keeps its device, and the page that had it open shows the new one by itself", await stage.locator("#devices li", has_text="Simulated board").count() == 1 and "Updated Stage list to 1.1.0." in await owner.locator("#screensMsg").inner_text())
+        await owner.locator("#screens .item[data-screen='stage-list'] button", has_text="Remove").click(); await ok_dialog()
+        await owner.wait_for_function("() => !document.querySelector(\"#screens .item[data-screen='stage-list']\")")
+        await watcher.wait_for_url(lambda u: "/s/stage-list" not in u, timeout=15000)
+        check("removed, it is gone from the list, and the page that had it open is sent somewhere else", "/s/stage-list" not in watcher.url and await owner.locator("#screens .item[data-screen='controls']").count() == 1)
+        await watcher.close()
+        said = await (await owner_ctx.request.get(base + "/admin/api/log?kind=devices")).json()
+        titles = [x["title"] + ": " + x.get("about", "") for x in said["lines"] if x["title"].startswith("Screen ")]
+        check("and all three are in the log as what they were", titles[:3] == ["Screen removed: Stage list", "Screen updated: Stage list", "Screen added: Stage list"], str(titles))
+
         # --- The agent: someone on the team who is not a person ---
         secret_key = "sk-browser-test-key-123456"
         await owner.goto(base + "/admin/hub"); await owner.wait_for_selector("#agentMake")
