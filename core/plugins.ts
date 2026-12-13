@@ -3,11 +3,12 @@
 // exactly what the hub would say.
 
 import * as fs from "node:fs/promises";
-import type { Manifest } from "../contract/mod.ts";
+import type { Manifest, Note } from "../contract/mod.ts";
 import { abilitiesProblem, ANY, DOCUMENTS, RESERVED } from "./access.ts";
 import { parts as skillParts, SKILL_MAX } from "./agent_skills.ts";
 import type { Capabilities } from "./capabilities.ts";
 import { realPath } from "./paths.ts";
+import { readNotes } from "./notes.ts";
 import { inspectImports, loadManifest } from "./process.ts";
 import { runtimeOf } from "./runtimes.ts";
 
@@ -17,6 +18,8 @@ export interface Inspected {
   dir: string;
   /** Things that are allowed but that the author probably did not intend. */
   warnings: string[];
+  /** For a driver that has them: what it says about its values. */
+  notes?: Note[];
 }
 
 async function isFile(path: string): Promise<boolean> {
@@ -52,8 +55,22 @@ export async function inspectPlugin(
     runtimeOf(manifest); // throws when this hub has nothing that runs it
     const problem = capabilities.declaredProblem(manifest.capabilities);
     if (problem) throw new Error(`${manifest.id}: ${problem}`);
+    // What it says about its values has to be there and has to be notes, or people and an agent would be
+    // told nothing with no sign of why.
+    const notes = readNotes(real, manifest);
+    // A note that could never be about anything is a slip of its author's: a kind of value the hub has no
+    // place for under that capability.
+    for (const note of notes) {
+      const parts = note.key.split("/");
+      const fits = (capabilities.get(parts[0])?.def.values ?? []).some((v) => {
+        const want = v.key.split("/");
+        return want.length === parts.length - 1 &&
+          want.every((w, i) => w.startsWith("{") || parts[i + 1].includes("*") || w === parts[i + 1]);
+      });
+      if (!fits) warnings.push(`its note about "${note.key}" fits no kind of value a ${parts[0]} has`);
+    }
     if (opts.imports) await inspectImports(real, manifest);
-    return { manifest, dir: real, warnings };
+    return { manifest, dir: real, warnings, ...(notes.length ? { notes } : {}) };
   }
 
   for (const name of Object.keys(manifest.uses ?? {})) {

@@ -32,7 +32,7 @@ const capabilities = await Capabilities.load(CAPABILITIES_DIR);
 let failed = 0;
 for (const dir of dirs) {
   try {
-    const { manifest, warnings } = await inspectPlugin(dir, capabilities, {
+    const { manifest, warnings, notes } = await inspectPlugin(dir, capabilities, {
       imports: true,
     });
     console.log(`OK    ${manifest.kind} ${manifest.id} ${manifest.version}`);
@@ -44,6 +44,7 @@ for (const dir of dirs) {
       console.log(`      asks for:   ${reach.join(", ") || "nothing on the network"}`);
       const note = runtimeOf(manifest).note;
       if (note) console.log(`      runs as:    ${note}`);
+      if (notes) console.log(`      says:       ${notes.length} notes on its values`);
     } else {
       const uses = Object.entries(manifest.uses ?? {}).map(([k, v]) => `${k} (${v})`).join(", ");
       console.log(`      uses:       ${uses || "nothing"}`);

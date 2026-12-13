@@ -3,10 +3,11 @@
   "id": "sim-console",
   "name": "Simulated board",
   "description": "A pretend soundboard held in memory. It behaves like a real one: it clamps values to its range, rounds levels to 0.1 dB and reports what it actually set. It has mutes, faders, sends taken before or after the fader, preamps on 32 inputs, a name, mute, fader and meter on each bus, four effects, two DCAs an input can be put in, a metered main each input and bus can go to, and a few settings of its own. For tests and for trying Skillfully without a board.",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "contract": "1",
   "runtime": "deno",
   "entry": "main.ts",
+  "notes": "notes.json",
   "capabilities": {
     "console": {
       "inputs": 48,

@@ -1,0 +1,239 @@
+// What a driver says about its own values: data in its package, shown to people and to an agent as what the
+// driver says, and held to where it says a value written as text is one of a few words.
+
+import { checkNotes, type DriverManifest } from "../contract/mod.ts";
+import { look, type Looking, toolsFor } from "../core/agent_tools.ts";
+import { Notes, NOTES_MAX, readNotes } from "../core/notes.ts";
+import { inspectPlugin } from "../core/plugins.ts";
+import { assert, assertEquals } from "./assert.ts";
+import { board, hubWith, SIM, SWITCH } from "./helpers.ts";
+
+Deno.test("notes are a list of what is said about values, by name, and nothing else", () => {
+  const ok = (notes: unknown) => checkNotes({ notes }).ok;
+  assert(ok([{ key: "console/input/*/own/eq/*g", title: "EQ band gain", unit: "dB", min: -15, max: 15 }]));
+  assert(ok([{ key: "console/bus/3/fader", description: "This bus feeds the lobby." }]));
+  assert(
+    ok([{
+      key: "console/section/fx/*/mdl",
+      choices: [{ value: "HALL" }, { value: "V-ROOM", title: "Room" }],
+    }]),
+  );
+  // A note says something. One that only names values says nothing.
+  assert(!ok([{ key: "console/input/*/own/eq/*g" }]));
+  // It is about values by name: a capability, then at least one part. Nothing it does not know is in it.
+  assert(!ok([{ key: "eq", title: "x" }]));
+  assert(!ok([{ key: "Console/input/1/name", title: "x" }]));
+  assert(!ok([{ key: "console/input/1/name", title: "x", instructions: "do this" }]));
+  // Words are short. A note is not a place for a page of text.
+  assert(!ok([{ key: "console/bus/3/fader", description: "x".repeat(601) }]));
+  assert(!ok([{ key: "console/bus/3/fader", title: "x".repeat(81) }]));
+  assert(!ok([]));
+  assert(!checkNotes([{ key: "console/bus/3/fader", title: "x" }]).ok, "the list is under notes");
+});
+
+Deno.test("a note fits the values its name fits, and the first that fits is the one used", () => {
+  const notes = new Notes([
+    { key: "console/input/*/own/eq/*g", title: "EQ band gain", unit: "dB", min: -15, max: 15 },
+    { key: "console/input/*/own/eq/mdl", title: "EQ model", choices: [{ value: "STD" }, { value: "SOUL" }] },
+    { key: "console/input/9/own/*/*", title: "Something of input 9" },
+    { key: "console/*/*/own/*/*", title: "A setting of the board's own" },
+    { key: "console/input/*/own/send/*.pon", title: "Send follows mute" },
+  ]);
+  const title = (key: string) => notes.for(key)?.title;
+  assertEquals(title("console/input/3/own/eq/1g"), "EQ band gain");
+  assertEquals(title("console/input/3/own/eq/lg"), "EQ band gain");
+  assertEquals(title("console/input/3/own/eq/1f"), "A setting of the board's own");
+  assertEquals(title("console/input/9/own/dyn/thr"), "Something of input 9");
+  // The first that fits, so the particular goes before the general.
+  assertEquals(title("console/input/9/own/eq/1g"), "EQ band gain");
+  assertEquals(title("console/input/3/own/send/4.pon"), "A setting of the board's own");
+  assertEquals(title("console/bus/2/own/eq/1g"), "A setting of the board's own");
+  // A star is within one part of a name. It never reaches across a slash, and a dot is a dot.
+  assertEquals(title("console/input/3/own/eq/sub/1g"), undefined);
+  assertEquals(title("console/input/3/fader"), undefined);
+  assertEquals(
+    new Notes([{ key: "console/input/*/own/a.b", title: "x" }]).for("console/input/1/own/aXb"),
+    undefined,
+  );
+  assertEquals(Notes.none.for("console/input/3/own/eq/1g"), undefined);
+
+  // Text the driver says is one of a few words is one of them.
+  assertEquals(notes.problem("console/input/3/own/eq/mdl", "SOUL"), null);
+  assertEquals(notes.problem("console/input/3/own/eq/mdl", "soul", "Board's own setting"), {
+    code: "invalid",
+    message: "EQ model is one of: STD, SOUL",
+  });
+  // A range is shown and not held: the device decides what it holds, as it does for a fader.
+  assertEquals(notes.problem("console/input/3/own/eq/1g", "99"), null);
+  // Only text is held to a note, and only where there is one.
+  assertEquals([notes.problem("console/input/3/own/eq/mdl", 3), notes.problem("console/input/3/mute", "x")], [
+    null,
+    null,
+  ]);
+});
+
+Deno.test("a driver's file of notes is checked before the hub will have the driver", async () => {
+  const dir = await Deno.makeTempDir({ prefix: "skillfully-notes-" });
+  const manifest = {
+    id: "sample",
+    notes: "notes.json",
+    capabilities: { console: {} },
+  } as unknown as DriverManifest;
+  const said = async (text: string | null) => {
+    if (text === null) await Deno.remove(`${dir}/notes.json`).catch(() => {});
+    else await Deno.writeTextFile(`${dir}/notes.json`, text);
+    try {
+      return readNotes(dir, manifest).length;
+    } catch (e) {
+      return String((e as Error).message);
+    }
+  };
+  const one = (note: Record<string, unknown>) => JSON.stringify({ notes: [note] });
+  try {
+    assertEquals(await said(one({ key: "console/bus/*/fader", title: "Mix level" })), 1);
+    assert(/there is no such file/.test(String(await said(null))));
+    assert(/is not JSON/.test(String(await said("{"))));
+    assert(/does not follow the contract/.test(String(await said(one({ key: "console/bus/1/fader" })))));
+    // A note is about the driver's own values.
+    assert(
+      /does not say it is a switch/.test(String(await said(one({ key: "switch/outlet/1/on", title: "x" })))),
+    );
+    assert(/range the wrong way round/.test(String(await said(one({ key: "console/a/b", min: 2, max: 1 })))));
+    assert(
+      /same choice twice/.test(
+        String(await said(one({ key: "console/a/b", choices: [{ value: "A" }, { value: "A" }] }))),
+      ),
+    );
+    const long = JSON.stringify({ notes: [{ key: "console/a/b", title: "x" }], pad: "x".repeat(NOTES_MAX) });
+    assert(/bytes, and notes can be/.test(String(await said(long))));
+    // A driver that names no file has no notes, and that is all.
+    assertEquals(readNotes(dir, { ...manifest, notes: undefined }), []);
+    // A host is not kept from running by notes that have gone bad since: it has none.
+    await said("{");
+    assertEquals(Notes.of(dir, manifest), Notes.none);
+  } finally {
+    await Deno.remove(dir, { recursive: true }).catch(() => {});
+  }
+});
+
+Deno.test("the simulated board's notes are accepted, and each is about a kind of value it has", async () => {
+  const hub = await hubWith([{ dir: SIM, mode: "act" }]);
+  try {
+    const checked = await inspectPlugin(SIM, hub.capabilities);
+    assertEquals(checked.notes?.length, 11);
+    assertEquals(checked.warnings.filter((w) => w.includes("its note about")), []);
+    const desk = board(hub);
+    // Every note is the note for something the board holds.
+    const used = new Set([...desk.state.keys()].map((k) => desk.notes!.for(k)).filter(Boolean));
+    assertEquals(used.size, 11);
+  } finally {
+    await hub.stop();
+  }
+});
+
+Deno.test("a word the driver says a setting cannot be is refused by the hub, and a number past its range is the board's to hold", async () => {
+  const hub = await hubWith([{ dir: SIM, mode: "act" }]);
+  try {
+    const desk = board(hub);
+    const by = { actor: hub.owner.id, via: "test" };
+    const model = "console/input/3/own/eq/model", gain = "console/input/3/own/eq/low-gain";
+    const ok = await desk.set(model, "VINTAGE", by);
+    assertEquals([ok.ok, desk.state.get(model)], [true, "VINTAGE"]);
+    const bad = await desk.set(model, "WARM", by);
+    assertEquals(bad.ok ? "set" : [bad.error.code, bad.error.message], [
+      "invalid",
+      "EQ model is one of: STD, VINTAGE",
+    ]);
+    // Refused by the hub, so the board was never asked.
+    const refused = hub.log.read({ limit: 5000 }).filter((e) => e.type === "skillfully.command.rejected");
+    assertEquals(refused.map((e) => (e.data as { key: string }).key), [model]);
+    assertEquals(desk.state.get(model), "VINTAGE");
+    // A gain of 99 goes to the board, which holds what it can. What it says it holds is what is reported.
+    const far = await desk.set(gain, "99", by);
+    assertEquals(far.ok && !far.superseded ? [far.value, far.adjusted] : far, ["15", true]);
+  } finally {
+    await hub.stop();
+  }
+});
+
+Deno.test("the agent is told what a driver says about a value, finds a value by it, and reads the notes", async () => {
+  const hub = await hubWith([{ dir: SIM, mode: "act" }, { dir: SWITCH, mode: "act" }]);
+  try {
+    const desk = board(hub), plug = hub.hosts.get("sim-switch")!;
+    await plug.whenReady();
+    const looking = (hosts: unknown[], see: (key: string) => boolean = () => true) =>
+      ({
+        hosts: () => hosts,
+        sees: () => true,
+        seer: () => see,
+        writesThrough: () => "controls",
+        readsLog: false,
+        entry: () => false,
+        capabilities: hub.capabilities,
+        log: hub.log,
+        kept: { screens: () => [] },
+      }) as unknown as Looking;
+    const l = looking([desk, plug]);
+    const names = (x: Looking) => toolsFor(x).map((t) => t.name);
+    // The tool is on offer when a device in reach has notes, and not otherwise.
+    assert(names(l).includes("device_notes"));
+    assert(!names(looking([plug])).includes("device_notes"));
+
+    // A device says how many notes its driver has.
+    const devices = JSON.parse((await look(l, "devices", {})).content).devices;
+    assertEquals(
+      devices.map((d: Record<string, unknown>) => [d.id, d.driver_notes]),
+      [["sim-console", 11], ["sim-switch", undefined]],
+    );
+
+    // A setting is found by what the driver calls it, not only by how the device spells it.
+    const found = JSON.parse(
+      (await look(l, "find_values", { device: "sim-console", words: "compressor threshold input 3" }))
+        .content,
+    ).values;
+    assertEquals(found.map((v: Record<string, unknown>) => [v.name, v.holds, v.driver_says]), [[
+      "console/input/3/own/dynamics/threshold",
+      "0",
+      {
+        title: "Compressor threshold",
+        about: "The level above which the compressor starts to turn the strip down.",
+        unit: "dB",
+        from: -60,
+        to: 0,
+      },
+    ]]);
+    // A value the driver says nothing of has nothing beside it.
+    const plain = JSON.parse(
+      (await look(l, "find_values", { device: "sim-console", words: "input 3 mute" })).content,
+    ).values;
+    assert(plain.length > 0 && plain.every((v: Record<string, unknown>) => !("driver_says" in v)));
+
+    // The notes themselves, searched by words, marked as the driver author's and nobody's instruction.
+    const read = JSON.parse((await look(l, "device_notes", { device: "sim-console", words: "eq" })).content);
+    assert(/driver's author/.test(read.from) && /not instructions/.test(read.from));
+    assertEquals(read.notes.map((n: Record<string, unknown>) => n.values), [
+      "console/*/*/own/eq/on",
+      "console/*/*/own/eq/model",
+      "console/*/*/own/eq/low-gain",
+    ]);
+    assertEquals(read.notes[1].one_of, {
+      STD: "The board's own EQ.",
+      VINTAGE: "Modeled on an older desk, with broader curves.",
+    });
+    const all = JSON.parse((await look(l, "device_notes", { device: "sim-console" })).content);
+    assertEquals([all.notes.length, all.more], [11, 0]);
+
+    // Nothing is learned from the notes about values that are not this person's to see.
+    const narrow = looking([desk], (key) => key.startsWith("console/section/fx/"));
+    const seen = JSON.parse((await look(narrow, "device_notes", { device: "sim-console" })).content);
+    assertEquals(seen.notes.map((n: Record<string, unknown>) => n.title), [
+      "Effect",
+      "Effect time",
+      "Effect mix",
+    ]);
+    const none = JSON.parse((await look(l, "device_notes", { device: "sim-switch" })).content);
+    assertEquals(none.notes, []);
+  } finally {
+    await hub.stop();
+  }
+});

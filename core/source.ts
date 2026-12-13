@@ -5,6 +5,7 @@
 // the two they are talking to, so none of them needs to know which it is.
 
 import type { HealthStatus, Mode, Reported, Value, Values } from "../contract/mod.ts";
+import type { Notes } from "./notes.ts";
 
 export interface SetContext {
   /** Who asked. An ID, never a name. */
@@ -45,6 +46,8 @@ export interface Source {
   readonly name: string;
   /** The kinds of thing it is, each with the options it declared. Keys start with one of these names. */
   readonly capabilities: Record<string, Record<string, unknown>>;
+  /** What its driver says about its values, where it says anything. Shown as that, never followed. */
+  readonly notes?: Notes;
   /** listen: nothing is sent to it. act: what people and rules ask for is. */
   mode: Mode;
   status: SourceStatus;
