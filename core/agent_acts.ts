@@ -120,6 +120,12 @@ export function propose(l: Looking, input: Record<string, unknown>): Proposed {
       proposal: change(l.seer(host.id), host, key, to, undefined, through, `Press ${what} on ${name}?`),
     };
   }
+  const noted = host.notes?.for(key);
+  const unit = def.unit ?? noted?.unit;
+  const called = (v: Value | undefined) => {
+    const title = typeof v === "string" ? noted?.choices?.find((c) => c.value === v)?.title : undefined;
+    return title ? ` (${title.slice(0, 80)})` : "";
+  };
   // What can be set is never a list.
   const held = host.state.get(key);
   const from = Array.isArray(held) ? undefined : held;
@@ -132,7 +138,11 @@ export function propose(l: Looking, input: Record<string, unknown>): Proposed {
       to,
       from,
       through,
-      `Set ${def.title} (${key}) on ${name} to ${shown(to, def.unit)}? It is ${shown(from, def.unit)} now.`,
+      // In the driver's words where it has them: "Label icon" and not "Board's own setting", and beside a
+      // word the device writes, what the driver calls it: “50” (Handheld Mic).
+      `Set ${noted?.title ?? def.title} (${key}) on ${name} to ${shown(to, unit)}${called(to)}? It is ${
+        shown(from, unit)
+      }${called(from)} now.`,
     ),
   };
 }
@@ -216,9 +226,13 @@ async function carryOut(
       done: false,
     };
   }
+  // What the driver calls the thing it now holds, where it is one of the words the driver names.
+  const title = typeof r.value === "string"
+    ? p.host.notes?.for(p.key)?.choices?.find((c) => c.value === r.value)?.title?.slice(0, 80)
+    : undefined;
   const held = p.to === true && p.from === undefined
     ? ""
-    : ` The device now holds ${JSON.stringify(r.value)}.`;
+    : ` The device now holds ${JSON.stringify(r.value)}${title ? `, which is ${title}` : ""}.`;
   // Only what the agent may see for this person is named.
   const also = Object.fromEntries(Object.entries(await watch.also()).filter(([k]) => p.sees(k)));
   const moved = Object.keys(also).length
@@ -232,7 +246,9 @@ async function carryOut(
     }${moved}`,
     words: p.from === undefined
       ? "Done"
-      : `Done: now ${typeof r.value === "string" ? `“${r.value.slice(0, 80)}”` : r.value}`,
+      : `Done: now ${typeof r.value === "string" ? `“${r.value.slice(0, 80)}”` : r.value}${
+        title ? ` (${title})` : ""
+      }`,
     done: true,
   };
 }
