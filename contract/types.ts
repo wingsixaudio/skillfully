@@ -135,6 +135,11 @@ export interface ValueDef {
    * device calls the thing. A value that is not one of them is refused, set or reported.
    */
   choices?: Choice[];
+  /**
+   * For a value with choices, the option that lists which of them this device has. A value without it has
+   * every choice on every device.
+   */
+  offered?: string;
   /** For a list: what every row holds. */
   fields?: FieldDef[];
   /** For a list: the most rows it may hold. */

@@ -432,6 +432,21 @@ Deno.test("a section of a board is described by the names the board gives it", a
     6,
     { value: "group", title: "Control group" },
   ]);
+  // Where a device has only some of the words, a screen is told those.
+  const has = (more: Record<string, unknown>) => ({
+    ...board,
+    capabilities: { console: { ...board.capabilities.console, ...more } },
+  });
+  assertEquals(C.describe("console/input/3/bus/2/tap", defs, has({ taps: ["post", "pre"] })).choices, [
+    { value: "pre", title: "Before fader" },
+    { value: "post", title: "After fader" },
+  ]);
+  // A fixed word between two things the board names keeps them apart.
+  assertEquals(C.describe("console/input/3/to/main/st/on", defs, has({ to: {} })).which, "input 3, main st");
+  assertEquals(
+    C.describe("console/section/main/st/to/mtx/2/on", defs, has({ section: { to: {} } })).which,
+    "main st, mtx 2",
+  );
 });
 
 Deno.test("a key is described from the definitions a screen is handed, and a slider's travel follows", () => {

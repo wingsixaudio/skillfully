@@ -614,7 +614,8 @@
     const out = [];
     let together = false;
     want.forEach((w, i) => {
-      if (!w.startsWith("{")) return;
+      // A fixed word between two things the device names keeps them apart: "main st, mtx 1".
+      if (!w.startsWith("{")) return void (together = false);
       const own = named.includes(w.slice(1, -1));
       if (own && together) out[out.length - 1] += ` ${parts[i]}`;
       else out.push(own ? parts[i] : `${w.slice(1, -1)} ${parts[i]}`);
@@ -655,8 +656,17 @@
         unit: def.unit,
         // Set only for text that holds something more than words, such as a date and time.
         ...(def.format ? { format: def.format } : {}),
-        // One of a few fixed words: each, with what a person is shown for it.
-        ...(def.choices ? { choices: def.choices.map((c) => ({ value: c.value, title: c.title })) } : {}),
+        // One of a few fixed words: each one this device has, with what a person is shown for it.
+        ...(def.choices
+          ? {
+            choices: def.choices
+              .filter((c) => {
+                const has = def.offered && plugin ? optionOf(plugin, capability, def.offered) : undefined;
+                return !Array.isArray(has) || has.includes(c.value);
+              })
+              .map((c) => ({ value: c.value, title: c.title })),
+          }
+          : {}),
         // Set only for a list: what every row holds.
         ...(def.fields ? { fields: def.fields } : {}),
         // Set only for a list about people: which field is the person, and which their name.

@@ -76,7 +76,8 @@ export class Names {
     const which: string[] = [];
     let together = false;
     shape.forEach((part, i) => {
-      if (!part.startsWith("{")) return;
+      // A fixed word between two things the device names keeps them apart: "main st, mtx 1".
+      if (!part.startsWith("{")) return void (together = false);
       const name = part.slice(1, -1);
       const own = named.has(name) && !each(i);
       const words = each(i) ? `each ${name}` : own ? span(i) : `${name} ${span(i)}`;
