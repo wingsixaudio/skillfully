@@ -55,7 +55,7 @@
             "type": "number"
           },
           "choices": {
-            "description": "For a value the device writes as text that is one of a few words of its own: each word, exactly as the device writes it, with what it means. The hub refuses any other.",
+            "description": "For a value the device writes as text that is one of a few words of its own: each word, exactly as the device writes it, with what it means. The hub refuses any other. A word can also say what it looks like: a color, or a picture kept as a file in the driver's own folder. Those are for a screen to show a person. They are never given to an agent.",
             "type": "array",
             "minItems": 1,
             "maxItems": 100,
@@ -79,6 +79,17 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 200
+                },
+                "color": {
+                  "description": "The color this word stands for, where it stands for one: the color of a strip's label. Six hexadecimal digits after a hash, in lowercase.",
+                  "type": "string",
+                  "pattern": "^#[0-9a-f]{6}$"
+                },
+                "image": {
+                  "description": "A picture of what this word stands for: the path of an SVG file in the driver's own folder, at most 8,000 bytes, made of plain shapes and nothing else. Only its shape is used: a screen shows it in whatever color suits where it is, so it is drawn as solid shapes and does not rely on colors of its own.",
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9_-]*(/[a-z0-9][a-z0-9_-]*){0,3}\\.svg$",
+                  "maxLength": 120
                 }
               }
             }

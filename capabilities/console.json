@@ -238,6 +238,21 @@
             "description": "True when a bus's name can be set from outside the board. The board may cut a name to the length it keeps.",
             "type": "boolean",
             "default": false
+          },
+          "color": {
+            "description": "True when the board says the color of each bus's label.",
+            "type": "boolean",
+            "default": false
+          },
+          "icon": {
+            "description": "True when the board says which picture is on each bus's label.",
+            "type": "boolean",
+            "default": false
+          },
+          "relabel": {
+            "description": "True when the color and the picture of a bus's label can be set from outside the board.",
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -363,6 +378,21 @@
             "description": "True when the name of one of its other sections can be set from outside the board. The board may cut a name to the length it keeps.",
             "type": "boolean",
             "default": false
+          },
+          "color": {
+            "description": "True when the board says the color of each section's label.",
+            "type": "boolean",
+            "default": false
+          },
+          "icon": {
+            "description": "True when the board says which picture is on each section's label.",
+            "type": "boolean",
+            "default": false
+          },
+          "relabel": {
+            "description": "True when the color and the picture of a section's label can be set from outside the board.",
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -446,6 +476,21 @@
         "description": "True when the board says what feeds each input.",
         "type": "boolean",
         "default": false
+      },
+      "color": {
+        "description": "True when the board says the color of each input's label.",
+        "type": "boolean",
+        "default": false
+      },
+      "icon": {
+        "description": "True when the board says which picture is on each input's label.",
+        "type": "boolean",
+        "default": false
+      },
+      "relabel": {
+        "description": "True when the color and the picture of an input's label can be set from outside the board.",
+        "type": "boolean",
+        "default": false
       }
     }
   },
@@ -459,6 +504,30 @@
         "input": "inputs"
       },
       "writableWhen": "rename"
+    },
+    {
+      "key": "input/{input}/color",
+      "title": "Label color",
+      "description": "The color of the input's label on the board, as the board's own word for it. Boards have different colors, so the word is the board's, and its driver's notes say which color each word is.",
+      "kind": "text",
+      "writable": false,
+      "when": "color",
+      "writableWhen": "relabel",
+      "bounds": {
+        "input": "inputs"
+      }
+    },
+    {
+      "key": "input/{input}/icon",
+      "title": "Label icon",
+      "description": "The picture on the input's label on the board, as the board's own word or number for it. Its driver's notes say what each one is, and can carry a picture of it.",
+      "kind": "text",
+      "writable": false,
+      "when": "icon",
+      "writableWhen": "relabel",
+      "bounds": {
+        "input": "inputs"
+      }
     },
     {
       "key": "input/{input}/source",
@@ -763,6 +832,30 @@
       "writableWhen": "bus.rename"
     },
     {
+      "key": "bus/{bus}/color",
+      "title": "Bus label color",
+      "description": "The color of the bus's label on the board, as the board's own word for it. Boards have different colors, so the word is the board's, and its driver's notes say which color each word is.",
+      "kind": "text",
+      "writable": false,
+      "when": "bus.color",
+      "writableWhen": "bus.relabel",
+      "bounds": {
+        "bus": "buses"
+      }
+    },
+    {
+      "key": "bus/{bus}/icon",
+      "title": "Bus label icon",
+      "description": "The picture on the bus's label on the board, as the board's own word or number for it. Its driver's notes say what each one is, and can carry a picture of it.",
+      "kind": "text",
+      "writable": false,
+      "when": "bus.icon",
+      "writableWhen": "bus.relabel",
+      "bounds": {
+        "bus": "buses"
+      }
+    },
+    {
       "key": "bus/{bus}/mute",
       "title": "Bus mute",
       "kind": "boolean",
@@ -996,6 +1089,32 @@
         "which"
       ],
       "writableWhen": "section.rename"
+    },
+    {
+      "key": "section/{sort}/{which}/color",
+      "title": "Section label color",
+      "description": "The color of the section's label on the board, as the board's own word for it. Boards have different colors, so the word is the board's, and its driver's notes say which color each word is.",
+      "kind": "text",
+      "writable": false,
+      "when": "section.color",
+      "writableWhen": "section.relabel",
+      "names": [
+        "sort",
+        "which"
+      ]
+    },
+    {
+      "key": "section/{sort}/{which}/icon",
+      "title": "Section label icon",
+      "description": "The picture on the section's label on the board, as the board's own word or number for it. Its driver's notes say what each one is, and can carry a picture of it.",
+      "kind": "text",
+      "writable": false,
+      "when": "section.icon",
+      "writableWhen": "section.relabel",
+      "names": [
+        "sort",
+        "which"
+      ]
     },
     {
       "key": "section/{sort}/{which}/mute",

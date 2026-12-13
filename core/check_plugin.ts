@@ -44,7 +44,14 @@ for (const dir of dirs) {
       console.log(`      asks for:   ${reach.join(", ") || "nothing on the network"}`);
       const note = runtimeOf(manifest).note;
       if (note) console.log(`      runs as:    ${note}`);
-      if (notes) console.log(`      says:       ${notes.length} notes on its values`);
+      if (notes) {
+        const pictures = new Set(notes.flatMap((n) => (n.choices ?? []).flatMap((c) => c.image ?? []))).size;
+        console.log(
+          `      says:       ${notes.length} notes on its values${
+            pictures ? `, with ${pictures} pictures` : ""
+          }`,
+        );
+      }
     } else {
       const uses = Object.entries(manifest.uses ?? {}).map(([k, v]) => `${k} (${v})`).join(", ");
       console.log(`      uses:       ${uses || "nothing"}`);

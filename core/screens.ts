@@ -39,6 +39,8 @@ interface Connection {
 const capabilityOf = (key: string) => key.slice(0, key.indexOf("/"));
 /** The most values one act may set. More than this is done in parts, which also lets a screen show how far it is. */
 const SET_MANY_MOST = 1000;
+/** The most pictures a screen is handed for one asking. It asks again for more. */
+const PICTURES_AT_ONCE = 128;
 
 const tell = (ws: Socket, m: unknown) => {
   if (ws.readyState === OPEN) ws.send(JSON.stringify(m));
@@ -674,6 +676,7 @@ export class Screens {
       limit?: unknown;
       traceid?: unknown;
       keys?: unknown;
+      images?: unknown;
       do?: unknown;
       input?: unknown;
       values?: unknown;
@@ -700,6 +703,26 @@ export class Screens {
     // A screen's documents: given to whoever may read them, changed only by whoever may write that one.
     if (m.type === "docs" || m.type === "doc-put" || m.type === "doc-remove") {
       return await this.#documents(c, m, via);
+    }
+    // The pictures a device's driver ships for what its values can be: an icon by its number. A screen asks
+    // for the ones it is about to show, by the path its notes give, and is handed only pictures that the
+    // notes it was given name. So nothing is learned here that it was not already told of.
+    if (m.type === "pictures" && typeof m.plugin === "string") {
+      const host = this.#visible(c).find((h) => h.id === m.plugin);
+      const asked = Array.isArray(m.images)
+        ? m.images.filter((p): p is string => typeof p === "string").slice(0, PICTURES_AT_ONCE)
+        : [];
+      const named = new Set(
+        host?.notes?.pictures
+          ? this.#notesFor(host, c).flatMap((n) => (n.choices ?? []).flatMap((ch) => ch.image ?? []))
+          : [],
+      );
+      const pictures: Record<string, string> = {};
+      for (const path of asked) {
+        const shown = named.has(path) ? host!.notes!.picture(path) : undefined;
+        if (shown) pictures[path] = shown;
+      }
+      return tell(c.socket, { type: "pictures", ref: m.ref ?? null, plugin: m.plugin, pictures });
     }
     if (m.type === "set-many" && typeof m.plugin === "string") {
       return await this.#setMany(

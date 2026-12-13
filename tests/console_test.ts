@@ -236,11 +236,16 @@ Deno.test("a board can report what each bus has of its own, and its other sectio
       desk.state.get("console/section/dca/2/name"),
       desk.state.get("console/section/dca/2/mute"),
       desk.state.get("console/section/dca/2/fader"),
-      desk.state.get("console/section/dca/2/strip/color"),
-      // An effect has no fader, and the board reports none for it.
+      desk.state.get("console/section/dca/2/strip/solo-safe"),
+      // A strip's label has a color and a picture, in the board's own numbers for them.
+      desk.state.get("console/input/9/color"),
+      desk.state.get("console/bus/5/icon"),
+      desk.state.get("console/section/dca/2/color"),
+      // An effect has no fader and no label, and the board reports none for it.
       desk.state.has("console/section/fx/4/fader"),
+      desk.state.has("console/section/fx/4/color"),
     ],
-    ["Bus 5", false, 0, "0", "REVERB", "DCA 2", false, 0, "1", false],
+    ["Bus 5", false, 0, "0", "REVERB", "DCA 2", false, 0, "0", "1", "0", "1", false, false],
   );
   assert(!desk.state.has("console/section/fx/5/model/name") && !desk.state.has("console/bus/17/name"));
   // They are set like anything else: checked against the definition, written the board's way, read back.
@@ -253,7 +258,13 @@ Deno.test("a board can report what each bus has of its own, and its other sectio
   assertEquals(await set("bus/5/own/eq/low-gain", "3.26"), "3.3");
   assertEquals(await set("section/fx/4/model/name", "DELAY"), "DELAY");
   assertEquals(await set("section/fx/4/par/mix", "140"), "100", "written the board's way");
-  assertEquals(await set("section/dca/1/strip/color", "13"), "invalid");
+  assertEquals(await set("section/dca/1/strip/solo-safe", "2"), "invalid");
+  assertEquals(await set("input/9/color", "7"), "7");
+  assertEquals(await set("bus/5/icon", "4"), "4");
+  assertEquals(await set("section/dca/1/color", "8"), "8");
+  // A color the board does not have is refused by the hub, which knows the driver's list of them.
+  assertEquals(await set("input/9/color", "9"), "invalid");
+  assertEquals(await set("input/9/icon", "mic"), "invalid");
   assertEquals(await set("section/dca/1/fader", -6.04), -6);
   assertEquals(await set("section/dca/1/mute", true), true);
   assertEquals(await set("section/dca/1/mute", "1"), "invalid");

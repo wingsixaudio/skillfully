@@ -9,6 +9,182 @@
       "description": "This board keeps the first 16 characters of a name and drops the rest."
     },
     {
+      "key": "console/*/*/color",
+      "title": "Label color",
+      "description": "The color of the strip's label on the board, by the board's number for it.",
+      "choices": [
+        {
+          "value": "1",
+          "title": "Gray",
+          "color": "#8a8f98"
+        },
+        {
+          "value": "2",
+          "title": "Red",
+          "color": "#e5484d"
+        },
+        {
+          "value": "3",
+          "title": "Orange",
+          "color": "#f76b15"
+        },
+        {
+          "value": "4",
+          "title": "Yellow",
+          "color": "#ffc53d"
+        },
+        {
+          "value": "5",
+          "title": "Green",
+          "color": "#30a46c"
+        },
+        {
+          "value": "6",
+          "title": "Cyan",
+          "color": "#00a2c7"
+        },
+        {
+          "value": "7",
+          "title": "Blue",
+          "color": "#3e63dd"
+        },
+        {
+          "value": "8",
+          "title": "Purple",
+          "color": "#8e4ec6"
+        }
+      ]
+    },
+    {
+      "key": "console/section/*/*/color",
+      "title": "Label color",
+      "description": "The color of the strip's label on the board, by the board's number for it.",
+      "choices": [
+        {
+          "value": "1",
+          "title": "Gray",
+          "color": "#8a8f98"
+        },
+        {
+          "value": "2",
+          "title": "Red",
+          "color": "#e5484d"
+        },
+        {
+          "value": "3",
+          "title": "Orange",
+          "color": "#f76b15"
+        },
+        {
+          "value": "4",
+          "title": "Yellow",
+          "color": "#ffc53d"
+        },
+        {
+          "value": "5",
+          "title": "Green",
+          "color": "#30a46c"
+        },
+        {
+          "value": "6",
+          "title": "Cyan",
+          "color": "#00a2c7"
+        },
+        {
+          "value": "7",
+          "title": "Blue",
+          "color": "#3e63dd"
+        },
+        {
+          "value": "8",
+          "title": "Purple",
+          "color": "#8e4ec6"
+        }
+      ]
+    },
+    {
+      "key": "console/*/*/icon",
+      "title": "Label icon",
+      "description": "The picture on the strip's label on the board, by the board's number for it. 0 is no picture.",
+      "choices": [
+        {
+          "value": "0",
+          "title": "None"
+        },
+        {
+          "value": "1",
+          "title": "Microphone",
+          "image": "icons/mic.svg"
+        },
+        {
+          "value": "2",
+          "title": "Voice",
+          "image": "icons/voice.svg"
+        },
+        {
+          "value": "3",
+          "title": "Guitar",
+          "image": "icons/guitar.svg"
+        },
+        {
+          "value": "4",
+          "title": "Keys",
+          "image": "icons/keys.svg"
+        },
+        {
+          "value": "5",
+          "title": "Drums",
+          "image": "icons/drums.svg"
+        },
+        {
+          "value": "6",
+          "title": "Speaker",
+          "image": "icons/speaker.svg"
+        }
+      ]
+    },
+    {
+      "key": "console/section/*/*/icon",
+      "title": "Label icon",
+      "description": "The picture on the strip's label on the board, by the board's number for it. 0 is no picture.",
+      "choices": [
+        {
+          "value": "0",
+          "title": "None"
+        },
+        {
+          "value": "1",
+          "title": "Microphone",
+          "image": "icons/mic.svg"
+        },
+        {
+          "value": "2",
+          "title": "Voice",
+          "image": "icons/voice.svg"
+        },
+        {
+          "value": "3",
+          "title": "Guitar",
+          "image": "icons/guitar.svg"
+        },
+        {
+          "value": "4",
+          "title": "Keys",
+          "image": "icons/keys.svg"
+        },
+        {
+          "value": "5",
+          "title": "Drums",
+          "image": "icons/drums.svg"
+        },
+        {
+          "value": "6",
+          "title": "Speaker",
+          "image": "icons/speaker.svg"
+        }
+      ]
+    },
+    {
       "key": "console/input/*/source",
       "description": "Inputs 1 to 32 are fed by the board's own sockets, which have preamps. The rest are fed by a computer over USB and have none."
     },
@@ -80,20 +256,6 @@
       "max": 0
     },
     {
-      "key": "console/*/*/own/strip/color",
-      "title": "Strip color",
-      "description": "The color of the strip's label on the board, by its number.",
-      "min": 1,
-      "max": 12
-    },
-    {
-      "key": "console/section/dca/*/strip/color",
-      "title": "Strip color",
-      "description": "The color of the DCA's label on the board, by its number.",
-      "min": 1,
-      "max": 12
-    },
-    {
       "key": "console/section/fx/*/model/name",
       "title": "Effect",
       "description": "Which effect is in this slot. Its time and mix keep their values when it changes.",
@@ -124,6 +286,36 @@
       "unit": "%",
       "min": 0,
       "max": 100
+    },
+    {
+      "key": "console/*/*/own/strip/solo-safe",
+      "title": "Solo safe",
+      "description": "Whether the strip stays on when another is soloed.",
+      "choices": [
+        {
+          "value": "0",
+          "title": "Off"
+        },
+        {
+          "value": "1",
+          "title": "On"
+        }
+      ]
+    },
+    {
+      "key": "console/section/dca/*/strip/solo-safe",
+      "title": "Solo safe",
+      "description": "Whether the DCA's strips stay on when another is soloed.",
+      "choices": [
+        {
+          "value": "0",
+          "title": "Off"
+        },
+        {
+          "value": "1",
+          "title": "On"
+        }
+      ]
     }
   ]
 }

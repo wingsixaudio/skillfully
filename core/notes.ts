@@ -21,6 +21,79 @@ import {
 
 /** The most a file of notes may be, in bytes. */
 export const NOTES_MAX = 200_000;
+/** The most one picture may be, in bytes, and the most pictures a driver's notes may name. */
+export const PICTURE_MAX = 8_000, PICTURES_MAX = 256;
+
+/** What a picture may be made of: plain shapes, a group of them, and words that say what it is. */
+const SHAPES = new Set([
+  "svg",
+  "g",
+  "path",
+  "rect",
+  "circle",
+  "ellipse",
+  "line",
+  "polyline",
+  "polygon",
+  "title",
+  "desc",
+]);
+/**
+ * Why a picture cannot be accepted, or null when it can. A picture is shown to people as an image, where it
+ * can run nothing and load nothing. It is still held to plain shapes, so that it is harmless wherever it is
+ * ever shown: nothing that runs, nothing that points anywhere, nothing that brings in something else.
+ */
+export function pictureProblem(text: string): string | null {
+  if (!/^\s*(<\?xml[^>]*\?>\s*)?<svg[\s>]/.test(text) || !/<\/svg>\s*$/.test(text)) {
+    return "is not an SVG picture";
+  }
+  if (/<!|<\?(?!xml)|&[^;\s]*;/.test(text.replace(/^\s*<\?xml[^>]*\?>/, ""))) {
+    return "holds a declaration, a comment or an entity, and a picture is shapes and nothing else";
+  }
+  for (const [, name] of text.matchAll(/<\/?([A-Za-z][\w:.-]*)/g)) {
+    if (!SHAPES.has(name)) {
+      return `holds <${name.slice(0, 30)}>, and a picture is plain shapes and nothing else`;
+    }
+  }
+  if (/[\s"'/]on[a-z]+\s*=/i.test(text)) return "holds something to run";
+  if (/href|url\s*\(|javascript:|data:|style\s*=/i.test(text)) return "points at something outside itself";
+  return null;
+}
+
+/**
+ * Read the pictures a driver's notes name, each by its path in the driver's folder. Throws with a plain
+ * reason when one cannot be accepted. A picture is a file in the package, checked and signed with it.
+ */
+export function readPictures(dir: string, id: string, notes: Note[]): Map<string, string> {
+  const named = new Set(notes.flatMap((n) => (n.choices ?? []).flatMap((c) => (c.image ? [c.image] : []))));
+  if (named.size > PICTURES_MAX) {
+    throw new Error(`${id}: its notes name ${named.size} pictures, and ${PICTURES_MAX} is the most`);
+  }
+  const pictures = new Map<string, string>();
+  if (!named.size) return pictures;
+  const root = fs.realpathSync(dir);
+  for (const path of named) {
+    let real: string;
+    try {
+      real = fs.realpathSync(`${root}/${path}`);
+    } catch {
+      throw new Error(`${id}: its notes name the picture ${path}, and there is no such file`);
+    }
+    // A picture is one of the driver's own files, wherever a link in its folder might lead.
+    if (!real.startsWith(root + "/") && !real.startsWith(root + "\\")) {
+      throw new Error(`${id}: the picture ${path} is not in the driver's own folder`);
+    }
+    const bytes = fs.readFileSync(real);
+    if (bytes.length > PICTURE_MAX) {
+      throw new Error(`${id}: the picture ${path} is ${bytes.length} bytes, and ${PICTURE_MAX} is the most`);
+    }
+    const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+    const problem = pictureProblem(text);
+    if (problem) throw new Error(`${id}: the picture ${path} ${problem}`);
+    pictures.set(path, text);
+  }
+  return pictures;
+}
 
 /** A key with stars, as something that tests a whole name: a star is any run of characters within a part. */
 function matcher(key: string): RegExp {
@@ -69,6 +142,8 @@ export function readNotes(dir: string, manifest: DriverManifest): Note[] {
       throw new Error(`${manifest.id}: the note about "${note.key}" gives the same choice twice`);
     }
   }
+  // Every picture the notes name is there, and is a picture the hub will show.
+  readPictures(dir, manifest.id, checked.value);
   return checked.value;
 }
 
@@ -81,9 +156,37 @@ export class Notes {
   #tests: RegExp[];
   #known = new Map<string, Note | null>();
 
-  constructor(notes: Note[]) {
+  /** The pictures the notes name, by path, as the driver's package holds them. */
+  readonly #pictures: Map<string, string>;
+  /** Each picture as an address a page can show, made the first time it is asked for. */
+  readonly #shown = new Map<string, string>();
+
+  constructor(notes: Note[], pictures = new Map<string, string>()) {
     this.all = notes;
     this.#tests = notes.map((n) => matcher(n.key));
+    this.#pictures = pictures;
+  }
+
+  /** How many pictures the notes name. */
+  get pictures(): number {
+    return this.#pictures.size;
+  }
+
+  /**
+   * One picture, as an address a page can show as an image and nothing else: the picture itself, written
+   * out. Undefined when the notes name no such picture.
+   */
+  picture(path: string): string | undefined {
+    let shown = this.#shown.get(path);
+    if (shown === undefined) {
+      const text = this.#pictures.get(path);
+      if (text === undefined) return undefined;
+      const bytes = new TextEncoder().encode(text);
+      let binary = "";
+      for (const b of bytes) binary += String.fromCharCode(b);
+      this.#shown.set(path, shown = `data:image/svg+xml;base64,${btoa(binary)}`);
+    }
+    return shown;
   }
 
   /** A driver's notes for a host that is about to run it. One that cannot be read has none: it was checked
@@ -91,7 +194,7 @@ export class Notes {
   static of(dir: string, manifest: DriverManifest): Notes {
     try {
       const notes = readNotes(dir, manifest);
-      return notes.length ? new Notes(notes) : Notes.none;
+      return notes.length ? new Notes(notes, readPictures(dir, manifest.id, notes)) : Notes.none;
     } catch {
       return Notes.none;
     }

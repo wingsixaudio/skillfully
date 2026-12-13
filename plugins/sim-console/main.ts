@@ -7,11 +7,11 @@ import type { CommandError, Value, Values } from "../../contract/types.ts";
 // Value names come from capabilities/console.json.
 const levelKey = (input: number, bus: number) => `console/input/${input}/bus/${bus}/level`;
 const INPUT =
-  /^console\/input\/\d+\/(?:(name|mute|fader|preamp\/gain|preamp\/phantom)|bus\/\d+\/(level|pan|on)|own\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+))$/;
-const BUS = /^console\/bus\/\d+\/(?:(name|mute|fader)|own\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+))$/;
+  /^console\/input\/\d+\/(?:(name|color|icon|mute|fader|preamp\/gain|preamp\/phantom)|bus\/\d+\/(level|pan|on)|own\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+))$/;
+const BUS = /^console\/bus\/\d+\/(?:(name|color|icon|mute|fader)|own\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+))$/;
 const SECTION = /^console\/section\/([A-Za-z0-9_.-]+)\/[A-Za-z0-9_.-]+\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)$/;
-/** The name, mute and fader a section has itself, where its sort has them. */
-const STRIP = /^console\/section\/([A-Za-z0-9_.-]+)\/[A-Za-z0-9_.-]+\/(name|mute|fader)$/;
+/** The name, label, mute and fader a section has itself, where its sort has them. */
+const STRIP = /^console\/section\/([A-Za-z0-9_.-]+)\/[A-Za-z0-9_.-]+\/(name|color|icon|mute|fader)$/;
 /** Whether an input or a bus goes to another section, and whether it is in a group. Each is on or off. */
 const FEED =
   /^console\/(?:input|bus)\/\d+\/(?:to\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/on|in\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)$/;
@@ -21,6 +21,12 @@ const TAP = /^console\/input\/\d+\/bus\/\d+\/tap$/;
 const PREAMPS = 32;
 /** How much of a name the board keeps. */
 const NAME_MOST = 16;
+/**
+ * A strip's label has a color and a picture beside its name. This board numbers both, as boards do: eight
+ * colors from 1, and seven pictures from 0, which is none. Its notes say what each number is and looks like.
+ */
+const COLORS = ["1", "2", "3", "4", "5", "6", "7", "8"], ICONS = ["0", "1", "2", "3", "4", "5", "6"];
+const LABEL = { color: COLORS[0], icon: ICONS[0] };
 
 const cap = manifest.capabilities.console;
 const board = new Map<string, Value>();
@@ -43,7 +49,7 @@ const OWN: Own = {
   "eq/low-gain": { starts: "0", written: number(-15, 15) },
   "dynamics/on": { starts: "0", written: (v) => (v === "0" || v === "1" ? v : null) },
   "dynamics/threshold": { starts: "0", written: number(-60, 0) },
-  "strip/color": { starts: "1", written: (v) => (/^([1-9]|1[0-2])$/.test(v) ? v : null) },
+  "strip/solo-safe": { starts: "0", written: (v) => (v === "0" || v === "1" ? v : null) },
 };
 
 /**
@@ -72,7 +78,7 @@ const SECTIONS: Record<
     count: 2,
     kind: "group",
     called: "DCA",
-    own: { "strip/color": OWN["strip/color"] },
+    own: { "strip/solo-safe": OWN["strip/solo-safe"] },
   },
   main: { count: 1, kind: "main", called: "Main", metered: true, own: {} },
 };
@@ -80,6 +86,7 @@ const SECTIONS: Record<
 for (let b = 1; b <= cap.buses; b++) {
   const bus = `console/bus/${b}`;
   board.set(`${bus}/name`, `Bus ${b}`);
+  for (const [what, starts] of Object.entries(LABEL)) board.set(`${bus}/${what}`, starts);
   board.set(`${bus}/mute`, false);
   board.set(`${bus}/fader`, 0);
   for (const [name, own] of Object.entries(OWN)) board.set(`${bus}/own/${name}`, own.starts);
@@ -102,6 +109,9 @@ for (const [sort, section] of Object.entries(SECTIONS)) {
     board.set(`console/section/${sort}/${n}/kind`, section.kind);
     if (section.called) {
       board.set(`console/section/${sort}/${n}/name`, `${section.called} ${n}`);
+      for (const [what, starts] of Object.entries(LABEL)) {
+        board.set(`console/section/${sort}/${n}/${what}`, starts);
+      }
       board.set(`console/section/${sort}/${n}/mute`, false);
       board.set(`console/section/${sort}/${n}/fader`, 0);
     }
@@ -110,6 +120,7 @@ for (const [sort, section] of Object.entries(SECTIONS)) {
 for (let i = 1; i <= cap.inputs; i++) {
   const input = `console/input/${i}`;
   board.set(`${input}/name`, `Input ${i}`);
+  for (const [what, starts] of Object.entries(LABEL)) board.set(`${input}/${what}`, starts);
   // What feeds it, in the board's words: one of its own sockets, or a stream from a computer.
   board.set(`${input}/source`, i <= PREAMPS ? `Socket ${i}` : `USB ${i - PREAMPS}`);
   board.set(`${input}/mute`, false);
@@ -142,6 +153,12 @@ function settle(
     return typeof wanted === "string"
       ? wanted.slice(0, NAME_MOST)
       : { code: "invalid", message: "a name must be text" };
+  }
+  // A label's color and picture are each one of the numbers this board has for them.
+  if (field === "color" || field === "icon") {
+    return typeof wanted === "string" && (field === "color" ? COLORS : ICONS).includes(wanted)
+      ? wanted
+      : { code: "invalid", message: `this board has no such ${field}` };
   }
   if (field === "mute" || field === "on" || field === "preamp/phantom") {
     return typeof wanted === "boolean"

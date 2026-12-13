@@ -4,7 +4,7 @@
 import { checkNotes, type DriverManifest, type Value, type Values } from "../contract/mod.ts";
 import { propose } from "../core/agent_acts.ts";
 import { look, type Looking, toolsFor } from "../core/agent_tools.ts";
-import { Notes, NOTES_MAX, readNotes } from "../core/notes.ts";
+import { Notes, NOTES_MAX, PICTURE_MAX, pictureProblem, readNotes } from "../core/notes.ts";
 import { inspectPlugin } from "../core/plugins.ts";
 import { assert, assertEquals } from "./assert.ts";
 import { board, CONTROLS, hubWith, Phone, SIM, SWITCH, until } from "./helpers.ts";
@@ -117,16 +117,129 @@ Deno.test("a driver's file of notes is checked before the hub will have the driv
   }
 });
 
+Deno.test("a picture is plain shapes and nothing else, and one that is anything more is refused", () => {
+  const svg = (inside: string, open = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">') =>
+    `${open}${inside}</svg>`;
+  for (
+    const ok of [
+      svg('<circle cx="8" cy="8" r="5"/>'),
+      svg('<title>Mic</title><g transform="rotate(10)"><path fill-rule="evenodd" d="M2 5h20v14H2z"/></g>'),
+      svg(
+        '<rect x="1" y="1" width="3" height="3"/><ellipse cx="1" cy="1" rx="1" ry="2"/><line x1="0" y1="0" x2="1" y2="1"/>',
+      ),
+      `<?xml version="1.0" encoding="UTF-8"?>\n${
+        svg('<polygon points="1,1 2,2 3,1"/><polyline points="1,1 2,2"/>')
+      }\n`,
+    ]
+  ) assertEquals(pictureProblem(ok), null, ok);
+  for (
+    const [bad, why] of [
+      ["<html><body>hello</body></html>", /not an SVG/],
+      ["", /not an SVG/],
+      [svg("<script>alert(1)</script>"), /<script>/],
+      [svg("<foreignObject><p>x</p></foreignObject>"), /<foreignObject>/],
+      [svg('<image href="https://example.com/a.png"/>'), /<image>/],
+      [svg('<use href="#a"/>'), /<use>/],
+      [svg('<a href="https://example.com"><circle r="1"/></a>'), /<a>/],
+      [svg("<style>circle{fill:red}</style>"), /<style>/],
+      [svg('<animate attributeName="r" to="9"/>'), /<animate>/],
+      [svg('<circle r="1" onclick="alert(1)"/>'), /something to run/],
+      [
+        svg('<circle r="1"/>', '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)">'),
+        /something to run/,
+      ],
+      [svg('<circle r="1" fill="url(#g)"/>'), /outside itself/],
+      [svg('<circle r="1" style="fill:red"/>'), /outside itself/],
+      [svg('<path d="M0 0" xlink:href="javascript:alert(1)"/>'), /outside itself/],
+      [svg('<!-- a comment --><circle r="1"/>'), /declaration, a comment or an entity/],
+      [`<!DOCTYPE svg [<!ENTITY x "y">]>${svg("<title>&x;</title>")}`, /not an SVG/],
+      [svg("<title>&x;</title>"), /declaration, a comment or an entity/],
+      [svg('<circle r="1"/>') + "<script>1</script>", /not an SVG/],
+    ] as [string, RegExp][]
+  ) assert(why.test(String(pictureProblem(bad))), `${bad} → ${pictureProblem(bad)}`);
+});
+
+Deno.test("the pictures a driver's notes name are its own files, small, and checked before the hub will have the driver", async () => {
+  const dir = await Deno.makeTempDir({ prefix: "skillfully-pictures-" });
+  const outside = await Deno.makeTempDir({ prefix: "skillfully-outside-" });
+  const manifest = {
+    id: "sample",
+    notes: "notes.json",
+    capabilities: { console: {} },
+  } as unknown as DriverManifest;
+  const good =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="8" cy="8" r="5"/></svg>';
+  const named = async (image: unknown, color?: unknown) => {
+    await Deno.writeTextFile(
+      `${dir}/notes.json`,
+      JSON.stringify({
+        notes: [{
+          key: "console/a/icon",
+          choices: [{ value: "1", title: "Mic", image, ...(color ? { color } : {}) }],
+        }],
+      }),
+    );
+    try {
+      return readNotes(dir, manifest).length;
+    } catch (e) {
+      return String((e as Error).message);
+    }
+  };
+  try {
+    await Deno.mkdir(`${dir}/icons`);
+    await Deno.writeTextFile(`${dir}/icons/mic.svg`, good);
+    assertEquals(await named("icons/mic.svg", "#e5484d"), 1);
+    // The picture is kept as the package holds it, and handed on as something a page shows as an image.
+    const notes = Notes.of(dir, manifest);
+    assertEquals(notes.pictures, 1);
+    const shown = notes.picture("icons/mic.svg")!;
+    assertEquals(atob(shown.slice("data:image/svg+xml;base64,".length)), good);
+    assertEquals([notes.picture("icons/other.svg"), notes.picture("notes.json")], [undefined, undefined]);
+    // A path is a plain one, down from the driver's folder, to an SVG file. A color is six digits.
+    for (
+      const no of ["../x.svg", "/etc/x.svg", "icons/Mic.svg", "icons/mic.png", "icons//mic.svg", "a b.svg", 7]
+    ) {
+      assert(/does not follow the contract/.test(String(await named(no))), String(no));
+    }
+    for (const no of ["red", "#E5484D", "#fff", "e5484d"]) {
+      assert(/does not follow the contract/.test(String(await named("icons/mic.svg", no))), no);
+    }
+    assert(/there is no such file/.test(String(await named("icons/none.svg"))));
+    // Too large, or not a picture, or more than plain shapes.
+    await Deno.writeTextFile(
+      `${dir}/icons/big.svg`,
+      good.replace("</svg>", `<title>${"x".repeat(PICTURE_MAX)}</title></svg>`),
+    );
+    assert(/bytes, and 8000 is the most/.test(String(await named("icons/big.svg"))));
+    await Deno.writeTextFile(`${dir}/icons/bad.svg`, good.replace("<circle", "<script>1</script><circle"));
+    assert(/the picture icons\/bad.svg holds <script>/.test(String(await named("icons/bad.svg"))));
+    // A link in the driver's folder that leads out of it is not one of its files.
+    await Deno.writeTextFile(`${outside}/secret.svg`, good);
+    const linked = await Deno.symlink(`${outside}/secret.svg`, `${dir}/icons/link.svg`).then(
+      () => true,
+      () => false,
+    );
+    if (linked) assert(/not in the driver's own folder/.test(String(await named("icons/link.svg"))));
+    // A host is not kept from running by a picture that has gone bad since: it has no notes.
+    await named("icons/mic.svg");
+    await Deno.writeTextFile(`${dir}/icons/mic.svg`, "<html/>");
+    assertEquals(Notes.of(dir, manifest), Notes.none);
+  } finally {
+    await Deno.remove(dir, { recursive: true }).catch(() => {});
+    await Deno.remove(outside, { recursive: true }).catch(() => {});
+  }
+});
+
 Deno.test("the simulated board's notes are accepted, and each is about a kind of value it has", async () => {
   const hub = await hubWith([{ dir: SIM, mode: "act" }]);
   try {
     const checked = await inspectPlugin(SIM, hub.capabilities);
-    assertEquals(checked.notes?.length, 14);
+    assertEquals(checked.notes?.length, 18);
     assertEquals(checked.warnings.filter((w) => w.includes("its note about")), []);
     const desk = board(hub);
     // Every note is the note for something the board holds.
     const used = new Set([...desk.state.keys()].map((k) => desk.notes!.for(k)).filter(Boolean));
-    assertEquals(used.size, 14);
+    assertEquals(used.size, 18);
   } finally {
     await hub.stop();
   }
@@ -184,7 +297,7 @@ Deno.test("the agent is told what a driver says about a value, finds a value by 
     const devices = JSON.parse((await look(l, "devices", {})).content).devices;
     assertEquals(
       devices.map((d: Record<string, unknown>) => [d.id, d.driver_notes]),
-      [["sim-console", 14], ["sim-switch", undefined]],
+      [["sim-console", 18], ["sim-switch", undefined]],
     );
 
     // A setting is found by what the driver calls it, not only by how the device spells it.
@@ -222,7 +335,14 @@ Deno.test("the agent is told what a driver says about a value, finds a value by 
       VINTAGE: "Modeled on an older desk, with broader curves.",
     });
     const all = JSON.parse((await look(l, "device_notes", { device: "sim-console" })).content);
-    assertEquals([all.notes.length, all.more], [14, 0]);
+    assertEquals([all.notes.length, all.more], [18, 0]);
+    // A color and a picture are for people. The agent is given what a word is called, never what it looks like.
+    assert(
+      !/icons\/|#e5484d|"image"|"color":/.test(JSON.stringify(all)),
+      "nothing of a look is in the notes it reads",
+    );
+    const icon = all.notes.find((n: Record<string, unknown>) => n.values === "console/*/*/icon");
+    assertEquals(icon.one_of["1"], "Microphone");
 
     // Nothing is learned from the notes about values that are not this person's to see.
     const narrow = looking([desk], (key) => key.startsWith("console/section/fx/"));
@@ -247,13 +367,40 @@ Deno.test("a screen is told what a driver says about the values it may read, and
     const told = (p: Phone) => p.plugins.find((d) => d.id === "sim-console");
     await until("Controls is told of the board", () => !!told(phone));
     const desk = told(phone) as { notes?: { key: string; title?: string }[] };
-    assertEquals(desk.notes?.length, 14);
-    assertEquals(desk.notes?.[4], {
+    assertEquals(desk.notes?.length, 18);
+    assertEquals(desk.notes?.find((n) => n.key === "console/*/*/own/eq/on"), {
       key: "console/*/*/own/eq/on",
       title: "EQ on",
       description: "Whether the strip's EQ is in the signal.",
       choices: [{ value: "0", title: "Off" }, { value: "1", title: "On" }],
     } as never);
+    // What a word looks like goes with it: a color as it is, and a picture as the path to ask for it by.
+    const icon = desk.notes?.find((n) => n.key === "console/*/*/icon") as unknown as {
+      choices: { value: string; title: string; image?: string }[];
+    };
+    assertEquals(icon.choices.slice(0, 2), [
+      { value: "0", title: "None" },
+      { value: "1", title: "Microphone", image: "icons/mic.svg" },
+    ]);
+    const color = desk.notes?.find((n) => n.key === "console/*/*/color") as unknown as {
+      choices: { value: string; title: string; color: string }[];
+    };
+    assertEquals(color.choices[1], { value: "2", title: "Red", color: "#e5484d" });
+    // The screen asks for the pictures it is about to show, and is handed each as something a page can show
+    // as an image and nothing else. A path its notes do not name gets nothing, whatever file it points at.
+    const got = await phone.pictures([
+      "icons/mic.svg",
+      "icons/keys.svg",
+      "plugin.json",
+      "../sim-switch/main.ts",
+      7,
+    ]);
+    assertEquals(Object.keys(got.pictures), ["icons/mic.svg", "icons/keys.svg"]);
+    const mic = got.pictures["icons/mic.svg"] as string;
+    assert(mic.startsWith("data:image/svg+xml;base64,"));
+    assert(atob(mic.slice(mic.indexOf(",") + 1)).includes("<title>Microphone</title>"));
+    assertEquals((await phone.pictures("icons/mic.svg")).pictures, {});
+    assertEquals((await phone.pictures(["icons/mic.svg"], "sim-switch")).pictures, {});
     await phone.close();
     // A screen that may read only a few values is told only the notes that are about those. A musician's
     // one fader reads names and their own sends. The driver says something of a name and nothing of a
@@ -263,6 +410,8 @@ Deno.test("a screen is told what a driver says about the values it may read, and
     await until("the fader is told of the board", () => !!told(fader));
     const seen = told(fader) as { notes?: { key: string }[] } | undefined;
     assertEquals(seen?.notes?.map((n) => n.key), ["console/*/*/name"]);
+    // It was told of no icon, so it is handed no picture of one.
+    assertEquals((await fader.pictures(["icons/mic.svg"])).pictures, {});
     await fader.close();
   } finally {
     await hub.stop();

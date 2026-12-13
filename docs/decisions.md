@@ -1498,6 +1498,24 @@ to as well, after everything found by what it is, so that a channel called "Voca
 every label that could show a mic. A number in a search is never looked for among what a value could be: it
 says which thing is meant.
 
+**What a strip's label looks like, on any board.** A label on a board has a color and a picture beside its
+name, and a screen that draws a strip has to show them. Both are the board's own: an X32 has sixteen colors
+and 74 icons, a WING twelve colors, and no two makers number them alike. So the console gets shared names for
+them, `color` and `icon` on an input, a bus and a section, and the value under each is the board's own word.
+What a word looks like is the driver's to say, in its notes, where it already says what the word means: a
+choice can carry a color, and the path of a picture in the driver's package. A picture is not put in the notes
+themselves, which go to every screen with every device and to the agent's tools. A screen asks the hub for the
+pictures it is about to show, by path, and is handed only ones that a note it was given names, each written
+out so that a sandboxed page can show it as an image with nowhere to fetch it from. Nothing new can be learned
+by asking, and no address on the hub serves a driver's files. A picture comes from whoever wrote the driver,
+so it is held to plain shapes when the driver is checked, and again by only ever being shown as an image. Only
+its shape is used, so one drawing reads on any theme and on any label color. A color and a picture are for
+people: the agent is given names. Whether a label can be set is the board's to say, as with a name
+(`relabel`). A Team profile leaves the label out with the name: it says which strip this is, not how it
+sounds. Not done: a strip on a canvas that shows the label over its fader and meter, the look of a word on the
+card that asks a person to approve a change, and the drivers for real boards, which still report their colors
+and icons under names of their own.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <title>Guitar</title>
+  <circle cx="7.5" cy="16.5" r="5.5" />
+  <circle cx="11.5" cy="12.5" r="3.6" />
+  <polygon points="12.2,10.4 13.6,11.8 20.2,5.2 18.8,3.8" />
+  <polygon points="17.8,3.2 20.8,6.2 22.2,4.8 19.2,1.8" />
+</svg>

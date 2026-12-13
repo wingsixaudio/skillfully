@@ -69,7 +69,18 @@ export interface Note {
   unit?: string;
   min?: number;
   max?: number;
-  choices?: { value: string; title?: string; description?: string }[];
+  choices?: NoteChoice[];
+}
+
+/** One of the words a note says a value can be: what it means, and what it looks like where it has a look. */
+export interface NoteChoice {
+  value: string;
+  title?: string;
+  description?: string;
+  /** The color it stands for: #rrggbb. */
+  color?: string;
+  /** A picture of it: the path of an SVG file in the driver's own folder. */
+  image?: string;
 }
 
 /** What an ability allows on one capability: all of it, or only the values named. */
