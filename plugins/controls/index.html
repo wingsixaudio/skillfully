@@ -176,6 +176,22 @@
       color: var(--dim);
       overflow-wrap: anywhere;
     }
+    /* What the word a value holds looks like, where the driver says: a color, or a picture. Only a picture's
+       shape is used, so it is shown in the color of the words around it. */
+    .look {
+      flex: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+    }
+    .look.color {
+      border: 1px solid var(--line);
+    }
+    .look.picture {
+      background: currentColor;
+      -webkit-mask: var(--picture) center / contain no-repeat;
+      mask: var(--picture) center / contain no-repeat;
+    }
     /* What the device's driver says the value is. */
     .name small {
       display: block;
@@ -334,6 +350,27 @@
         return null;
       }
       /** The driver's note for a value: the first of its notes whose name fits. A star is any run within a part. */
+      // The pictures a driver ships for the words its values can be, by device and path, as the hub hands
+      // them over. Each is asked for once.
+      const pictures = new Map();
+      const pictureOf = (plugin, path) => pictures.get(plugin + "|" + path) || "";
+      const askedFor = new Set();
+      function askForPictures() {
+        for (const p of plugins) {
+          const paths = new Set();
+          for (const note of p.notes || []) {
+            for (const c of note.choices || []) {
+              if (typeof c.image === "string" && !askedFor.has(p.id + "|" + c.image)) paths.add(c.image);
+            }
+          }
+          const all = [...paths];
+          for (const path of all) askedFor.add(p.id + "|" + path);
+          // The hub hands over so many for one asking.
+          for (let at = 0; at < all.length; at += 100) {
+            toHub({ type: "pictures", plugin: p.id, images: all.slice(at, at + 100) });
+          }
+        }
+      }
       const noteOf = (plugin, key) => {
         if (!plugin.notes || !plugin.notes.length) return undefined;
         plugin.fits ||= plugin.notes.map((n) =>
@@ -533,17 +570,26 @@
           // a word nobody listed.
           const pick = el("select", { disabled: !can, "aria-label": item.label });
           const option = (value, title) => el("option", { value, textContent: title || value });
+          // What the word it holds looks like, where the driver says: a color, or a picture of it.
+          const look = el("span", { className: "look", hidden: true });
           show = (v) => {
             const now = v == null ? "" : String(v);
-            const listed = item.choices.some((c) => c.value === now);
+            const held = item.choices.find((c) => c.value === now);
             pick.replaceChildren(
-              ...(listed ? [] : [option(now, now === "" ? "—" : now)]),
+              ...(held ? [] : [option(now, now === "" ? "—" : now)]),
               ...item.choices.map((c) => option(c.value, c.title)),
             );
             pick.value = now;
+            const picture = held && held.image ? pictureOf(plugin.id, held.image) : "";
+            const color = held && /^#[0-9a-f]{6}$/.test(held.color || "") ? held.color : "";
+            look.hidden = !picture && !color;
+            look.className = "look" + (picture ? " picture" : color ? " color" : "");
+            look.style.background = picture ? "" : color;
+            look.style.setProperty("--picture", picture ? `url("${picture}")` : "none");
+            look.title = (held && held.title) || "";
           };
           pick.onchange = () => send(plugin, item.key, pick.value);
-          ctl.append(pick);
+          ctl.append(look, pick);
           row.append(ctl, said);
         } else if (item.writable && (item.kind === "number" || item.kind === "text")) {
           const number = item.kind === "number";
@@ -705,7 +751,22 @@
         }
         if (m.type === "hello" || m.type === "plugins") {
           plugins = m.plugins;
+          askForPictures();
           refresh();
+        }
+        if (m.type === "pictures") {
+          for (const [path, shown] of Object.entries(m.pictures || {})) {
+            // Only ever shown as an image: a picture is handed over as the picture itself, written out.
+            if (typeof shown === "string" && shown.startsWith("data:image/svg+xml;base64,")) {
+              pictures.set(m.plugin + "|" + path, shown);
+            }
+          }
+          // Each row is shown again with what it holds, now that the picture of it is here.
+          for (const [id, row] of rows) {
+            const bar = id.indexOf("|");
+            const held = state.get(id.slice(0, bar));
+            if (held && held.has(id.slice(bar + 1))) row.show(held.get(id.slice(bar + 1)));
+          }
         }
         if (m.type === "state") {
           const values = m.full ? new Map() : state.get(m.plugin) || new Map();

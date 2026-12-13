@@ -90,7 +90,9 @@ Rules a driver must keep (the conformance test checks them):
   settings is, its unit and range or the words it can be, and anything that would surprise someone, such as a
   setting that moves another with it. An agent reads it before it changes something whose name alone does not
   say what it is. Say what is true of the device, in your own words. It is information, and the hub never
-  treats it as an instruction. `contract/README.md` has the shape.
+  treats it as an instruction. Where a word a value can be has a look, such as a label's color or icon, a note
+  can carry the color and a small picture you drew yourself, for a screen to show. `contract/README.md` has
+  the shape.
 - **Import only your own files** and `sdk/plugin.ts`. Nothing from the internet or npm at run time.
 
 A driver in Listen mode is never sent a command, so a new driver can watch a real device safely before it is

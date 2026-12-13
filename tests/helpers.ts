@@ -300,7 +300,9 @@ export class Phone {
         if (m.full) this.values[m.plugin] = { ...m.values };
         else Object.assign(this.values[m.plugin] ??= {}, m.values);
       }
-      if (["ack", "ack-many", "log", "docs", "doc-ack"].includes(m.type)) this.#acks.get(m.ref)?.(m);
+      if (["ack", "ack-many", "log", "docs", "doc-ack", "pictures"].includes(m.type)) {
+        this.#acks.get(m.ref)?.(m);
+      }
     };
     ws.onclose = (e) => (this.closed = e.code);
   }
@@ -348,6 +350,11 @@ export class Phone {
       this.#acks.set(ref, resolve);
       this.#ws.send(JSON.stringify({ ...m, ref }));
     });
+  }
+
+  /** Ask for the pictures a device's driver ships, by the paths its notes give. */
+  pictures(images: unknown, plugin = "sim-console"): Promise<Msg> {
+    return this.#ask({ type: "pictures", plugin, images });
   }
 
   set(key: string, value: unknown, plugin = "sim-console"): Promise<Msg> {

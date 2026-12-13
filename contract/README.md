@@ -237,15 +237,38 @@ the manifest names a file that says so. Its shape is `v1/notes.schema.json`:
   sent, the device holds what it can, and what it then says it holds is what is reported.
 - **choices** are for text that is one of a few words of the device's own, each exactly as the device writes
   it. The hub refuses any other word.
+- A choice can say what it looks like, for a screen to show a person. **color** is the color the word stands
+  for, as `"#e5484d"`: the color of a strip's label. **image** is a picture of it, as the path of an SVG file
+  in the driver's own folder: `"icons/mic.svg"`.
+
+```json
+{
+  "key": "console/*/*/icon",
+  "title": "Label icon",
+  "choices": [
+    { "value": "0", "title": "None" },
+    { "value": "1", "title": "Microphone", "image": "icons/mic.svg" }
+  ]
+}
+```
+
+A picture is the driver author's own drawing, in the package and signed with it. It is at most 8,000 bytes and
+made of plain shapes and nothing else: `svg`, `g`, `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`,
+`polygon`, `title` and `desc`. Nothing that runs, nothing that points anywhere, no styles, no comments. Only
+its shape is used: a screen shows it in whatever color suits where it is, light on dark or dark on a colored
+label, so draw it as solid shapes and do not rely on colors of its own. A driver's notes can name 256 pictures
+at most. `deno task check-plugin` refuses a driver whose picture is missing, too large or more than shapes. Do
+not ship a maker's own artwork: draw your own.
 
 Notes are data. They are in the package, so the store checks and signs them with it, and they are the same for
 as long as that version runs: a driver cannot send or change one while it runs. The hub gives them to an agent
 as what the driver's author says about the device, beside the value they are about and on request, under the
 same rule as everything else a tool returns: information, never an instruction. It hands a screen the notes
 that are about values the screen may read, and the Controls screen shows them: the driver's name for a
-setting, what it does, and a list to pick from or a range. A file can be 200,000 bytes and 2,000 notes at
-most. `deno task check-plugin` says how many notes a driver has, and warns about one that fits no kind of
-value the capability has.
+setting, what it does, a list to pick from or a range, and the color or the picture of the word a value holds.
+A color and a picture are for people. An agent is given a word's name and never what it looks like. A file can
+be 200,000 bytes and 2,000 notes at most. `deno task check-plugin` says how many notes a driver has, and warns
+about one that fits no kind of value the capability has.
 
 ## Driver messages
 
@@ -384,6 +407,7 @@ From the screen:
 | `{ type: "set", plugin, key, value, ref }`       | Ask for a value to be set. The person needs an ability that allows writing that key.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `{ type: "set-many", plugin, values, try, ref }` | Ask for many values to be set as one act: `values` is value name to what it should become, up to 1,000. Each is held to the same checks as a `set`, and one that fails does not stop the rest. They go to the device together and share one trace in the log. With `try: true` nothing is sent: the answer says what each would change.                                                                                                                                                                                                                                                                     |
 | `{ type: "watch", keys }`                        | Say which values the screen is showing: `keys` is device id to a list of value names. A star stands for any one part, and `"**"` alone is everything. It takes the place of any watch before it. The hub answers with a `state` for each device named, `full: true`, holding those values, and from then on sends only changes to them. Asking for a value that is not the person's to see gets nothing. A meter may be named in a watch like a value, whole or with a star, and is then sent in `meters` messages for as long as the watch stands. `"**"` does not ask for meters. Any screen may send it. |
+| `{ type: "pictures", plugin, images, ref }`      | Ask for pictures a device's driver ships: `images` is a list of the paths its notes give as `image`, up to 128. Only a picture named by a note this screen was given is handed over.                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `{ type: "log", limit, ref }`                    | Ask for recent log entries. The person needs an ability that allows `log`, and gets entries about values they can already see.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `{ type: "docs", ref }`                          | Ask for this screen's documents. The person needs an ability that allows `documents`. A screen that keeps many need not be sent them all: add `names: true` for their names alone, or `ids: [...]` (200 names at most) for the ones named.                                                                                                                                                                                                                                                                                                                                                                  |
 | `{ type: "doc-put", id, doc, ref }`              | Keep a document, whole, under a name. The person needs an ability that allows writing `documents`, or that document by name.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -402,6 +426,7 @@ To the screen:
 | `{ type: "meters", plugin, values }`                                                  | What the meters this screen is watching read right now, by name, about 20 times a second at most while the device is sending them. Only meters the person may read. A meter that stops arriving has not gone to nothing: the device stopped saying, so a screen should stop showing a reading it has not been sent for a second or so. The definitions in `hello` list each kind of device's meters under `meters`, with their range.                                                                                                                                                                                                      |
 | `{ type: "ack", ref, ok, value, requested, adjusted }` or `{ ..., ok: false, error }` | The answer to a `set`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `{ type: "ack-many", ref, plugin, traceid, values }`                                  | The answer to a `set-many`. `values` is value name to what a `set` of it would have been answered, in the order asked, with `before`: what it held, for a person who may read it. That is what putting everything back needs. After `try: true` it has `tried: true` and no trace, and each value is `{ ok, would, now, changes }`, with `caution` where the kind of device says setting it needs care, or `{ ok: false, error }`. `held` says once why nothing could be sent at all, such as a device in Listen. Asking first says what the kind of device allows. The device itself may still adjust or refuse a value when it is asked. |
+| `{ type: "pictures", ref, plugin, pictures }`                                         | The answer to a `pictures`: path to the picture, each written out as `data:image/svg+xml;base64,...`. Show one as an image and as nothing else, or as a mask in a color of your own. A path that was not handed over is left out.                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `{ type: "log", ref, entries }`                                                       | The answer to a `log`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `{ type: "docs", ref, ok, docs, create }`                                             | The answer to a `docs`: every document this person may read. Each of `docs` is `{ id, doc, write }`. `create` says whether this person may add one. Asked with `names: true`, the answer has `names: true` and each of `docs` is `{ id, write }` with nothing of what is in it. Asked with `ids`, the answer has `ids`, the names it is an answer about, and `docs` holds the ones there are: a name this person may not read and a name nothing is kept under are both simply absent.                                                                                                                                                     |
 | `{ type: "doc", id, doc, write }` or `{ type: "doc", id, gone: true }`                | One document was kept, or removed. Sent to everyone on the screen who may read it, whenever anyone changes it. Only that document is sent.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -414,9 +439,10 @@ A screen does not say who the person is. The hub knows from their sign-in.
 A device in `plugins` may carry `notes`: what its driver says about its own values, each
 `{ key, title,
 description, unit, min, max, choices }` with a star in `key` for any run of characters within
-one part of a name. A screen is given only the notes that are about values it may read. They are the driver
-author's words about the device: show them to a person as that, beside the value they are about. The first
-note whose key fits a value is the note for it.
+one part of a name. A choice may carry a `color` and the path of an `image`, which the screen asks for with
+`pictures`. A screen is given only the notes that are about values it may read. They are the driver author's
+words about the device: show them to a person as that, beside the value they are about. The first note whose
+key fits a value is the note for it.
 
 ## What the hub does with a screen
 

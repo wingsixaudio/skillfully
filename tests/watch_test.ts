@@ -170,17 +170,17 @@ Deno.test("a screen that asks is sent nothing until it does, and then only what 
 Deno.test("a screen that never asks is sent everything as before, and may still narrow it", async () => {
   const hub = await hubWith([{ dir: SIM, mode: "act" }, { dir: CONTROLS }]);
   const phone = await Phone.connect(hub, hub.owner, "controls");
-  // A name, what feeds it, a mute, a fader and six settings of its own for each input, a level, a pan, a switch and where it
-  // is taken for each of its 16 sends, whether it goes to the main and whether it is in each of two DCAs, and
-  // a preamp's gain and phantom power for the 32 inputs that have one. The same name, mute, fader and six
-  // settings for each bus, and whether it goes to the main. Three settings for each of four effects. A name, a mute, a
-  // fader and one setting for each DCA. A name, a mute and a fader for the main. What kind of thing each of
-  // those seven sections is.
+  // A name, the color and picture of its label, what feeds it, a mute, a fader and six settings of its own for
+  // each input, a level, a pan, a switch and where it is taken for each of its 16 sends, whether it goes to
+  // the main and whether it is in each of two DCAs, and a preamp's gain and phantom power for the 32 inputs
+  // that have one. The same name, label, mute, fader and six settings for each bus, and whether it goes to the
+  // main. Three settings for each of four effects. A name, a label, a mute, a fader and one setting for each
+  // DCA. A name, a label, a mute and a fader for the main. What kind of thing each of those seven sections is.
   await until(
     "everything arrives unasked",
     () =>
       Object.keys(phone.state).length ===
-        48 * (4 + 6 + 16 * 4 + 1 + 2) + 32 * 2 + 16 * (3 + 6 + 1) + 4 * 3 + 2 * 4 + 3 + 7,
+        48 * (6 + 6 + 16 * 4 + 1 + 2) + 32 * 2 + 16 * (5 + 6 + 1) + 4 * 3 + 2 * 6 + 5 + 7,
   );
   phone.watch({ "sim-console": [LEVEL] });
   await until("it has been narrowed", () => Object.keys(phone.state).length === 1);
