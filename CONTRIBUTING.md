@@ -223,6 +223,12 @@ A superuser adds a skill under Settings, in Skills: from the store, or from a pa
 skill's folder packed with `tar -czf my-skill.tgz my-skill`. Before it is kept they are shown what it is for,
 what it needs and every word of it. A skill that comes with the hub cannot be removed from there.
 
+A screen is added the same way, under Screens, from the store or from its folder packed with
+`tar -czf my-screen.tgz my-screen`. **A new screen belongs in the store, not in this repository.** The five
+here come with every hub so that a new one works on its first day with no network. A package holds only what a
+browser is served, so keep tests and build files out of the folder you pack. Say no more under `uses` than the
+screen needs: a superuser reads that list before adding it, and is told when a newer version asks for more.
+
 How the hub's agent comes to use it:
 
 - The agent is told the hub keeps skills, and asks for the list when a job might have one. The list is each

@@ -14,6 +14,7 @@ let hiddenFound = [];
 let agentShown = "";
 let proposed = { changes: 0, power: 0, problems: 0 };
 let canAdd = false;
+let screensCan = { add: false, store: false };
 const SUPER = "superuser";
 
 // --- One confirmation that holds for a few minutes ---
@@ -211,6 +212,7 @@ async function load(onTimer) {
   unlockedUntil = r.unlocked ? Date.now() + r.unlocked * 1000 : 0;
   drawLock();
   canAdd = !!r.canAdd;
+  screensCan = r.screensCan || screensCan;
   drawHome();
   drawSetup();
   drawPeople();
@@ -1066,8 +1068,21 @@ $("newAutomation").onclick = () => go("/admin/automations/new");
 function drawScreens() {
   const box = $("screens");
   box.innerHTML = "";
+  $("screenAdd").hidden = !screensCan.add;
   for (const o of offered) {
-    const item = el("div", { className: "item" }, el("h3", { textContent: o.name }));
+    const from = o.from === "hub"
+      ? "Included with Skillfully"
+      : o.from === "store"
+      ? "From the store"
+      : "From a file";
+    const item = el(
+      "div",
+      { className: "item" },
+      el("h3", { textContent: o.name }),
+      ...(o.about ? [el("p", { className: "dim", textContent: o.about })] : []),
+      el("p", { className: "help", textContent: "Version " + o.version + " · " + from }),
+    );
+    item.dataset.screen = o.plugin;
     const names = o.connections.map((id) => (o.eligible.find((d) => d.id === id) || { name: id }).name);
     const chips = el("div", {});
     if (names.length) {
@@ -1111,9 +1126,275 @@ function drawScreens() {
           }));
       item.append(el("div", { className: "row", style: "margin-top:8px" }, b));
     }
+    const more = [];
+    if (o.update) {
+      const up = el("button", {
+        className: "small",
+        type: "button",
+        textContent: "Update to " + o.update.version,
+      });
+      up.onclick = () => updateScreen(o);
+      more.push(up);
+    }
+    if (o.from !== "hub") {
+      const rm = el("button", { className: "small quiet", type: "button", textContent: "Remove" });
+      rm.onclick = () =>
+        ask("Remove " + o.name, (x) => {
+          x.append(
+            el("p", {
+              className: "dim",
+              textContent:
+                "Nobody can open it any more. Roles lose what they allowed on it, and it loses its devices. Documents people saved with it are kept.",
+            }),
+          );
+          confirmField(x);
+        }, async () => {
+          const r = await sureCall("/admin/api/screen/remove", { id: o.plugin });
+          if (r.ok) say("screensMsg", "Removed " + o.name + ".", "ok");
+          return r;
+        }, "Remove");
+      more.push(rm);
+    }
+    if (more.length) {
+      const row = item.querySelector(".row") ||
+        item.appendChild(el("div", { className: "row", style: "margin-top:8px" }));
+      row.append(...more);
+    }
     box.append(item);
   }
 }
+
+// What a screen is, set out before it is added or replaced: what it can ever use, what it offers a role,
+// where it is from, and for a newer version of one that is here, what would differ.
+function showScreen(rest, r) {
+  rest.innerHTML = "";
+  rest.append(
+    el("h3", { textContent: r.module.name, style: "font-size:16px;margin:0" }),
+    el("p", { className: "dim", textContent: r.about }),
+  );
+  const facts = el("ul", { className: "facts" });
+  facts.append(
+    el("li", {
+      textContent: "Version " + r.module.version + (r.module.license ? " · " + r.module.license : "") +
+        (r.replaces ? " · replaces " + r.replaces.version : ""),
+    }),
+  );
+  if (r.store) {
+    const src = el("a", {
+      href: r.store.source,
+      target: "_blank",
+      rel: "noopener noreferrer",
+      textContent: "source",
+    });
+    facts.append(el("li", {}, "Built by the store from its ", src, "."));
+    if (!r.store.signed) facts.append(el("li", { textContent: "The store list is not signed." }));
+  } else facts.append(el("li", { textContent: "From a file. Not reviewed." }));
+  facts.append(
+    el("li", {
+      textContent: r.replaces
+        ? "Its devices, its documents and what roles allow on it stay as they are."
+        : "Adding it gives nobody anything. It has no devices until you choose them, and only a superuser can open it until a role allows it.",
+    }),
+  );
+  rest.append(facts);
+  const c = r.replaces && r.replaces.change;
+  if (c && (c.further || c.abilitiesLess.length || c.abilitiesAdded.length || c.abilitiesRemoved.length)) {
+    const what = el("ul", { className: "facts" });
+    for (const u of c.usesMore) what.append(el("li", { textContent: "Can now use: " + u }));
+    for (const a of c.abilitiesMore) {
+      what.append(
+        el("li", {
+          textContent: "“" + a + "” would allow more. Everyone whose role has it gets the change.",
+        }),
+      );
+    }
+    for (const a of c.abilitiesLess) what.append(el("li", { textContent: "“" + a + "” would allow less." }));
+    for (const a of c.abilitiesAdded) what.append(el("li", { textContent: "New for a role: “" + a + "”" }));
+    for (const a of c.abilitiesRemoved) {
+      what.append(el("li", { textContent: "No longer offered: “" + a + "”" }));
+    }
+    rest.append(
+      el("h4", {
+        textContent: c.further ? "What changes: it can do more" : "What changes",
+        className: "sub",
+      }),
+      what,
+    );
+  }
+  rest.append(el("h4", { textContent: "Can use", className: "sub" }));
+  const uses = el("ul", { className: "facts" });
+  for (const u of r.uses) uses.append(el("li", { textContent: u }));
+  if (!r.uses.length) uses.append(el("li", { textContent: "Nothing." }));
+  rest.append(uses, el("h4", { textContent: "Offers a role", className: "sub" }));
+  const offers = el("ul", { className: "facts" });
+  for (const a of r.abilities) {
+    offers.append(
+      el(
+        "li",
+        {},
+        el("strong", { textContent: a.title }),
+        ...(a.description ? [el("br"), a.description] : []),
+        ...(a.caution ? [el("span", { className: "caution", textContent: a.caution })] : []),
+      ),
+    );
+  }
+  if (!r.abilities.length) offers.append(el("li", { textContent: "Nothing." }));
+  rest.append(offers);
+}
+
+// Replacing a screen from the store with the version the store lists now. It is downloaded and checked
+// first, and what it could do that the one here cannot is shown before the yes.
+function updateScreen(o) {
+  let seen = null;
+  ask("Update " + o.name, (x) => {
+    $("dlgOk").disabled = true;
+    const rest = el("div", { id: "screenRest" });
+    x.append(rest);
+    say("dlgMsg", "Downloading and verifying…");
+    call("/admin/api/screen/newer", { id: o.plugin }).then((r) => {
+      if (!r.ok) return say("dlgMsg", r.message, "bad");
+      say("dlgMsg", "");
+      seen = r;
+      showScreen(rest, r);
+      confirmField(rest);
+      $("dlgOk").disabled = false;
+    });
+  }, async () => {
+    if (!seen) return { ok: false, message: "Nothing to update to yet." };
+    const r = await sureCall("/admin/api/module/add", { upload: seen.upload });
+    if (r.ok) say("screensMsg", "Updated " + r.name + " to " + r.version + ".", "ok");
+    return r;
+  }, "Update");
+}
+
+// Adding a screen: choose one the store lists, or a package file. Either way what it is and what it can
+// use are shown before it is kept. A file may also be a newer version of a screen that was added here.
+$("screenAdd").onclick = () => {
+  let seen = null;
+  ask("Add screen", (x) => {
+    $("dlgOk").disabled = true;
+    const pick = el("div", { id: "screenPick" });
+    const rest = el("div", { id: "screenRest", hidden: true });
+    x.append(pick, rest);
+    const chosen = (r) => {
+      if (r.kind !== "screen") {
+        return say(
+          "dlgMsg",
+          r.kind === "skill"
+            ? "Not a screen: this package is a skill. Add it under Settings, in Skills."
+            : "Not a screen: this package is a device. Add it under Devices.",
+          "bad",
+        );
+      }
+      if (r.builtIn) {
+        return say(
+          "dlgMsg",
+          r.module.name + " is included with Skillfully. A newer one comes with a newer hub.",
+          "bad",
+        );
+      }
+      seen = r;
+      say("dlgMsg", "");
+      pick.hidden = true;
+      showScreen(rest, r);
+      confirmField(rest);
+      const back = el("button", {
+        type: "button",
+        className: "small quiet",
+        textContent: "Back",
+        style: "margin-top:12px",
+      });
+      back.onclick = () => {
+        seen = null;
+        rest.hidden = true;
+        pick.hidden = false;
+        $("dlgOk").disabled = true;
+        $("dlgOk").textContent = "Add screen";
+        say("dlgMsg", "");
+      };
+      rest.append(back);
+      rest.hidden = false;
+      $("dlgOk").textContent = r.replaces ? "Replace" : "Add screen";
+      $("dlgOk").disabled = false;
+    };
+    // From the store.
+    const shelf = el("div", { id: "screenShelf" }, el("p", { className: "dim", textContent: "Loading…" }));
+    pick.append(shelf);
+    call("/admin/api/store/screens").then((r) => {
+      shelf.innerHTML = "";
+      if (!r.ok || !r.on) return;
+      if (r.message) shelf.append(el("p", { className: "msg bad", textContent: r.message }));
+      else if (!r.screens.length) {
+        shelf.append(el("p", { className: "dim", textContent: "The store lists no screens yet." }));
+      }
+      for (const k of r.screens) {
+        const go = el("button", {
+          className: "small quiet",
+          type: "button",
+          textContent: k.here ? "Installed" : "View",
+          disabled: k.here,
+        });
+        go.onclick = async () => {
+          say("dlgMsg", "Downloading and verifying…");
+          const got = await call("/admin/api/store/fetch", { id: k.id, screen: true });
+          if (!got.ok) return say("dlgMsg", got.message, "bad");
+          chosen(got);
+        };
+        const item = el(
+          "div",
+          { className: "item" },
+          el("h3", { textContent: k.name }),
+          el("p", { className: "dim", textContent: k.description }),
+          el("p", {
+            className: "help",
+            textContent: "Version " + k.version + (k.license ? " · " + k.license : ""),
+          }),
+          el("div", { className: "row", style: "margin-top:8px" }, go),
+        );
+        item.dataset.screen = k.id;
+        shelf.append(item);
+      }
+    });
+    // From a file.
+    pick.append(el("h3", { textContent: "Install from file", style: "font-size:15px;margin:18px 0 0" }));
+    pick.append(
+      el("p", { className: "help", textContent: "Select a screen package (.tgz) that is not in the store." }),
+    );
+    const file = input(pick, "screenPkg", "Screen package", {
+      type: "file",
+      accept: ".tgz,.tar.gz,application/gzip",
+    });
+    file.onchange = async () => {
+      if (!file.files[0]) return;
+      say("dlgMsg", "Verifying package…");
+      let r;
+      try {
+        r = await (await fetch("/admin/api/module/inspect", {
+          method: "POST",
+          headers: { "content-type": "application/gzip" },
+          body: file.files[0],
+        })).json();
+      } catch {
+        r = { ok: false, message: "Could not read the file." };
+      }
+      if (!r.ok) return say("dlgMsg", r.message, "bad");
+      chosen(r);
+    };
+  }, async () => {
+    if (!seen) return { ok: false, message: "Select a screen first." };
+    const r = await sureCall("/admin/api/module/add", { upload: seen.upload });
+    if (r.ok) {
+      say(
+        "screensMsg",
+        r.replaced
+          ? "Updated " + r.name + " to " + r.version + "."
+          : "Added " + r.name + ". Choose its devices here, and who may use it under Roles.",
+        "ok",
+      );
+    }
+    return r;
+  }, "Add screen");
+};
 
 // What a new hub still needs, in the order it is needed. It goes away once all of it is done.
 function drawSetup() {
@@ -1669,6 +1950,9 @@ $("skillAdd").onclick = () => {
     const rest = el("div", { id: "skillRest", hidden: true });
     x.append(pick, rest);
     const chosen = (r) => {
+      if (r.kind === "screen") {
+        return say("dlgMsg", "Not a skill: this package is a screen. Add it under Screens.", "bad");
+      }
       if (r.kind !== "skill") {
         return say("dlgMsg", "Not a skill: this package is a device. Add it under Devices.", "bad");
       }
@@ -3166,6 +3450,9 @@ function openAdd(storeId) {
           "Not a device: this package is a skill. Add it under Settings, in Skills.",
           "bad",
         );
+      }
+      if (r.kind === "screen") {
+        return say("dlgMsg", "Not a device: this package is a screen. Add it under Screens.", "bad");
       }
       say("dlgMsg", "");
       seen = r;

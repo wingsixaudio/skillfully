@@ -10,7 +10,18 @@
   let leaving = false;
 
   // A screen may ask for a few things, by name. Whether it gets them is the hub's decision.
-  const ASKS = ["set", "set-many", "log", "watch", "docs", "doc-put", "doc-remove", "agent", "pictures"];
+  const ASKS = [
+    "set",
+    "set-many",
+    "log",
+    "watch",
+    "docs",
+    "doc-put",
+    "doc-remove",
+    "agent",
+    "pictures",
+    "meter-history",
+  ];
 
   /** Whether this page is in full screen, as a screen is told it. */
   function isFull() {
@@ -23,7 +34,7 @@
    * `lost` is called when the screen is no longer this person's.
    */
   function carry(frame, id, lost) {
-    let ws, ready = false, stopped = false;
+    let ws, ready = false, stopped = false, version;
     const toScreen = (m) => frame.contentWindow?.postMessage(m, "*");
 
     function connect() {
@@ -31,7 +42,19 @@
         (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws?screen=" + id,
       );
       ws.onopen = () => toScreen({ type: "link", up: true });
-      ws.onmessage = (e) => toScreen(JSON.parse(e.data));
+      ws.onmessage = (e) => {
+        const m = JSON.parse(e.data);
+        if (m.type === "hello") {
+          // The hub has another version of this screen than the one this page loaded: a superuser replaced
+          // it. The page is loaded again, so what is shown is what the hub now has.
+          if (version !== undefined && m.version !== version) {
+            leaving = true;
+            return location.reload();
+          }
+          version = m.version;
+        }
+        toScreen(m);
+      };
       ws.onclose = async () => {
         if (stopped) return;
         toScreen({ type: "link", up: false });

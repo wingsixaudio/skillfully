@@ -14,7 +14,7 @@ import type { Keeping } from "./agent_docs.ts";
 import type { Capabilities } from "./capabilities.ts";
 import type { Source } from "./source.ts";
 import type { Log, LogEntry } from "./log.ts";
-import type { MeterHistory } from "./meter_history.ts";
+import { type MeterHistory, STEPS } from "./meter_history.ts";
 import type { Ruling } from "./agent_rules.ts";
 import type { Skill } from "./agent_skills.ts";
 import type { Tool } from "./model.ts";
@@ -283,13 +283,6 @@ function choiceText(note: Note | undefined): { text: string; parts: string[] } |
 }
 
 /** The steps a meter's history can be asked for in, by what the agent writes. */
-const STEPS: Record<string, number> = {
-  "30s": 30_000,
-  "5m": 300_000,
-  "30m": 1_800_000,
-  "1h": 3_600_000,
-  "1d": 86_400_000,
-};
 
 const history = (kept: MeterHistory): Tool => ({
   name: "meter_history",

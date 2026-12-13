@@ -8,7 +8,7 @@ hub is written for that use. A soundboard is one definition file, a switch is an
 plugin.
 
 This repository holds the hub and what ships with it: simulated devices, five screens and one skill. Drivers
-for real equipment, and more skills, live in the store,
+for real equipment, more skills and more screens live in the store,
 [skillfully-plugins](https://github.com/wingsixaudio/skillfully-plugins), and a hub adds them from its own
 settings page. Today the store has a Behringer X32 or Midas M32, a Behringer WING, Planning Center Services,
 and three skills. A [Bitfocus Companion](https://bitfocus.io/companion) module runs as it is.
@@ -110,6 +110,13 @@ device keeps its name, settings, mode and everything you allowed.
 
 Skills are added the same way, from the store or a file, under **Skills**. The page shows a skill's whole text
 first.
+
+So are screens, under **Screens**. Before one is kept the page shows what it can ever use and what it offers a
+role. Adding a screen gives nobody anything: it has no devices until you choose them, and only a superuser can
+open it until a role allows it. When the store has a newer version, the page shows what the newer one could do
+that yours cannot before it takes its place, and whoever has the screen open is shown the new one by itself.
+Removing a screen takes away its devices and what roles allowed on it, and keeps the documents people saved
+with it. The five screens that come with the hub change only with the hub.
 
 `deno task hub --no-store` runs a hub that never looks at the store. `--store=<address>` points it at another
 one, and `--store-key=<that store's public key>` says who signs its list. Without a key, a store's list is

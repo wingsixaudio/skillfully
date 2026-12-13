@@ -35,6 +35,7 @@ import { PluginGateway } from "./process.ts";
 import { serve } from "./serve.ts";
 import { Registry } from "./registry.ts";
 import { type Screen, Screens } from "./screens.ts";
+import { ScreensAdded } from "./screens_added.ts";
 import { Skills } from "./skills.ts";
 import { bringToShape } from "./shape.ts";
 import { Agent } from "./agent.ts";
@@ -121,6 +122,8 @@ export interface Hub {
   skills: Map<string, { manifest: SkillManifest; dir: string }>;
   /** The same skills, with how one is added, replaced and taken away. */
   skillsKept: Skills;
+  /** How a screen is added to this hub, replaced and taken away. */
+  screensAdded: ScreensAdded;
   stop(): Promise<void>;
 }
 
@@ -227,6 +230,8 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
     else if (id !== HUB_DEVICE) hubDevice.forget(id);
   });
   const taken = (id: string) => id === HUB_DEVICE || hosts.has(id) || screens.all.has(id) || skills.has(id);
+  // The screens a superuser added, and where another is kept.
+  const screensAdded = new ScreensAdded({ db, capabilities, log, screens, approvals, accounts, dataDir });
 
   // A plugin that cannot be loaded is logged and left out. It never stops the hub.
   for (const cfg of opts.plugins) {
@@ -266,6 +271,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
   // What meters read is summarized as it arrives. The readings themselves go no further than this.
   const meterHistory = new MeterHistory(db, capabilities, opts.meters);
   devices.onMeters((source, values) => meterHistory.hear(source, values));
+  screens.metersKept = meterHistory;
   const engine = new Engine(
     {
       accounts,
@@ -302,6 +308,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
     hubDevice,
     rules,
     screens,
+    screensAdded,
     skills: skillsKept,
     store,
     taken,
@@ -581,6 +588,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
     screens: screens.all,
     skills,
     skillsKept,
+    screensAdded,
     async stop() {
       automations.stop();
       meterHistory.stop();

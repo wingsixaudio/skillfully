@@ -61,6 +61,8 @@ const LIST_MAX = 16 * 1024 * 1024;
 const LISTED_MAX = 20000;
 /** The most skills read from one list. */
 const SKILLS_MAX = 500;
+/** The most screens read from a list. */
+const SCREENS_MAX = 500;
 const PACKAGE_MAX = 64 * 1024 * 1024;
 const KEPT_MS = 5 * 60 * 1000;
 const GRANT =
@@ -208,6 +210,7 @@ export class Store {
    * has no use for.
    */
   #skills: StoreModule[] = [];
+  #screens: StoreModule[] = [];
   #general: Advice[] = [];
   #readAt = 0;
   #reading: Promise<StoreModule[]> | undefined;
@@ -265,6 +268,7 @@ export class Store {
       generated?: unknown;
       modules?: unknown;
       skills?: unknown;
+      screens?: unknown;
       advise?: unknown;
     };
     try {
@@ -293,6 +297,10 @@ export class Store {
       .map((m) => entry(m, this.signed)).filter((m): m is StoreModule => m !== null)
       // A skill reaches nothing, so a list cannot allow one anything, whatever it says.
       .map((m) => ({ ...m, network: [], settings: {}, advise: [] }));
+    this.#screens = (Array.isArray(parsed.screens) ? parsed.screens : []).slice(0, SCREENS_MAX)
+      .map((m) => entry(m, this.signed)).filter((m): m is StoreModule => m !== null)
+      // A screen reaches nothing on the network, so a list cannot allow one anything either.
+      .map((m) => ({ ...m, network: [], settings: {}, advise: [] }));
     this.#general = advice(parsed.advise);
     this.#readAt = Date.now();
     return this.#list;
@@ -302,6 +310,19 @@ export class Store {
   async skills(): Promise<StoreModule[]> {
     await this.list();
     return this.#skills;
+  }
+
+  /** The screens the store lists. Read with the rest of the list, and as often. */
+  async screens(): Promise<StoreModule[]> {
+    await this.list();
+    return this.#screens;
+  }
+
+  /** What the store lists as the screen with this id, as far as this hub has heard. Never waits. */
+  listedScreen(id: string): StoreModule | undefined {
+    if (!this.#url) return undefined;
+    this.#refresh();
+    return this.#screens.find((m) => m.id === id);
   }
 
   /** What the store lists as the skill with this id, as far as this hub has heard. Never waits. */
@@ -349,9 +370,14 @@ export class Store {
   /** Download one package and check it is the one the list describes. Nothing in it is run. */
   async download(
     id: string,
-    what: "device" | "skill" = "device",
+    what: "device" | "skill" | "screen" = "device",
   ): Promise<{ module: StoreModule; bytes: Uint8Array }> {
-    const module = (what === "skill" ? await this.skills() : await this.list()).find((m) => m.id === id);
+    const listed = what === "skill"
+      ? await this.skills()
+      : what === "screen"
+      ? await this.screens()
+      : await this.list();
+    const module = listed.find((m) => m.id === id);
     if (!module) throw new Error("No longer in the store.");
     let bytes: Uint8Array;
     try {

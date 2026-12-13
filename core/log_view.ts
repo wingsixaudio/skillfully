@@ -261,9 +261,12 @@ function detailOf(type: string, d: Record<string, unknown>, device: string): str
 export function lineOf(e: LogEntry, names: LogNames): LogLine {
   const type = e.type.replace(/^skillfully\./, "");
   const said = titleOf(type);
-  // A skill is added, replaced and removed as a device is, and is said to be what it is.
-  const skill = e.data.kind === "skill" ? /^plugin\.(added|updated|removed)$/.exec(type)?.[1] : undefined;
-  const title = skill ? `Skill ${skill}` : said.title, problem = said.problem;
+  // A skill and a screen are added, replaced and removed as a device is, and each is said to be what it is.
+  const skill = e.data.kind === "skill" || e.data.kind === "screen"
+    ? /^plugin\.(added|updated|removed)$/.exec(type)?.[1]
+    : undefined;
+  const title = skill ? `${e.data.kind === "screen" ? "Screen" : "Skill"} ${skill}` : said.title,
+    problem = said.problem;
   const subject = e.subject ?? "";
   const colon = subject.indexOf(":");
   const head = colon > 0 ? subject.slice(0, colon) : subject;

@@ -13,6 +13,7 @@ import type { Capabilities } from "./capabilities.ts";
 import type { Devices } from "./devices.ts";
 import type { Source } from "./source.ts";
 import { type Log, type LogEntry, newId } from "./log.ts";
+import { type MeterHistory, STEPS } from "./meter_history.ts";
 import { Reach } from "./reach.ts";
 import { OPEN, type Socket, upgrade } from "./serve.ts";
 import type { Talks, Tell } from "./talk.ts";
@@ -41,6 +42,8 @@ const capabilityOf = (key: string) => key.slice(0, key.indexOf("/"));
 const SET_MANY_MOST = 1000;
 /** The most pictures a screen is handed for one asking. It asks again for more. */
 const PICTURES_AT_ONCE = 128;
+/** The most summaries of meters sent in one answer, and the longest stretch of time one answer covers. */
+const SUMMARIES_AT_ONCE = 500, HISTORY_SPAN_MS = 36 * 86_400_000;
 
 const tell = (ws: Socket, m: unknown) => {
   if (ws.readyState === OPEN) ws.send(JSON.stringify(m));
@@ -51,6 +54,8 @@ export class Screens {
   readonly all = new Map<string, Screen>();
   /** The conversations people have with the agent. Given once the agent's engine exists. */
   talks?: Talks;
+  /** What the hub keeps of what meters read: a short summary of each half minute one was playing. */
+  metersKept?: MeterHistory;
   #connections = new Set<Connection>();
 
   constructor(
@@ -346,6 +351,8 @@ export class Screens {
       tell(socket, {
         type: "hello",
         screen: screen.id,
+        // Which version of the screen the hub has now. A page showing an older one loads this one.
+        version: screen.version,
         me: { id: me.id, name: me.name, slots: me.slots },
         abilities: access.abilities,
         reach: access.reach(),
@@ -677,6 +684,10 @@ export class Screens {
       traceid?: unknown;
       keys?: unknown;
       images?: unknown;
+      since?: unknown;
+      until?: unknown;
+      meter?: unknown;
+      every?: unknown;
       do?: unknown;
       input?: unknown;
       values?: unknown;
@@ -723,6 +734,52 @@ export class Screens {
         if (shown) pictures[path] = shown;
       }
       return tell(c.socket, { type: "pictures", ref: m.ref ?? null, plugin: m.plugin, pictures });
+    }
+    if (m.type === "meter-history" && typeof m.plugin === "string") {
+      // How loud things were: the hub's summaries of what a device's meters read, never the readings. A
+      // person is told of the meters they could watch now through this screen, and of no others.
+      const host = this.#visible(c).find((h) => h.id === m.plugin);
+      const until = typeof m.until === "number" && Number.isFinite(m.until) ? m.until : Date.now();
+      const since = typeof m.since === "number" && Number.isFinite(m.since)
+        ? Math.max(m.since, until - HISTORY_SPAN_MS)
+        : until - 3 * 3_600_000;
+      const answer = { type: "meter-history", ref: m.ref ?? null, plugin: m.plugin, since, until };
+      const kept = this.metersKept;
+      if (!host || !kept || since >= until) return tell(c.socket, { ...answer, totals: [] });
+      const one = (n: number) => Math.round(n * 10) / 10;
+      if (typeof m.meter === "string" && m.every !== undefined) {
+        // One meter, in steps.
+        const step = STEPS[String(m.every)];
+        const points = step && c.access.canRead(m.meter)
+          ? kept.series(host.id, m.meter, since, until, step, SUMMARIES_AT_ONCE + 1)
+          : [];
+        return tell(c.socket, {
+          ...answer,
+          meter: m.meter.slice(0, 300),
+          every: String(m.every).slice(0, 8),
+          points: points.slice(0, SUMMARIES_AT_ONCE).map((p) => ({
+            at: p.at,
+            peak: one(p.peak),
+            average: one(p.average),
+            playing: one(p.playing),
+          })),
+          more: points.length > SUMMARIES_AT_ONCE,
+        });
+      }
+      // Every meter that played in that time, each as one summary.
+      const rows = kept.totals(host.id, since, until).filter((r) => c.access.canRead(r.meter));
+      return tell(c.socket, {
+        ...answer,
+        totals: rows.slice(0, SUMMARIES_AT_ONCE).map((r) => ({
+          meter: r.meter,
+          at: r.at,
+          last: r.last,
+          peak: one(r.peak),
+          average: one(r.average),
+          playing: one(r.playing),
+        })),
+        more: rows.length > SUMMARIES_AT_ONCE,
+      });
     }
     if (m.type === "set-many" && typeof m.plugin === "string") {
       return await this.#setMany(
