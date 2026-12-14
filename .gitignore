@@ -8,3 +8,5 @@ hub-signing-key.txt
 dist/
 # What a hub comes with, fetched from the store by `deno task starter`. Named in starter.json.
 starter/
+# What Python leaves beside a module it has run.
+__pycache__/
