@@ -162,7 +162,8 @@ starter/       Those packages, fetched by `deno task starter`. Not kept in this 
 sdk/           An optional helper for drivers written for Deno
 themes/        Other colors for the hub, as data. One file each
 tools/         What packs, signs and measures a release
-mod.ts         The only file a tool outside this repository may import
+mod.ts         What a tool outside this repository may import
+testkit/       What a plugin's own tests are written with, here or in the store: a hub, people, a phone
 conformance/   The conformance test for drivers
 tests/         The test suite, with misbehaving test plugins
 docs/          Architecture, decisions and what is still open

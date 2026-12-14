@@ -1627,6 +1627,19 @@ own tests still start some of the real screens, from the copies the list names, 
 do. The checks that are about a screen, not about the hub, belong with the screen, and the store cannot yet
 start a hub to run them.
 
+**A plugin's tests are written with a kit the platform gives, not with the platform's insides.** With the
+screens in the store, the tests that ask what a hub lets someone do on a screen had nowhere to go: they were
+written with helpers that lived among the hub's own tests. Those helpers are the kit now, `testkit/mod.ts`: a
+hub started in the test's process with the simulated devices and claimed, roles made from a screen's own
+abilities, people, and a phone that plays the hub's page with the screen open. The hub's tests use the same
+kit, so there is one of each thing and it cannot drift from what the hub does. The kit says nothing of any
+screen: the role for the one-fader screen that the hub's tests lean on stays with those tests. It is the
+second file something outside this repository may import, with `mod.ts`, and changes the same way: with a note
+here. A hub can also be started with a plugin folder from anywhere (`--plugin=<folder>`), which is how a
+plugin is now tried while it is written, and a folder with the name of something the hub came with is the one
+that runs. Not done: the store running these tests, moving Canvas's there, and a way for a screen's
+real-browser checks to live with it.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

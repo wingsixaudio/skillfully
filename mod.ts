@@ -1,9 +1,9 @@
 // What tools outside this repository may build on.
 //
 // The plugin store checks and builds packages with the platform's own code, so the store and a hub can
-// never disagree about one. This file is the whole of what such a tool may import. Everything else in
-// the repository can be moved or rewritten without notice; what is exported here changes only with a
-// note in docs/decisions.md.
+// never disagree about one. This file is the whole of what such a tool may import, and testkit/mod.ts the
+// whole of what a plugin's tests may. Everything else in the repository can be moved or rewritten without
+// notice; what is exported from those two changes only with a note in docs/decisions.md.
 
 // The contract: is this a manifest, and if not, why not.
 export { ajv, checkManifest, explain } from "./contract/mod.ts";

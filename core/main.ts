@@ -3,6 +3,9 @@
 //   deno task hub --lan      listens on every address, so a phone on the same network can connect
 //   deno task hub --act=a,b  those drivers start in Act the first time this hub sees them
 //   deno task hub --no-automations  no rule runs, whatever is switched on
+//   deno task hub --plugin=<folder>  also loads a plugin from anywhere, for whoever is writing one. Given
+//                                   more than once, each is loaded. One with the name of something this hub
+//                                   already has is the one that runs.
 //
 // Everything else about a driver is decided on the admin page and kept in the hub's own record of it.
 
@@ -54,9 +57,17 @@ async function folders(root: string): Promise<PluginConfig[]> {
   } catch { /* no such folder: nothing has been added to this hub */ }
   return found.sort((a, b) => a.dir.localeCompare(b.dir));
 }
-// The plugins that come with the hub, then the devices a superuser added, which live with its data.
+// The plugins that come with the hub, then any named on the command line by whoever is writing one, then
+// what a superuser added, which lives with the hub's data. The first of a name is the one that runs, so a
+// folder being worked on stands in for the copy a hub came with.
+const named: PluginConfig[] = args.filter((a) => a.startsWith("--plugin=")).map((a) => {
+  const dir = a.slice(9).replace(/[\\/]$/, "");
+  const name = dir.split(/[\\/]/).pop() ?? "";
+  return { dir, ...(act.has(name) ? { mode: "act" as const } : {}) };
+});
 const plugins = [
   ...await folders(`${root}/plugins`),
+  ...named,
   ...await folders(`${dataDir.replace(/[\\/]$/, "")}/plugins`),
 ];
 
