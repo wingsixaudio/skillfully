@@ -23,7 +23,13 @@ store too: [`starter.json`](starter.json) names the package of each, and `deno t
 `http://127.0.0.1:8080/api/log?type=skillfully.plugin.refused`.
 
 Before you open a pull request, run `deno task test`. Every pull request is also checked automatically:
-formatting, lint, every plugin, every test, and every driver against the contract.
+formatting, lint, every plugin, every test, every driver against the contract, and the store's own tests of
+its screens and skills run against your change (`deno task downstream`).
+
+That last one is what keeps a change here from breaking a screen a hub ships. The hub's own tests use stand-in
+screens (`tests/fixtures/screens`), so they say nothing about a real one. If your change is meant to alter
+what a screen's test expects, the test changes first, in the store, to accept both; then
+`deno task starter --pin` here moves where the tests are taken from; then your change.
 
 Each night the same tests also run several times over on every system with every processor kept busy
 (`.github/workflows/soak.yml`). That is where a test that only fails on a slow machine is found. To try one

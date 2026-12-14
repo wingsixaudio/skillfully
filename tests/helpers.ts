@@ -7,15 +7,17 @@ import { claimedHub, type KitHub, OWNER_PIN } from "../testkit/mod.ts";
 export const ROOT = here("..", import.meta.url).replace(/\/$/, "");
 export const SIM = `${ROOT}/plugins/sim-console`;
 export const SWITCH = `${ROOT}/plugins/sim-switch`;
-// What a hub comes with lives in the store. `deno task starter` fetches the packages starter.json names and
-// unpacks each here, and `deno task test` runs that first.
+// What a hub comes with lives in the store: `deno task starter` fetches the packages starter.json names into
+// here. Only the tests about that set itself read it.
 export const STARTER = `${ROOT}/starter`;
-export const FADER = `${STARTER}/one-fader`;
-export const CONTROLS = `${STARTER}/controls`;
-export const ASK = `${STARTER}/ask`;
-export const CANVAS = `${STARTER}/canvas`;
-export const TEAM = `${STARTER}/team`;
-export const EXPLAIN = `${STARTER}/explain-a-change`;
+// The screens and the skill the hub's own tests are written against are stand-ins kept with the tests: a
+// manifest and a page that does nothing. See tests/fixtures/screens/README.md.
+const SCREENS = `${ROOT}/tests/fixtures/screens`;
+export const FADER = `${SCREENS}/one-fader`;
+export const CONTROLS = `${SCREENS}/controls`;
+export const ASK = `${SCREENS}/ask`;
+export const CANVAS = `${SCREENS}/canvas`;
+export const EXPLAIN = `${ROOT}/tests/fixtures/skills/explain-a-change`;
 export const FIXTURES = `${ROOT}/tests/fixtures`;
 export const LEVEL = "console/input/1/bus/1/level";
 // What a test of a plugin is written with lives in the kit, where the store's tests can reach it too. The

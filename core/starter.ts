@@ -45,6 +45,11 @@ export interface StarterEntry {
 export interface StarterSet {
   /** The store's repository, as its list names it. */
   store: string;
+  /**
+   * A change to the store's repository at which each plugin here is the package named. The plugins' own
+   * tests are taken from there, to be run against this hub (tools/downstream.ts). A hub does not read it.
+   */
+  source?: string;
   plugins: StarterEntry[];
 }
 
@@ -59,10 +64,13 @@ export function parseStarter(text: string): StarterSet {
   } catch {
     throw new Error("the list of what a hub comes with is not JSON");
   }
-  const set = raw as { store?: unknown; plugins?: unknown };
+  const set = raw as { store?: unknown; source?: unknown; plugins?: unknown };
   if (!set || typeof set !== "object" || Array.isArray(set)) throw new Error("the list is not an object");
   if (typeof set.store !== "string" || !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(set.store)) {
     throw new Error("the list does not say which store's repository its packages were built from");
+  }
+  if (set.source !== undefined && (typeof set.source !== "string" || !/^[0-9a-f]{40}$/.test(set.source))) {
+    throw new Error("the list's source is not one change to the store's repository");
   }
   if (!Array.isArray(set.plugins)) throw new Error("the list names no plugins");
   const seen = new Set<string>();
@@ -101,7 +109,7 @@ export function parseStarter(text: string): StarterSet {
       bytes: p.bytes as number,
     } satisfies StarterEntry;
   });
-  return { store: set.store, plugins };
+  return { store: set.store, ...(set.source ? { source: set.source as string } : {}), plugins };
 }
 
 /**

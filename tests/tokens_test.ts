@@ -12,25 +12,19 @@ import {
   stylesOf,
   unlinked,
 } from "../core/look.ts";
-import { hubWith, ROOT, SIM, STARTER } from "./helpers.ts";
+import { hubWith, ROOT, SIM } from "./helpers.ts";
 
 const TOKENS = "core/web/tokens.css";
 const read = (path: string) => Deno.readTextFile(`${ROOT}/${path}`);
 
 /**
- * Every stylesheet, page and script the hub puts in front of a person, and those of the screens it comes
- * with. A screen is held to the same rules by the plugin checker wherever it is kept; here they are held
- * together, as one hub shows them.
+ * Every stylesheet, page and script the hub itself puts in front of a person. A screen is held to the same
+ * rules by the plugin checker, wherever it is kept: the checks run it over what this hub comes with, and the
+ * store runs it over every screen it lists.
  */
 async function shown(): Promise<string[]> {
   const found: string[] = [];
   for await (const f of Deno.readDir(`${ROOT}/core/web`)) if (f.isFile) found.push(`core/web/${f.name}`);
-  for await (const p of Deno.readDir(STARTER)) {
-    if (!p.isDirectory) continue;
-    for await (const f of Deno.readDir(`${STARTER}/${p.name}`)) {
-      if (/\.(html|css|js)$/.test(f.name)) found.push(`starter/${p.name}/${f.name}`);
-    }
-  }
   return found.filter((f) => f !== TOKENS).sort();
 }
 const files = async (paths: string[]): Promise<ShownFile[]> =>
@@ -45,7 +39,7 @@ const values = declarations;
 
 Deno.test("no stylesheet, page or script holds a color of its own", async () => {
   const all = await shown();
-  assert(all.some((f) => f.startsWith("starter/")), "the screens a hub comes with were not looked at");
+  assert(all.length > 5, "the hub's pages were not looked at");
   assertEquals(
     ownColors(await files(all)),
     [],
@@ -133,7 +127,7 @@ Deno.test("every name a hub stylesheet uses is one that exists", async () => {
   assertEquals(unknown, []);
 });
 
-Deno.test("every page of the hub and every screen here reads the one file, before its own styles", async () => {
+Deno.test("every page of the hub reads the one file, before its own styles", async () => {
   assertEquals(unlinked(await files((await shown()).filter((f) => f.endsWith(".html")))), []);
 });
 
