@@ -40,7 +40,8 @@ const run = async (what: string, cmd: string, args: string[], cwd: string, quiet
     stderr: quiet ? "piped" : "inherit",
   }).output();
   if (!done.success) {
-    const said = quiet ? new TextDecoder().decode(done.stderr).trim().slice(-600) : "";
+    // The first of what it said is where the reason is. The end is only where it was when it stopped.
+    const said = quiet ? new TextDecoder().decode(done.stderr).trim().slice(0, 900) : "";
     throw new Error(`${what}: it failed${said ? `\n${said}` : ""}`);
   }
   return quiet ? new TextDecoder().decode(done.stdout) : "";
@@ -63,11 +64,14 @@ if (from) {
   }
   store = arg("into") ??
     `${Deno.env.get("RUNNER_TEMP") ?? Deno.env.get("TMPDIR") ?? "/tmp"}/skillfully-downstream`;
-  const at = await run("", "git", ["rev-parse", "HEAD"], store, true).then((t) => t.trim(), () => "");
+  const at = await run("reading where the copy is", "git", ["rev-parse", "HEAD"], store, true).then(
+    (t) => t.trim(),
+    () => "",
+  );
   if (at !== set.source) {
     await Deno.remove(store, { recursive: true }).catch(() => {});
     await Deno.mkdir(store, { recursive: true });
-    await run("", "git", ["init", "-q"], store, true);
+    await run("making a place for the store's copy", "git", ["init", "-q"], store, true);
     // The whole history: the store knows a plugin by the change that last touched its package.
     await run(`fetching ${set.store} at ${set.source.slice(0, 12)}`, "git", [
       "fetch",
@@ -75,7 +79,13 @@ if (from) {
       set.store,
       set.source,
     ], store);
-    await run("", "git", ["checkout", "-q", "--detach", "FETCH_HEAD"], store, true);
+    await run(
+      "checking out the store's copy",
+      "git",
+      ["checkout", "-q", "--detach", "FETCH_HEAD"],
+      store,
+      true,
+    );
   }
   await Deno.remove(`${store}/.platform`).catch(() => {});
   await Deno.symlink(root, `${store}/.platform`);
@@ -83,7 +93,15 @@ if (from) {
 
 // The tests are about what this hub ships, or they prove nothing about it.
 const known = JSON.parse(
-  await run("", Deno.execPath(), ["run", "--allow-read", "--allow-run=git", "tools/known.ts"], store, true),
+  // Allowed to run anything, not only git: where a job has set up Python, the library path it leaves in the
+  // environment makes Deno refuse to start any program for a script that may only start one by name.
+  await run(
+    "asking the store which change each plugin is known by",
+    Deno.execPath(),
+    ["run", "--allow-read", "--allow-run", "tools/known.ts"],
+    store,
+    true,
+  ),
 ) as Record<string, string>;
 const apart = set.plugins.filter((p) => known[p.id] !== p.commit).map((p) =>
   `${p.id}: this hub comes with the package built from ${p.commit.slice(0, 12)}, and the store there has ${
