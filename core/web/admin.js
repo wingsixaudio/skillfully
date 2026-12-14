@@ -1165,7 +1165,9 @@ function drawScreens() {
 }
 
 // What a screen is, set out before it is added or replaced: what it can ever use, what it offers a role,
-// where it is from, and for a newer version of one that is here, what would differ.
+// where it is from, and for a newer version of one that is here, what would differ. For one that is new, the
+// same page is where its devices and the roles that may use it are chosen. It gives back how to read what
+// was chosen.
 function showScreen(rest, r) {
   rest.innerHTML = "";
   rest.append(
@@ -1193,7 +1195,7 @@ function showScreen(rest, r) {
     el("li", {
       textContent: r.replaces
         ? "Its devices, its documents and what roles allow on it stay as they are."
-        : "Adding it gives nobody anything. It has no devices until you choose them, and only a superuser can open it until a role allows it.",
+        : "It gets only what you choose here: its devices, and which roles may use it. A superuser can always open it.",
     }),
   );
   rest.append(facts);
@@ -1225,21 +1227,93 @@ function showScreen(rest, r) {
   const uses = el("ul", { className: "facts" });
   for (const u of r.uses) uses.append(el("li", { textContent: u }));
   if (!r.uses.length) uses.append(el("li", { textContent: "Nothing." }));
-  rest.append(uses, el("h4", { textContent: "Offers a role", className: "sub" }));
-  const offers = el("ul", { className: "facts" });
+  rest.append(uses);
+  const about = (a) => [
+    el("strong", { textContent: a.title }),
+    ...(a.description ? [el("br"), a.description] : []),
+    ...(a.caution ? [el("span", { className: "caution", textContent: a.caution })] : []),
+  ];
+  if (!r.setup) {
+    rest.append(el("h4", { textContent: "Offers a role", className: "sub" }));
+    const offers = el("ul", { className: "facts" });
+    for (const a of r.abilities) offers.append(el("li", {}, ...about(a)));
+    if (!r.abilities.length) offers.append(el("li", { textContent: "Nothing." }));
+    rest.append(offers);
+    return () => undefined;
+  }
+
+  // Its devices. Only the ones it could use are offered.
+  rest.append(el("h4", { textContent: "Devices", className: "sub" }));
+  const devices = el("div", { className: "setup", id: "setupDevices" });
+  for (const d of r.setup.devices) {
+    const box = el("input", { type: "checkbox", value: d.id });
+    devices.append(el("label", { className: "check" }, box, el("span", { textContent: d.name })));
+  }
+  if (!r.setup.devices.length) {
+    devices.append(
+      el("p", {
+        className: "help",
+        textContent: "No device it can use is installed. Choose its devices later, under Screens.",
+      }),
+    );
+  }
+  rest.append(devices);
+
+  // Who may use it: each thing it offers, and the roles that get it. A role it suggests can be made here.
+  rest.append(el("h4", { textContent: "Who may use it", className: "sub" }));
+  const who = el("div", { className: "setup", id: "setupRoles" });
+  const mine = roles.filter((role) => role.id !== "superuser");
+  const fresh = r.setup.suggested.filter((sug) => !sug.exists && sug.abilities.length);
   for (const a of r.abilities) {
-    offers.append(
+    const one = el("div", { className: "offer" }, el("p", { className: "facts" }, ...about(a)));
+    const row = el("div", { className: "row" });
+    for (const role of mine) {
+      const box = el("input", { type: "checkbox", value: role.id });
+      box.dataset.ability = a.id;
+      row.append(el("label", { className: "check" }, box, el("span", { textContent: role.name })));
+    }
+    if (mine.length) one.append(row);
+    who.append(one);
+  }
+  if (!r.abilities.length) {
+    who.append(el("p", { className: "help", textContent: "It offers a role nothing." }));
+  }
+  for (const sug of fresh) {
+    const box = el("input", { type: "checkbox", value: sug.name });
+    box.dataset.create = "1";
+    const what = sug.abilities.map((id) => (r.abilities.find((a) => a.id === id) || { title: id }).title);
+    who.append(
       el(
-        "li",
-        {},
-        el("strong", { textContent: a.title }),
-        ...(a.description ? [el("br"), a.description] : []),
-        ...(a.caution ? [el("span", { className: "caution", textContent: a.caution })] : []),
+        "label",
+        { className: "check" },
+        box,
+        el("span", { textContent: "Make the role “" + sug.name + "”, with: " + what.join(", ") }),
       ),
     );
   }
-  if (!r.abilities.length) offers.append(el("li", { textContent: "Nothing." }));
-  rest.append(offers);
+  if (!mine.length && !fresh.length && r.abilities.length) {
+    who.append(
+      el("p", { className: "help", textContent: "There are no roles yet. Make one under People, in Roles." }),
+    );
+  }
+  who.append(
+    el("p", {
+      className: "help",
+      textContent: "People get a role under People. Leave everything clear and only a superuser can open it.",
+    }),
+  );
+  rest.append(who);
+  return () => {
+    const grants = {};
+    for (const box of who.querySelectorAll("input[data-ability]:checked")) {
+      (grants[box.value] = grants[box.value] || []).push(box.dataset.ability);
+    }
+    return {
+      devices: [...devices.querySelectorAll("input:checked")].map((b) => b.value),
+      grants,
+      create: [...who.querySelectorAll("input[data-create]:checked")].map((b) => b.value),
+    };
+  };
 }
 
 // Replacing a screen from the store with the version the store lists now. It is downloaded and checked
@@ -1270,7 +1344,7 @@ function updateScreen(o) {
 // Adding a screen: choose one the store lists, or a package file. Either way what it is and what it can
 // use are shown before it is kept. A file may also be a newer version of a screen that was added here.
 $("screenAdd").onclick = () => {
-  let seen = null;
+  let seen = null, chose = () => undefined;
   ask("Add screen", (x) => {
     $("dlgOk").disabled = true;
     const pick = el("div", { id: "screenPick" });
@@ -1296,7 +1370,7 @@ $("screenAdd").onclick = () => {
       seen = r;
       say("dlgMsg", "");
       pick.hidden = true;
-      showScreen(rest, r);
+      chose = showScreen(rest, r);
       confirmField(rest);
       const back = el("button", {
         type: "button",
@@ -1382,12 +1456,19 @@ $("screenAdd").onclick = () => {
     };
   }, async () => {
     if (!seen) return { ok: false, message: "Select a screen first." };
-    const r = await sureCall("/admin/api/module/add", { upload: seen.upload });
+    const r = await sureCall("/admin/api/module/add", { upload: seen.upload, setup: chose() });
     if (r.ok) {
+      // What was chosen for it, said back. With nothing chosen, where to choose it.
+      const given = [
+        ...(r.devices ? [r.devices + (r.devices === 1 ? " device" : " devices")] : []),
+        ...(r.roles && r.roles.length ? ["for " + r.roles.join(", ")] : []),
+      ];
       say(
         "screensMsg",
         r.replaced
           ? "Updated " + r.name + " to " + r.version + "."
+          : given.length
+          ? "Added " + r.name + ", with " + given.join(", ").replace(", for ", " for ") + "."
           : "Added " + r.name + ". Choose its devices here, and who may use it under Roles.",
         "ok",
       );

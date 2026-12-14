@@ -208,11 +208,11 @@ export function pretendLamp() {
  * A claimed hub that devices can be added to, as its admin page would: with a folder to keep them in,
  * the Controls screen to give them to, and a store if an address for one is given.
  */
-export async function addingHub(storeUrl?: string, storeKeys?: string[]) {
+export async function addingHub(storeUrl?: string, storeKeys?: string[], more: { dir: string }[] = []) {
   const dataDir = await Deno.makeTempDir({ prefix: "skillfully-data-" });
   const hub = await startHub({
     dbPath: ":memory:",
-    plugins: [{ dir: CONTROLS }],
+    plugins: [{ dir: CONTROLS }, ...more],
     dataDir,
     ...(storeUrl ? { storeUrl } : {}),
     ...(storeKeys ? { storeKeys } : {}),

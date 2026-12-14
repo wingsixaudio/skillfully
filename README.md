@@ -111,12 +111,13 @@ device keeps its name, settings, mode and everything you allowed.
 Skills are added the same way, from the store or a file, under **Skills**. The page shows a skill's whole text
 first.
 
-So are screens, under **Screens**. Before one is kept the page shows what it can ever use and what it offers a
-role. Adding a screen gives nobody anything: it has no devices until you choose them, and only a superuser can
-open it until a role allows it. When the store has a newer version, the page shows what the newer one could do
-that yours cannot before it takes its place, and whoever has the screen open is shown the new one by itself.
-Removing a screen takes away its devices and what roles allowed on it, and keeps the documents people saved
-with it. The five screens that come with the hub change only with the hub.
+So are screens, under **Screens**. Before one is kept the page shows what it can ever use, and the same page
+is where you choose what it gets: its devices, which of your roles get each thing it offers, and whether to
+make a role it suggests. It gets only what you choose there. With nothing chosen, only a superuser can open
+it. When the store has a newer version, the page shows what the newer one could do that yours cannot before it
+takes its place, and whoever has the screen open is shown the new one by itself. Removing a screen takes away
+its devices and what roles allowed on it, and keeps the documents people saved with it. The five screens that
+come with the hub change only with the hub.
 
 `deno task hub --no-store` runs a hub that never looks at the store. `--store=<address>` points it at another
 one, and `--store-key=<that store's public key>` says who signs its list. Without a key, a store's list is
