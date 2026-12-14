@@ -7,6 +7,10 @@
 //                                          it stands, whatever change it is at
 //   deno task downstream --into=<folder>   where to keep the fetched copy. A folder of its own under the
 //                                          system's temporary folder unless told
+//   deno task downstream --browser=<chromium|webkit>
+//                                          run the store's real-browser stories in that browser, and nothing
+//                                          else. --shots=<folder> keeps their pictures. Needs Python and
+//                                          Playwright
 //
 // The screens and skills a hub comes with are tested where they live, in the store, against the version of
 // the hub the store pins. That finds a screen breaking. This finds the other half: a change to the hub
@@ -16,6 +20,7 @@
 //   1. every plugin there is one this hub would accept
 //   2. each plugin's own tests
 //   3. each plugin's tests against a real hub, which is this one
+// and, when a browser is named, each plugin's story in a real browser against this hub, in place of those.
 //
 // First it is held that the tests are about what this hub ships: at the store's change named, each plugin in
 // starter.json is known by the very change the list pins for it.
@@ -35,7 +40,8 @@ const run = async (what: string, cmd: string, args: string[], cwd: string, quiet
     stderr: quiet ? "piped" : "inherit",
   }).output();
   if (!done.success) {
-    const said = quiet ? new TextDecoder().decode(done.stderr).trim().slice(-600) : "";
+    // The first of what it said is where the reason is. The end is only where it was when it stopped.
+    const said = quiet ? new TextDecoder().decode(done.stderr).trim().slice(0, 900) : "";
     throw new Error(`${what}: it failed${said ? `\n${said}` : ""}`);
   }
   return quiet ? new TextDecoder().decode(done.stdout) : "";
@@ -58,11 +64,14 @@ if (from) {
   }
   store = arg("into") ??
     `${Deno.env.get("RUNNER_TEMP") ?? Deno.env.get("TMPDIR") ?? "/tmp"}/skillfully-downstream`;
-  const at = await run("", "git", ["rev-parse", "HEAD"], store, true).then((t) => t.trim(), () => "");
+  const at = await run("reading where the copy is", "git", ["rev-parse", "HEAD"], store, true).then(
+    (t) => t.trim(),
+    () => "",
+  );
   if (at !== set.source) {
     await Deno.remove(store, { recursive: true }).catch(() => {});
     await Deno.mkdir(store, { recursive: true });
-    await run("", "git", ["init", "-q"], store, true);
+    await run("making a place for the store's copy", "git", ["init", "-q"], store, true);
     // The whole history: the store knows a plugin by the change that last touched its package.
     await run(`fetching ${set.store} at ${set.source.slice(0, 12)}`, "git", [
       "fetch",
@@ -70,7 +79,13 @@ if (from) {
       set.store,
       set.source,
     ], store);
-    await run("", "git", ["checkout", "-q", "--detach", "FETCH_HEAD"], store, true);
+    await run(
+      "checking out the store's copy",
+      "git",
+      ["checkout", "-q", "--detach", "FETCH_HEAD"],
+      store,
+      true,
+    );
   }
   await Deno.remove(`${store}/.platform`).catch(() => {});
   await Deno.symlink(root, `${store}/.platform`);
@@ -78,7 +93,15 @@ if (from) {
 
 // The tests are about what this hub ships, or they prove nothing about it.
 const known = JSON.parse(
-  await run("", Deno.execPath(), ["run", "--allow-read", "--allow-run=git", "tools/known.ts"], store, true),
+  // Allowed to run anything, not only git: where a job has set up Python, the library path it leaves in the
+  // environment makes Deno refuse to start any program for a script that may only start one by name.
+  await run(
+    "asking the store which change each plugin is known by",
+    Deno.execPath(),
+    ["run", "--allow-read", "--allow-run", "tools/known.ts"],
+    store,
+    true,
+  ),
 ) as Record<string, string>;
 const apart = set.plugins.filter((p) => known[p.id] !== p.commit).map((p) =>
   `${p.id}: this hub comes with the package built from ${p.commit.slice(0, 12)}, and the store there has ${
@@ -92,6 +115,21 @@ if (apart.length) {
   // A checkout someone is working in is often ahead. That is said, and its tests are still worth running.
   if (!from) throw new Error(`${said}\nPin both together: deno task starter --pin`);
   console.log(`\n${said}\nRunning them all the same.`);
+}
+
+const browser = arg("browser");
+if (browser) {
+  if (browser !== "chromium" && browser !== "webkit") throw new Error("--browser is chromium or webkit");
+  const shots = arg("shots");
+  // Pictures are kept where whoever asked said, which is somewhere of theirs and not in the store's copy.
+  const kept = shots ? (shots.startsWith("/") ? shots : `${root}/${shots}`) : "";
+  await run(`Each plugin's story in ${browser}`, "bash", ["tools/browser.sh", browser, kept], store);
+  console.log(
+    `\nThe store's browser stories${
+      from ? "" : ` at ${set.source!.slice(0, 12)}`
+    } pass in ${browser} against this hub.`,
+  );
+  Deno.exit(0);
 }
 
 const platform = ["--config", ".platform/deno.json"];

@@ -1,7 +1,7 @@
 // A model that is only a port on this computer, for the agent the browser test sets up.
 // Asked something, it asks to see the devices. Told what they are, it says how many it can see.
 // GET /heard says what it was sent, so the test can check what left the hub and what did not.
-//   deno run --allow-net=127.0.0.1:7009 tests/browser/pretend_model.ts 7009
+//   deno run --allow-net=127.0.0.1:7009 testkit/browser/pretend_model.ts 7009
 const port = Number(Deno.args[0] ?? 7009);
 const heard: { key: string | null; text: string }[] = [];
 

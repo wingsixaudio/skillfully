@@ -24,7 +24,7 @@ store too: [`starter.json`](starter.json) names the package of each, and `deno t
 
 Before you open a pull request, run `deno task test`. Every pull request is also checked automatically:
 formatting, lint, every plugin, every test, every driver against the contract, and the store's own tests of
-its screens and skills run against your change (`deno task downstream`).
+its screens and skills run against your change (`deno task downstream`), their real-browser stories included.
 
 That last one is what keeps a change here from breaking a screen a hub ships. The hub's own tests use stand-in
 screens (`tests/fixtures/screens`), so they say nothing about a real one. If your change is meant to alter
@@ -280,6 +280,11 @@ browser_test(story)
 
 That starts a fresh hub with the simulated devices and your folder, runs the story, and stops the hub. It
 needs Python and Playwright. `tests/browser/kit_selftest.py` is a short one that every check here runs.
+
+The launcher can start three things beside the hub, for a story that needs them: `--with-model` (a pretend
+model for the agent, found by the story as `t.model`), `--with-store` (a pretend store the hub reads in place
+of the real one, with a lamp to add from it) and `--with-lamp` (that lamp, on the network). The hub's own
+browser test, `tests/browser/run.sh`, is that launcher with all three.
 
 ## A skill
 
