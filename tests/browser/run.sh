@@ -13,4 +13,4 @@ cd "$(dirname "$0")/../.."
 deno task starter >/dev/null
 
 PORT=${PORT:-8099} exec testkit/browser/run.sh "${1:-chromium}" tests/browser/screen_sandbox.py "${2:-}" \
-  --with-store --with-lamp --with-model
+  --with-store --with-lamp --with-model --with-starter

@@ -283,8 +283,23 @@ needs Python and Playwright. `tests/browser/kit_selftest.py` is a short one that
 
 The launcher can start three things beside the hub, for a story that needs them: `--with-model` (a pretend
 model for the agent, found by the story as `t.model`), `--with-store` (a pretend store the hub reads in place
-of the real one, with a lamp to add from it) and `--with-lamp` (that lamp, on the network). The hub's own
-browser test, `tests/browser/run.sh`, is that launcher with all three.
+of the real one, with a lamp to add from it) and `--with-lamp` (that lamp, on the network). The hub it starts
+has only the plugins named with `--plugin`, so a story meets the same hub wherever it is run; `--with-starter`
+adds the screens a hub comes with. The hub's own browser test, `tests/browser/run.sh`, is that launcher with
+all four.
+
+What a story can ask of the kit, beyond opening a screen:
+
+|                                          |                                                                               |
+| ---------------------------------------- | ----------------------------------------------------------------------------- |
+| `t.give(screen, devices)`                | Give a screen the devices it may use                                          |
+| `t.role(name, grants, home)`             | Make a role from screens' own abilities                                       |
+| `t.person(name, pin, roles, slots)`      | Add someone and have them join on a phone of their own. Returns their page    |
+| `t.add_from_store(id, name, settings)`   | Add a device from the pretend store and let it act                            |
+| `t.send(frame, device, key, value)`      | Ask the hub to set a value from inside a screen's frame                       |
+| `t.ways_out(frame)`                      | Try every way a page might reach past its frame. All should come back blocked |
+| `t.state(device)`, `t.admin(path, body)` | What a device holds, and the hub's own settings API as the superuser          |
+| `t.config_folder()`, `t.data`            | Where a change is proposed as a file, and where the hub keeps its data        |
 
 ## A skill
 

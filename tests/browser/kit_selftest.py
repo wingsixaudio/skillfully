@@ -1,7 +1,8 @@
 """The browser kit, used the way a plugin's test in the store uses it: a story against a hub that run.sh
 started with one screen from a folder.
 
-    testkit/browser/run.sh chromium tests/browser/kit_selftest.py "" --plugin=tests/fixtures/screens/one-fader
+    testkit/browser/run.sh chromium tests/browser/kit_selftest.py "" --plugin=tests/fixtures/screens/one-fader \\
+      --with-store --with-lamp
 """
 from kit import browser_test, OWNER_PIN
 
@@ -31,7 +32,24 @@ async def story(t):
     t.check("and then a change from the page is made", after.get("ok") is True, str(after))
     held = await t.state("sim-console")
     t.check("and the board holds it", held.get(LEVEL) == -8, str(held.get(LEVEL)))
-    t.check("the page inside the frame has no way to the hub but through it", await frame.evaluate("() => self.origin") == "null")
+    out = await t.ways_out(frame)
+    t.check("the page inside the frame has no way out but through the hub's page: every one it tries is blocked", out.pop("origin") == "null" and len(out) >= 10 and all(v == "blocked" for v in out.values()), str(out))
+    # The frame was sent elsewhere by the last of those, and stayed. Opened again, it is the screen it was.
+    frame = await t.screen("one-fader")
+    # Someone who is not a superuser, with a role made from the screen's own abilities, on a phone of their own.
+    player = await t.role("Player", {"one-fader": ["watch", "adjust"]}, home="one-fader")
+    theirs, who = await t.person("Sam", roles=[player], slots={"ears": 2})
+    t.check("someone added joins on their own phone and lands on their home screen", theirs.url.endswith("/s/one-fader") and who.startswith("p_"), f"{theirs.url} {who}")
+    their_frame = await t.screen("one-fader", page=theirs)
+    own = await t.send(their_frame, "sim-console", "console/input/1/bus/2/level", -6)
+    other = await t.send(their_frame, "sim-console", LEVEL, -6)
+    t.check("they move what is theirs and are refused what is not", own.get("ok") is True and other.get("ok") is False, f"{own} {other}")
+    # A device from the store the launcher started, and the folder where a change is proposed as a file.
+    lamp = await t.add_from_store("skillfully-test-lamp", "Stage lamp", {"host": "127.0.0.1", "port": int(t.lamp_port)}, holds="generic/reading/power")
+    t.check("a device is added from the pretend store and answers", (await t.state(lamp)).get("generic/reading/power") in ("on", "off"), str(await t.state(lamp))[:200])
+    import os
+    folder = await t.config_folder()
+    t.check("the hub says where its configuration is kept as files", bool(folder) and os.path.isdir(os.path.join(folder, "devices")) and folder.startswith(t.data), str(folder))
     await t.shot("kit-selftest")
     # Someone else's browser has a sign-in of its own: none.
     other = await t.page()

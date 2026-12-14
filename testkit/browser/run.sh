@@ -10,6 +10,8 @@
 #   --with-store       a pretend store, signed with a key of its own, that the hub reads in place of the real one
 #   --with-lamp        a pretend lamp on the network, for a device added from that store
 #   --with-model       a pretend model, for the hub's agent, so no key and no real model are needed
+#   --with-starter     the screens and the skill a hub comes with, if they have been fetched. Without it the
+#                      hub has only the plugins named, so a plugin's test meets the same hub everywhere
 #
 # The test is told where each of those is (STORE_PORT, LAMP_PORT, MODEL_PORT) and where the hub keeps its data
 # (HUB_DATA). Without --with-store the hub reads no store at all.
@@ -23,13 +25,14 @@ shots=${3:-}
 shift; shift; [ $# -gt 0 ] && shift
 # A plugin's folder is named from where the test was started, and the hub is started from the platform.
 args=()
-with_store="" with_lamp="" with_model=""
+with_store="" with_lamp="" with_model="" with_starter=""
 for a in "$@"; do
   case "$a" in
     --plugin=*) args+=("--plugin=$(cd "${a#--plugin=}" && pwd)") ;;
     --with-store) with_store=1 ;;
     --with-lamp) with_lamp=1 ;;
     --with-model) with_model=1 ;;
+    --with-starter) with_starter=1 ;;
     *) args+=("$a") ;;
   esac
 done
@@ -63,6 +66,8 @@ if [ -n "$with_store" ]; then
 else
   args+=(--no-store)
 fi
+
+[ -n "$with_starter" ] || args+=(--no-starter)
 
 deno run --allow-net --allow-read --allow-env=HOME,DENO_DIR,SYSTEMROOT,LOCALAPPDATA,USERPROFILE --allow-write="$data" --allow-run \
   core/main.ts --act=sim-console,sim-switch --port="$port" --data="$data" --no-updates "${args[@]}" >"$data/hub.log" 2>&1 &

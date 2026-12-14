@@ -1711,6 +1711,22 @@ building that state again somewhere else. Not decided: whether the parts that ar
 (every kind of piece, arranging, a layout for a desk) move to the store before Canvas's look is next worked
 on. They would have to change in the same pull request as the page, which argues for it.
 
+**Every screen has its own tests, found by their names, and a story says what it needs.** The project's owner
+put it plainly: every screen should have its own tests that get run, and which ones is up to the screen. That
+is how it works: a screen brings `*_test.ts`, `*_hub_test.ts` and `*_browser_test.py` in its folder and the
+runners find them, here and in the store, with nothing registered anywhere. What was still missing was a story
+being able to set up more than a claimed hub. Canvas's needs a device nobody wrote a driver for, a second
+person on a phone of their own, and the folder a change is proposed in as a file. The kit gives those now
+(`role`, `person`, `add_from_store`, `config_folder`), with a set from inside a frame and the probes that try
+every way out of one, so any screen's story can prove it is shut in. A hub started for a plugin's story has
+only the plugins named, and not the screens a hub comes with, so it is the same hub on every computer: before
+this it depended on whether those happened to have been fetched. Canvas's page story, eighty checks, was built
+in the store from the hub's test with a setup of its own and passes there against this change. On an SDK: the
+shape of a plugin, how a screen talks to the hub, the look and the test kit are settled enough to be wrapped
+in one. What it would add is a library for a screen's side of the messages, which every screen writes by hand
+today, a package with a version in place of a path into this repository, and one language for tests. None of
+that is built.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or
