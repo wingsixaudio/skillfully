@@ -165,7 +165,8 @@ sdk/           An optional helper for drivers written for Deno
 themes/        Other colors for the hub, as data. One file each
 tools/         What packs, signs and measures a release
 mod.ts         What a tool outside this repository may import
-testkit/       What a plugin's own tests are written with, here or in the store: a hub, people, a phone
+testkit/       What a plugin's own tests are written with, here or in the store: a hub, people, a phone, a
+               pretend model, and a real browser
 conformance/   The conformance test for drivers
 tests/         The test suite, with stand-in screens and misbehaving test plugins
 docs/          Architecture, decisions and what is still open

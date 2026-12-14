@@ -25,6 +25,7 @@ import { readTar } from "../core/packages.ts";
 import { here } from "../core/paths.ts";
 
 export { ajv } from "../contract/mod.ts";
+export { type PretendModel, pretendModel, type Reply, results, says, type Sent, uses } from "./model.ts";
 export type { Hub, HubOptions, PluginConfig } from "../core/hub.ts";
 
 const ROOT = here("..", import.meta.url).replace(/\/$/, "");
@@ -69,6 +70,11 @@ export interface KitHub extends Hub {
   role(name: string, grants: Record<string, string[]>, home?: string): string;
   /** Add a person and sign them in, with these roles and these slots (which bus is their ears, and so on). */
   member(name: string, opts?: { roles?: string[]; slots?: Record<string, string | number> }): Promise<Member>;
+  /**
+   * Give this hub an agent that thinks with a pretend model, and switch it on. `roles` are what the agent
+   * itself may do: it never does for a person more than both it and that person may. Returns the agent's id.
+   */
+  agentWith(model: { address: string }, opts?: { name?: string; roles?: string[] }): string;
   /** Fetch one of the hub's pages or API paths as a signed-in person. The superuser unless told otherwise. */
   get(path: string, as?: Member | null, init?: RequestInit): Promise<Response>;
   post(
@@ -120,6 +126,19 @@ export async function claimedHub(
       );
       if (!saved.ok) throw new Error(saved.message);
       return saved.role.id;
+    },
+    agentWith(model: { address: string }, opts: { name?: string; roles?: string[] } = {}): string {
+      const made = hub.agent.make(owner.id, opts.name ?? "Robin");
+      if (!made.ok) throw new Error(made.message);
+      const steps = [
+        hub.accounts.setRoles(owner.id, made.person.id, opts.roles ?? []),
+        // A key shaped like one. Nothing but the pretend model is ever sent it.
+        hub.agent.setKey(owner.id, "sk-test-key-0123456789"),
+        hub.agent.set(owner.id, { address: model.address }),
+        hub.agent.turn(owner.id, true),
+      ];
+      for (const step of steps) if (!step.ok) throw new Error(step.message);
+      return made.person.id;
     },
     async member(name: string, opts: { roles?: string[]; slots?: Record<string, string | number> } = {}) {
       const added = hub.accounts.addPerson(owner.id, name);
@@ -324,6 +343,24 @@ export class Phone {
   /** Every AG-UI event this phone has been told, in order. */
   get heard(): Msg[] {
     return this.messages.filter((m) => m.type === "agent").map((m) => m.event);
+  }
+  /** The runs that have ended, each as its last event: finished, or failed with a reason. */
+  get ended(): Msg[] {
+    return this.heard.filter((e) => e.type === "RUN_FINISHED" || e.type === "RUN_ERROR");
+  }
+  /** What the agent is waiting on this person's yes or no for, from the run that ended last. */
+  get asked(): Msg[] {
+    return this.ended.at(-1)?.outcome?.interrupts ?? [];
+  }
+  /** Say yes or no to everything the agent is waiting on, the way the page's buttons do. */
+  answer(approved: boolean): void {
+    this.agent("run", {
+      resume: this.asked.map((i) => ({ interruptId: i.id, status: "resolved", payload: { approved } })),
+    });
+  }
+  /** Everything the agent has said in words, run together. */
+  get said(): string {
+    return this.heard.filter((e) => e.type === "TEXT_MESSAGE_CONTENT").map((e) => e.delta ?? "").join("");
   }
 
   close(): Promise<void> {

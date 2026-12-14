@@ -103,6 +103,8 @@ jobs:
         run: |
           mkdir -p shots
           tests/browser/run.sh ${{ matrix.browser }} shots
+      - name: The browser kit a plugin's own test is written with, used the way the store uses it
+        run: testkit/browser/run.sh ${{ matrix.browser }} tests/browser/kit_selftest.py shots --plugin=tests/fixtures/screens/one-fader
       - uses: actions/upload-artifact@v4
         if: always()
         with:
