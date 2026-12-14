@@ -141,6 +141,17 @@ Deno.test("the list of what a hub comes with is read strictly, and this reposito
     assert(typeof got === "string" && said.test(got), `${JSON.stringify(change)}: ${got}`);
   }
   assert(/named twice/.test(String(read([good, good]))));
+  // Where the plugins' tests are taken from is one whole change to the store, or it is not said.
+  const withSource = (source: unknown) => {
+    try {
+      return parseStarter(JSON.stringify({ store: STORE, source, plugins: [good] })).source;
+    } catch (err) {
+      return (err as Error).message;
+    }
+  };
+  assertEquals(withSource(A), A);
+  assertEquals(parseStarter(JSON.stringify({ store: STORE, plugins: [good] })).source, undefined);
+  assert(/source is not one change/.test(String(withSource("main"))));
   assert(/which store/.test(String(read([good], "somewhere"))));
   assert(/not JSON/.test((() => {
     try {
@@ -159,6 +170,7 @@ Deno.test("the list of what a hub comes with is read strictly, and this reposito
   // starter` unpacked for these tests is the one named.
   const mine = parseStarter(await Deno.readTextFile(`${ROOT}/starter.json`));
   assert(mine.plugins.length > 0);
+  assert(mine.source, "starter.json does not say where its plugins' tests are taken from");
   assertEquals(mine.plugins.map((p) => p.id), mine.plugins.map((p) => p.id).sort());
   for (const p of mine.plugins) {
     assert(p.url.startsWith(`${mine.store}/releases/download/pkg-${p.id}/${p.commit.slice(0, 12)}-r`), p.url);
@@ -593,12 +605,19 @@ Deno.test("pinning rewrites the list to what the store's signed list says now, a
     assert(wrong.code !== 0, wrong.said);
     assertEquals(await fs.readFile(rel.file, "utf8"), was);
 
-    const pinned = await tool(rel.root, "--pin", store, `--store-key=${key.publicKey}`, "--add=look-first");
+    const pinned = await tool(
+      rel.root,
+      "--pin",
+      store,
+      `--store-key=${key.publicKey}`,
+      "--add=look-first",
+      `--source=${B}`,
+    );
     assertEquals(pinned.code, 0, pinned.said);
     assert(/changed\s+meter-wall 1\.0\.0 -> 1\.1\.0/.test(pinned.said), pinned.said);
     assert(/added\s+look-first 1\.0\.0/.test(pinned.said), pinned.said);
     const now = parseStarter(await fs.readFile(rel.file, "utf8"));
-    assertEquals(now.store, STORE);
+    assertEquals([now.store, now.source], [STORE, B]);
     assertEquals(
       now.plugins.map((p) => [p.id, p.kind, p.version, p.commit, p.url, p.sha256, p.bytes]),
       [
@@ -625,6 +644,10 @@ Deno.test("pinning rewrites the list to what the store's signed list says now, a
     // Pinned again with nothing new in the store, it says so and the list is the same.
     const again = await tool(rel.root, "--pin", store, `--store-key=${key.publicKey}`);
     assert(/the same look-first/.test(again.said) && /the same meter-wall/.test(again.said), again.said);
+    // Where the tests are taken from stays as it was unless another change is named.
+    assertEquals(parseStarter(await fs.readFile(rel.file, "utf8")).source, B);
+    const bad = await tool(rel.root, "--pin", store, `--store-key=${key.publicKey}`, "--source=main");
+    assert(bad.code !== 0 && /--source is not one whole commit/.test(bad.said), bad.said);
     // Something the store does not list cannot be named.
     const absent = await tool(
       rel.root,

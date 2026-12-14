@@ -1640,6 +1640,35 @@ plugin is now tried while it is written, and a folder with the name of something
 that runs. Not done: the store running these tests, moving Canvas's there, and a way for a screen's
 real-browser checks to live with it.
 
+**The hub's tests use stand-in screens, and the real screens' tests are run against every change to the hub.**
+With the screens in the store, the hub's tests were still started with copies of the real ones, fetched by the
+list. That tied every test of the platform to whatever version of an app was pinned: a screen renaming an
+ability would have failed tests that were never about that screen. The tests needed a screen with abilities on
+a person's own bus, one that uses any device, one for the agent and one made of documents, so those are what
+they have now: a manifest each and a page that does nothing (`tests/fixtures/screens`). They keep the names of
+the screens they stand in for, because several hundred assertions say those names, and a note in the folder
+says they are not those screens. Every test passed unchanged against them.
+
+That leaves the hub's tests saying nothing about a real screen, which is half of what is wanted. The other
+half is the store's: each screen is tested beside itself, against the hub the store pins. But the store finds
+out a hub change broke a screen only when it next moves its pin, which is after the change was released. So
+the hub's checks run the store's tests too, against the change being made, with the hub's own folder as their
+platform (`tools/downstream.ts`). Which tests is pinned like everything else: `starter.json` names one change
+to the store as its `source`, and the tool refuses to run unless each plugin the hub ships is, at that change,
+the very package the list names. Otherwise the tests would be about some other version. Breaking the hub's
+permission check on purpose failed two of the store's tests, which is the proof that it catches what it is
+for.
+
+It is a required check. The cost is that a change meant to alter what a screen's test expects takes three
+steps: the store's test accepts both, the hub's pin moves, the hub changes. That was chosen over a check that
+only reports, because a report nobody has to read is how a hub ships with a broken screen.
+
+The kit's phone now gives up on a request the hub does not answer, and says so (`unanswered`). Writing the
+store's test for One fader found that a hub says nothing at all to a request for the log from someone who may
+not see it, and the test waited for good. The hub's silence is left as it is. A test should not hang on it.
+Not done: Ask has no test against a hub, because the kit has no pretend model, and a screen's real-browser
+checks still live in this repository.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

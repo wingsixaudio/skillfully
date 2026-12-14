@@ -82,6 +82,7 @@ shows.
 ```sh
 deno task test                             # every test
 deno task check-plugin starter/one-fader   # what the hub would say about a plugin
+deno task downstream                       # the store's own tests of its plugins, against this hub
 deno task conformance plugins/sim-switch   # prove a driver keeps the contract
 tests/browser/run.sh chromium              # the real-browser test (needs Python and Playwright)
 tests/compat/kasa.sh                       # a real Companion module against a pretend plug (needs Node)
@@ -157,7 +158,8 @@ core/          The hub. Its own pages are ordinary files in core/web/
 launcher/      The small fixed part that starts a hub and is not itself updated
 runtimes/      What can run a driver: an ordinary program, or a Companion module
 plugins/       The simulated devices. A plugin under development can be put here: one folder, with a plugin.json
-starter.json   What a new hub comes with: screens and skills from the store, each by its package's checksum
+starter.json   What a new hub comes with: screens and skills from the store, each by its package's checksum,
+               and the change to the store their tests are taken from
 starter/       Those packages, fetched by `deno task starter`. Not kept in this repository
 sdk/           An optional helper for drivers written for Deno
 themes/        Other colors for the hub, as data. One file each
@@ -165,7 +167,7 @@ tools/         What packs, signs and measures a release
 mod.ts         What a tool outside this repository may import
 testkit/       What a plugin's own tests are written with, here or in the store: a hub, people, a phone
 conformance/   The conformance test for drivers
-tests/         The test suite, with misbehaving test plugins
+tests/         The test suite, with stand-in screens and misbehaving test plugins
 docs/          Architecture, decisions and what is still open
 ```
 

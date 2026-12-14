@@ -266,6 +266,23 @@ jobs:
         run: tests/compat/androidtv.sh
 
   # Plain words on what each changed plugin asks for, shown on the pull request's checks page.
+  # The screens and skills a hub comes with are tested where they live, in the store. Those tests are run
+  # here against this change, so a change to the hub that breaks a screen it ships cannot merge. Where the
+  # store's tests are taken from is one change to the store, named in starter.json.
+  downstream:
+    name: The store's plugins against this hub
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Fetch what the hub needs before a test starts one
+        run: deno cache core/main.ts testkit/mod.ts core/check_plugin.ts
+      - name: The store's own tests of its plugins, with this hub as their platform
+        run: deno task downstream
+
   plugin-report:
     name: What changed plugins ask for
     if: github.event_name == 'pull_request'
@@ -287,7 +304,7 @@ jobs:
   checks:
     name: checks
     if: always()
-    needs: [style, test, windows, browser, plugin-report]
+    needs: [style, test, windows, browser, downstream, plugin-report]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

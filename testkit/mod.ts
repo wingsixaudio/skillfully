@@ -175,6 +175,12 @@ export class Phone {
   closed: number | null = null;
   #ws: WebSocket;
   #acks = new Map<number, (m: Msg) => void>();
+  /**
+   * How long this phone waits for the hub to answer something it asked, in milliseconds. A hub says nothing
+   * at all to some requests a person is not allowed, so a test of one sets this low and looks for
+   * `unanswered` in what comes back. Nothing asked is ever left waiting for good.
+   */
+  patience = 10000;
   #ref = 0;
 
   private constructor(ws: WebSocket, readonly id: string) {
@@ -193,7 +199,10 @@ export class Phone {
         this.#acks.get(m.ref)?.(m);
       }
     };
-    ws.onclose = (e) => (this.closed = e.code);
+    ws.onclose = (e) => {
+      this.closed = e.code;
+      this.#giveUp();
+    };
   }
 
   /** What this phone has been told about the simulated board. */
@@ -236,9 +245,30 @@ export class Phone {
   #ask(m: Msg): Promise<Msg> {
     const ref = ++this.#ref;
     return new Promise((resolve) => {
-      this.#acks.set(ref, resolve);
+      // What the hub never answers comes back as that, said plainly, and not as a test that never ends.
+      const silence = () => {
+        this.#acks.delete(ref);
+        resolve({ type: m.type, ref, ok: false, unanswered: true });
+      };
+      const timer = setTimeout(silence, this.patience);
+      this.#waiting.set(ref, { timer, silence });
+      this.#acks.set(ref, (answer) => {
+        clearTimeout(timer);
+        this.#waiting.delete(ref);
+        this.#acks.delete(ref);
+        resolve(answer);
+      });
       this.#ws.send(JSON.stringify({ ...m, ref }));
     });
+  }
+  #waiting = new Map<number, { timer: ReturnType<typeof setTimeout>; silence: () => void }>();
+  /** The connection is gone: nothing still asked will be answered now. */
+  #giveUp(): void {
+    for (const [ref, w] of [...this.#waiting]) {
+      clearTimeout(w.timer);
+      this.#waiting.delete(ref);
+      w.silence();
+    }
   }
 
   /** Ask how loud a device's meters were: each as one summary, or one of them in steps. */
@@ -299,7 +329,11 @@ export class Phone {
   close(): Promise<void> {
     if (this.closed !== null) return Promise.resolve();
     return new Promise((resolve) => {
-      this.#ws.onclose = () => resolve();
+      this.#ws.onclose = (e) => {
+        this.closed = e.code;
+        this.#giveUp();
+        resolve();
+      };
       this.#ws.close();
     });
   }

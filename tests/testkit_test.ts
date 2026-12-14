@@ -82,6 +82,14 @@ Deno.test("a plugin's test starts a hub, makes people with roles, and plays a ph
     // Each refusal is on the record, with who was refused.
     assertEquals(ofType(hub, "skillfully.command.rejected").map((e) => e.actor), [sam.id, lee.id]);
 
+    // A hub says nothing at all to some things a person may not ask. The phone gives up, and says so.
+    looks.patience = 300;
+    const silence = await looks.log(5);
+    assertEquals([silence.type, silence.ok, silence.unanswered], ["log", false, true]);
+    // And something still asked when the phone is closed is let go, not left waiting.
+    looks.patience = 60000;
+    const left = looks.log(5);
+
     // A person's page and the hub's own API, as whoever is asked for.
     const notTheirs = await hub.get("/admin/api/all", sam);
     await notTheirs.body?.cancel();
@@ -97,6 +105,7 @@ Deno.test("a plugin's test starts a hub, makes people with roles, and plays a ph
     });
     assertEquals([given.status, hub.approvals.of("wall")], [200, []]);
     await looks.close();
+    assertEquals((await left).unanswered, true);
     await plays.close();
   } finally {
     await hub.stop();

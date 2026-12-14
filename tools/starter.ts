@@ -9,6 +9,9 @@
 //   deno task starter --pin            rewrite starter.json to what the store lists now for the same plugins
 //   deno task starter --pin --add=<id> the same, and name one more
 //
+// --pin also writes down the store's newest change as the list's "source": where the plugins' own tests are
+// taken from when they are run against this hub (tools/downstream.ts). --source=<commit> names another.
+//
 // A package is trusted for one reason: its bytes have the checksum that starter.json gives, and that file
 // is reviewed like any other change here. Where the bytes came from does not matter, so a mirror or a copy
 // on a stick serves as well as the store.
@@ -157,5 +160,24 @@ async function pin(): Promise<void> {
   }
   // The store's repository, as its own list names it.
   const repo = store.listedScreen(ids[0])?.source.repo ?? store.listedSkill(ids[0])?.source.repo ?? set.store;
-  await Deno.writeTextFile(LIST, JSON.stringify({ store: repo, plugins }, null, 2) + "\n");
+  // Where the plugins' tests are taken from: the change named, or the newest on the store's main branch.
+  let source = arg("source") ?? set.source;
+  if (!arg("source") && !arg("store")) {
+    const out = await new Deno.Command("git", {
+      args: ["ls-remote", repo, "refs/heads/main"],
+      stdout: "piped",
+    })
+      .output();
+    const newest = new TextDecoder().decode(out.stdout).split(/\s/)[0];
+    if (!out.success || !/^[0-9a-f]{40}$/.test(newest)) {
+      throw new Error(`the newest change to ${repo} could not be read`);
+    }
+    source = newest;
+  }
+  if (source && !/^[0-9a-f]{40}$/.test(source)) throw new Error("--source is not one whole commit");
+  await Deno.writeTextFile(
+    LIST,
+    JSON.stringify({ store: repo, ...(source ? { source } : {}), plugins }, null, 2) + "\n",
+  );
+  if (source) console.log(`tests     from ${source.slice(0, 12)}. Check them with: deno task downstream`);
 }
