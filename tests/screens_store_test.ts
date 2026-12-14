@@ -8,7 +8,17 @@ import { newKey, sign } from "../core/signing.ts";
 import type { ScreenManifest } from "../contract/types.ts";
 import { assert, assertEquals } from "./assert.ts";
 import { startHub } from "../core/hub.ts";
-import { addingHub, CONTROLS, gzipped, type Member, OWNER_PIN, Phone, tar, type TestHub } from "./helpers.ts";
+import {
+  addingHub,
+  CONTROLS,
+  gzipped,
+  type Member,
+  OWNER_PIN,
+  Phone,
+  SIM,
+  tar,
+  type TestHub,
+} from "./helpers.ts";
 
 const PAGE = (words: string) =>
   `<!doctype html><meta charset="utf-8"><title>Wall</title><p>${words}</p><script>parent.postMessage({ type: "ready" }, "*")</script>`;
@@ -235,6 +245,9 @@ Deno.test("a screen is added from the store, opened, replaced by a newer one and
       name: "Meter wall",
       version: "1.0.0",
       replaced: false,
+      // Nothing was chosen for it, so nothing was given.
+      devices: 0,
+      roles: [],
     });
     const dir = `${h.dataDir}/plugins/meter-wall`;
     assertEquals((await fs.readdir(dir)).sort(), ["index.html", "plugin.json"]);
@@ -418,6 +431,106 @@ Deno.test("a screen is added from a package file, replaced from one, and one tha
     const refused = await h.post("/admin/api/module/add", { upload: fake.upload, ...sure });
     assert(refused.status === 400 && /included with Skillfully/.test(refused.body.message));
     assertEquals(h.hub.screens.get("controls")!.manifest.name, "Controls");
+  } finally {
+    await h.close();
+  }
+});
+
+Deno.test("what a screen is given can be chosen as it is added: its devices, and which roles may use it", async () => {
+  const h = await addingHub(undefined, undefined, [{ dir: SIM }]);
+  const sure = { confirm: OWNER_PIN };
+  const { hub } = h;
+  try {
+    const exists = (plugin: string, ability: string) => hub.screening.abilityExists(plugin, ability);
+    const tech = hub.accounts.saveRole(
+      h.owner.id,
+      { name: "Technician", grants: { controls: ["watch"] } },
+      exists,
+    );
+    const hand = hub.accounts.saveRole(h.owner.id, { name: "watcher", grants: {} }, exists);
+    assert(tech.ok && hand.ok);
+    const looked = (await h.send(await packedScreen())).body;
+    // Looking says what could be chosen: the devices it could use, and the roles it suggests, with whether
+    // a role of that name is already here, whatever its capitals.
+    assertEquals(looked.setup, {
+      // The board, and the hub's own device, which holds the values a team keeps on the hub itself.
+      devices: [{ id: "sim-console", name: "Simulated board" }, { id: "hub", name: "Hub" }],
+      suggested: [{ name: "Watcher", abilities: ["watch"], home: false, exists: true }],
+    });
+    // A choice there is not, of any kind, and nothing is kept: not the screen, and none of the rest.
+    const add = (setup: unknown) =>
+      h.post("/admin/api/module/add", { upload: looked.upload, setup, ...sure });
+    for (
+      const [setup, why] of [
+        [{ devices: ["no-such-device"] }, /does not support one of the selected devices/],
+        [{ devices: ["sim-console"], grants: { "r_nobody": ["watch"] } }, /Role not found/],
+        [{ grants: { superuser: ["watch"] } }, /Role not found/],
+        [{ grants: { [tech.role.id]: ["operate"] } }, /does not offer one of those abilities/],
+        [{ create: ["Owner of everything"] }, /does not suggest that role/],
+      ] as [unknown, RegExp][]
+    ) {
+      const no = await add(setup);
+      assert(no.status === 400 && why.test(no.body.message), JSON.stringify(no.body));
+    }
+    assertEquals([hub.screens.has("meter-wall"), hub.approvals.of("meter-wall")], [false, []]);
+    // Without saying who they are, nothing is chosen either.
+    assertEquals(
+      (await h.post("/admin/api/module/add", { upload: looked.upload, setup: { devices: ["sim-console"] } }))
+        .status,
+      400,
+    );
+    assertEquals(hub.screens.has("meter-wall"), false);
+
+    // Chosen: the board, an ability for a role that is here, and the role the screen suggests.
+    const added = (await add({
+      devices: ["sim-console"],
+      grants: { [tech.role.id]: ["watch"] },
+      create: ["Watcher"],
+    })).body;
+    assertEquals([added.ok, added.devices, added.roles], [true, 1, ["Technician", "watcher"]]);
+    assertEquals(hub.approvals.of("meter-wall"), ["sim-console"]);
+    const roles = hub.accounts.roles();
+    // What a role already allowed is kept, and the suggested role was not made twice.
+    assertEquals(roles.find((r) => r.id === tech.role.id)!.grants, {
+      controls: ["watch"],
+      "meter-wall": ["watch"],
+    });
+    assertEquals(roles.find((r) => r.id === hand.role.id)!.grants, { "meter-wall": ["watch"] });
+    assertEquals(roles.length, 2);
+    // Someone with that role can open it at once, and is told of the board it was given.
+    const made = hub.accounts.addPerson(h.owner.id, "Sam");
+    assert(made.ok && hub.accounts.setRoles(h.owner.id, made.person.id, [hand.role.id]).ok);
+    assertEquals(hub.screening.of(hub.accounts.person(made.person.id)!).map((m) => m.id), ["meter-wall"]);
+    // Each choice is on the record as the thing it is, by the superuser who made it.
+    const said = hub.log.read({ limit: 400 }).filter((e) =>
+      e.subject === "meter-wall" || (e.type === "skillfully.role.saved" && e.actor === h.owner.id)
+    );
+    assert(said.some((e) => e.type === "skillfully.screen.connections" && e.actor === h.owner.id));
+    assert(said.filter((e) => e.type === "skillfully.role.saved").length >= 4);
+
+    // A screen with a role to suggest that is not here: it is made, and can be where its people land.
+    await hub.screensAdded.remove("meter-wall", { actor: h.owner.id });
+    const again = (await h.send(await packedScreen({ id: "other-wall" }))).body;
+    assertEquals(again.setup.suggested, [{
+      name: "Watcher",
+      abilities: ["watch"],
+      home: false,
+      exists: true,
+    }]);
+    assert(hub.accounts.deleteRole(h.owner.id, hand.role.id).ok);
+    const fresh = (await h.send(await packedScreen({ id: "other-wall" }))).body;
+    assertEquals(fresh.setup.suggested[0].exists, false);
+    const second = (await h.post("/admin/api/module/add", {
+      upload: fresh.upload,
+      setup: { create: ["Watcher"] },
+      ...sure,
+    })).body;
+    assertEquals([second.ok, second.devices, second.roles], [true, 0, ["Watcher"]]);
+    assertEquals(hub.accounts.roles().find((r) => r.name === "Watcher")!.grants, { "other-wall": ["watch"] });
+    // Nothing chosen is nothing given, as before.
+    const bare = (await h.send(await packedScreen({ id: "bare-wall" }))).body;
+    const third = (await h.post("/admin/api/module/add", { upload: bare.upload, ...sure })).body;
+    assertEquals([third.ok, third.devices, third.roles, hub.approvals.of("bare-wall")], [true, 0, [], []]);
   } finally {
     await h.close();
   }

@@ -562,6 +562,30 @@ h4.sub + .facts {
   color: var(--text);
   font-weight: 500;
 }
+/* What is chosen for a screen as it is added: its devices, and the roles that get each thing it offers. */
+.setup {
+  margin-top: 6px;
+  display: grid;
+  gap: 6px;
+}
+.setup .offer {
+  padding: 10px 12px;
+  border: 1px solid var(--rail);
+  border-radius: var(--round);
+  background: var(--well);
+}
+.setup .offer .facts {
+  margin: 0;
+  padding: 0;
+}
+.setup .check {
+  margin: 4px 0;
+}
+.setup .offer .row {
+  margin-top: 8px;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+}
 .about {
   background: var(--well);
   border: 1px solid var(--rail);

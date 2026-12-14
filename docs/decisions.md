@@ -1575,6 +1575,19 @@ every meter of a device that played in a stretch of time, each as one summary, o
 told of the meters its person could watch through it now, and of no others, so the past is no wider than the
 present. What it is sent are the summaries. A reading is still never kept and never sent this way.
 
+**What a screen is given is chosen where it is added.** The first version of adding a screen gave it nothing
+and sent the superuser to two other pages afterward: one for its devices, one for the roles. The project's
+owner said what other platforms taught him: the moment to ask is while installing the thing that is asking. So
+the page that sets out what a screen can use is also where its devices are ticked, where each thing it offers
+is given to the roles that are here, and where a role it suggests can be made. Nothing is ticked to begin
+with, so the rule holds: a screen gets what a superuser chose and nothing else, and one yes covers the screen
+and those choices together, since they are read on one page. Every choice is checked against the screen's own
+manifest before anything is kept, so a choice that cannot be made leaves no screen behind, and each is then
+done and written to the log as the thing it is, the way it would be from its own page. A role of the suggested
+name that is already here is given the abilities and not made twice. Giving a role to people stays on the
+People page. A newer version is not asked about this way: what was decided stays, and anything new it offers
+does nothing until a role is given it.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

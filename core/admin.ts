@@ -5,7 +5,7 @@
 // password again. What is wrong with a request is always said before that is asked for.
 
 import type { ScreenManifest, Value } from "../contract/types.ts";
-import type { Accounts, Person } from "./accounts.ts";
+import { type Accounts, type Person, SUPERUSER } from "./accounts.ts";
 import * as fs from "node:fs/promises";
 import { abilitiesProblem, AGENT, ANY, DOCUMENTS, OWN, RESERVED } from "./access.ts";
 import { parts as skillParts, SKILL_MAX } from "./agent_skills.ts";
@@ -670,9 +670,54 @@ export function adminApi(deps: AdminDeps) {
           },
         }
         : {}),
+      // For one that is new here: what can be decided for it as it is added. The devices it could be
+      // given, and the roles it suggests, each with whether a role of that name is already here.
+      ...(has ? {} : {
+        setup: {
+          devices: screens.eligible(manifest).map((h) => ({ id: h.id, name: h.name })),
+          suggested: (manifest.roles ?? []).slice(0, 8).map((r) => ({
+            name: clip(r.name, 60),
+            abilities: r.abilities.filter((a) => manifest.abilities.some((x) => x.id === a)),
+            home: r.home === true,
+            exists: !!roleNamed(r.name),
+          })),
+        },
+      }),
       ...(from ? { store: screenFromStore(from) } : {}),
     };
   };
+  /** The role people know by this name, whatever its capitals. */
+  const roleNamed = (name: string) =>
+    accounts.roles().find((r) => r.name.trim().toLowerCase() === String(name).trim().toLowerCase());
+  /**
+   * What a superuser chose for a screen as they added it: the devices it is given, which roles get which of
+   * its abilities, and which of the roles it suggests to make. Read against the screen's own manifest, so
+   * nothing can be chosen that the screen does not offer. A message when any of it is not a choice there is.
+   */
+  function setupOf(manifest: ScreenManifest, given: unknown) {
+    const g = (given && typeof given === "object" ? given : {}) as Record<string, unknown>;
+    const strings = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
+    const offered = new Set(manifest.abilities.map((a) => a.id));
+    const can = new Set(screens.eligible(manifest).map((h) => h.id));
+    const devices = [...new Set(strings(g.devices))];
+    if (devices.some((d) => !can.has(d))) return "This screen does not support one of the selected devices.";
+    const grants: { role: string; abilities: string[] }[] = [];
+    const asked = g.grants && typeof g.grants === "object" ? g.grants as Record<string, unknown> : {};
+    for (const [role, abilities] of Object.entries(asked)) {
+      const wanted = [...new Set(strings(abilities))];
+      if (!wanted.length) continue;
+      if (role === SUPERUSER || !accounts.roles().some((r) => r.id === role)) return "Role not found.";
+      if (wanted.some((a) => !offered.has(a))) return "This screen does not offer one of those abilities.";
+      grants.push({ role, abilities: wanted });
+    }
+    const create = [];
+    for (const name of [...new Set(strings(g.create))]) {
+      const suggested = (manifest.roles ?? []).find((r) => r.name === name);
+      if (!suggested) return "This screen does not suggest that role.";
+      create.push(suggested);
+    }
+    return { devices, grants, create };
+  }
 
   /** Check a package file a superuser chose. Nothing is added by this. */
   async function inspect(req: Request, me: Person): Promise<Response> {
@@ -1262,6 +1307,12 @@ export function adminApi(deps: AdminDeps) {
               "This screen is included with Skillfully. A newer one comes with a newer hub.",
             );
           }
+          // What was chosen for a new one is checked before anything is kept, so a choice that cannot be
+          // made leaves nothing half done. One yes covers the screen and everything chosen for it.
+          const chosen = has
+            ? { devices: [], grants: [], create: [] }
+            : setupOf(up.pkg.manifest as unknown as ScreenManifest, b.setup);
+          if (typeof chosen === "string") return refuse(400, chosen);
           const no = await sure();
           if (no) return no;
           try {
@@ -1277,6 +1328,38 @@ export function adminApi(deps: AdminDeps) {
               ? await screensAdded.update(id, up.pkg, origin, who)
               : await screensAdded.add(up.pkg, origin, deps.taken, who);
             looking.delete(me.id);
+            // What the superuser chose for it, done as they would do each on its own page, and on the record
+            // the same way: its devices, then what each role may do on it.
+            const exists = (plugin: string, ability: string) => screens.abilityExists(plugin, ability);
+            const given: string[] = [];
+            if (chosen.devices.length) approvals.set(me.id, id, chosen.devices);
+            const grant = (
+              role: { id?: string; name: string; home?: string; grants?: Record<string, string[]> },
+              abilities: string[],
+              home = false,
+            ) => {
+              const saved = accounts.saveRole(me.id, {
+                ...role,
+                grants: {
+                  ...(role.grants ?? {}),
+                  [id]: [...new Set([...(role.grants?.[id] ?? []), ...abilities])],
+                },
+                ...(home && !role.home ? { home: id } : {}),
+              }, exists);
+              if (saved.ok) given.push(saved.role.name);
+            };
+            for (const g of chosen.grants) {
+              const role = accounts.roles().find((r) => r.id === g.role);
+              if (role) grant(role, g.abilities);
+            }
+            for (const suggested of chosen.create) {
+              // A role of that name that is already here is given the abilities. Otherwise it is made.
+              grant(
+                roleNamed(suggested.name) ?? { name: suggested.name },
+                suggested.abilities,
+                suggested.home === true,
+              );
+            }
             return json({
               ok: true,
               kind: "screen",
@@ -1284,6 +1367,7 @@ export function adminApi(deps: AdminDeps) {
               name: screen.manifest.name,
               version: screen.manifest.version,
               replaced: !!has,
+              ...(has ? {} : { devices: chosen.devices.length, roles: [...new Set(given)] }),
             });
           } catch (err) {
             return refuse(400, sentence(err));
