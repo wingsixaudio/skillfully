@@ -1,6 +1,6 @@
 // A lamp that is only a TCP port, for the Companion module the tests use.
 // It answers "get", "on", "off" and "level N" with what it now holds.
-//   deno run --allow-net=127.0.0.1:7007 tests/browser/pretend_lamp.ts 7007
+//   deno run --allow-net=127.0.0.1:7007 testkit/browser/pretend_lamp.ts 7007
 const port = Number(Deno.args[0] ?? 7007);
 let power = "off", level = 0;
 const server = Deno.listen({ hostname: "127.0.0.1", port });

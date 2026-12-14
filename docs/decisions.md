@@ -1683,6 +1683,16 @@ lifted out and run this way against this change before it was proposed, and all 
 story still lives here until the store has it, Canvas's is larger and other stories lean on it, and the
 launcher starts no pretend model or store yet, which Ask's page and a screen from the store would need.
 
+**One launcher for every browser test, and Team's story lives with Team.** The hub's browser test and a
+plugin's had a launcher each, which would have drifted. The kit's is the one now: it starts the hub, and on
+request a pretend store, a pretend lamp and a pretend model beside it, and the hub's own test is that launcher
+with all three. Team's story, a hundred checks, is in the store, run there in both browsers against the hub
+the store pins, and run here against every change by the same required check that runs the store's other
+tests: the browser job fetches the store at the change `starter.json` names and runs its stories against the
+hub being changed. What is left of the hub's own browser test is the hub's first hour and the stories of Ask
+and Canvas, which are next. Canvas's leans on a device added from the pretend store, a second person and files
+written into the hub's data, all of which a story can now reach.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

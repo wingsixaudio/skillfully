@@ -4,14 +4,14 @@
 // Asked for /publish-newer, it publishes version 1.1.0 of the same module, the way a store would after its
 // author released one. Asked for /publish-newer-screen, it publishes a newer version of its screen, one
 // that can do more than the first.
-//   deno run --allow-net=127.0.0.1:7008 --allow-read tests/browser/pretend_store.ts 7008
+//   deno run --allow-net=127.0.0.1:7008 --allow-read testkit/browser/pretend_store.ts 7008
 import { createHash } from "node:crypto";
 import { newKey, sign } from "../../core/signing.ts";
-import { gzipped, repacked, tar } from "../helpers.ts";
+import { gzipped, repacked, tar } from "../mod.ts";
 
 const port = Number(Deno.args[0] ?? 7008);
 const bytes = await Deno.readFile(
-  new URL("../fixtures/companion/skillfully-test-lamp-1.0.0.tgz", import.meta.url),
+  new URL("../../tests/fixtures/companion/skillfully-test-lamp-1.0.0.tgz", import.meta.url),
 );
 // A skill the store lists apart from its devices: a folder of words, packed the way the store packs one.
 const skill = await gzipped(tar({

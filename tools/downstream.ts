@@ -7,6 +7,10 @@
 //                                          it stands, whatever change it is at
 //   deno task downstream --into=<folder>   where to keep the fetched copy. A folder of its own under the
 //                                          system's temporary folder unless told
+//   deno task downstream --browser=<chromium|webkit>
+//                                          run the store's real-browser stories in that browser, and nothing
+//                                          else. --shots=<folder> keeps their pictures. Needs Python and
+//                                          Playwright
 //
 // The screens and skills a hub comes with are tested where they live, in the store, against the version of
 // the hub the store pins. That finds a screen breaking. This finds the other half: a change to the hub
@@ -16,6 +20,7 @@
 //   1. every plugin there is one this hub would accept
 //   2. each plugin's own tests
 //   3. each plugin's tests against a real hub, which is this one
+// and, when a browser is named, each plugin's story in a real browser against this hub, in place of those.
 //
 // First it is held that the tests are about what this hub ships: at the store's change named, each plugin in
 // starter.json is known by the very change the list pins for it.
@@ -92,6 +97,21 @@ if (apart.length) {
   // A checkout someone is working in is often ahead. That is said, and its tests are still worth running.
   if (!from) throw new Error(`${said}\nPin both together: deno task starter --pin`);
   console.log(`\n${said}\nRunning them all the same.`);
+}
+
+const browser = arg("browser");
+if (browser) {
+  if (browser !== "chromium" && browser !== "webkit") throw new Error("--browser is chromium or webkit");
+  const shots = arg("shots");
+  // Pictures are kept where whoever asked said, which is somewhere of theirs and not in the store's copy.
+  const kept = shots ? (shots.startsWith("/") ? shots : `${root}/${shots}`) : "";
+  await run(`Each plugin's story in ${browser}`, "bash", ["tools/browser.sh", browser, kept], store);
+  console.log(
+    `\nThe store's browser stories${
+      from ? "" : ` at ${set.source!.slice(0, 12)}`
+    } pass in ${browser} against this hub.`,
+  );
+  Deno.exit(0);
 }
 
 const platform = ["--config", ".platform/deno.json"];

@@ -17,6 +17,9 @@ Run it with the script beside this file, which starts the hub and stops it:
 
     <the platform>/testkit/browser/run.sh chromium my_screen_browser_test.py "" --plugin=<my screen's folder>
 
+The launcher can start a pretend model, a pretend store and a pretend lamp beside the hub (--with-model,
+--with-store, --with-lamp). A story finds them as t.model, t.store and t.lamp_port.
+
 Needs Python and Playwright. Set CHROME_PATH to use a Chrome that is already installed. The test exits 0 when
 every check passed.
 """
@@ -41,6 +44,13 @@ class Test:
         self.base, self.shots, self.browser = base, shots, browser
         self.owner_ctx, self.owner, self.errors = owner_ctx, owner, errors
         self.results = []
+        # Where the hub keeps its data, for a story that puts a file there as a person with the folder might.
+        self.data = os.environ.get("HUB_DATA")
+        # What the launcher started beside the hub, when it was asked to (--with-model, --with-store,
+        # --with-lamp): the address of each, to give to the hub or to ask what it was sent.
+        self.model = f"http://127.0.0.1:{os.environ.get('MODEL_PORT', '7009')}"
+        self.store = f"http://127.0.0.1:{os.environ.get('STORE_PORT', '7008')}"
+        self.lamp_port = os.environ.get("LAMP_PORT", "7007")
 
     def check(self, name, ok, detail=""):
         """Say whether one thing held. The test goes on either way, and fails at its end if any did not."""
@@ -75,6 +85,13 @@ class Test:
             await page.wait_for_timeout(100)
             waited += 100
         return None
+
+    def beside(self, address):
+        """Read something from what the launcher started beside the hub, such as what the pretend model was
+        sent (`t.beside(t.model + "/heard")`). Never through a proxy: it is on this computer."""
+        import urllib.request
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(address) as r:
+            return json.loads(r.read() or b"null")
 
     async def shot(self, name, page=None, full_page=True):
         """Keep a picture of the page, when whoever ran the test asked for pictures."""
