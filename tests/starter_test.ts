@@ -253,7 +253,12 @@ Deno.test("a hub that had a screen built in keeps everything decided for it when
     // The hub is updated. Its own folder no longer holds the screen, and its release carries it.
     hub = await start(data, rel);
     assertEquals(hub.screens.get("meter-wall")!.manifest.version, "1.0.0");
-    assertEquals(hub.screens.get("meter-wall")!.dir, `${data}/plugins/meter-wall`);
+    // It is kept with the hub's data now. (Compared by what is there: a system may spell one folder two ways.)
+    assert(/[\\/]plugins[\\/]meter-wall$/.test(hub.screens.get("meter-wall")!.dir));
+    assertEquals(
+      JSON.parse(await fs.readFile(`${data}/plugins/meter-wall/plugin.json`, "utf8")).version,
+      "1.0.0",
+    );
     assertEquals(hub.screensAdded.origin("meter-wall")!.store!.commit, A);
     assertEquals(hub.approvals.of("meter-wall"), ["sim-console"]);
     const kept = hub.accounts.roles().find((r) => r.name === "Watcher")!;
