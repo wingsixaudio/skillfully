@@ -54,3 +54,79 @@ Deno.test({
     await Deno.remove(home, { recursive: true }).catch(() => {});
   },
 });
+
+Deno.test({
+  name:
+    "a hub is started with a plugin folder from anywhere, and it stands in for one of that name the hub came with",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  async fn() {
+    const data = await Deno.makeTempDir(), work = await Deno.makeTempDir();
+    // Someone's own copy of a screen the hub comes with, and a screen of their own beside it.
+    const screen = (id: string) => ({
+      kind: "screen",
+      id,
+      name: id,
+      version: "9.9.9",
+      contract: "1",
+      entry: "index.html",
+      uses: { console: "read" },
+      abilities: [{ id: "watch", title: "See it", description: "See it.", allows: { console: "read" } }],
+    });
+    for (const id of ["one-fader", "my-wall"]) {
+      await Deno.mkdir(`${work}/${id}`);
+      await Deno.writeTextFile(`${work}/${id}/plugin.json`, JSON.stringify(screen(id)));
+      await Deno.writeTextFile(`${work}/${id}/index.html`, "<!doctype html><title>Mine</title>");
+    }
+    const port = 20000 + Math.floor(Math.random() * 20000);
+    const hub = new Deno.Command(Deno.execPath(), {
+      args: [
+        "run",
+        "--no-prompt",
+        "--allow-net",
+        "--allow-read",
+        "--allow-env=HOME,DENO_DIR,SYSTEMROOT,LOCALAPPDATA,USERPROFILE",
+        `--allow-write=${data}`,
+        "--allow-run",
+        `${ROOT}/core/main.ts`,
+        `--data=${data}`,
+        `--port=${port}`,
+        "--no-store",
+        "--no-updates",
+        "--stay-with-app",
+        `--plugin=${work}/one-fader`,
+        // A trailing separator is how a shell often completes a folder's name.
+        `--plugin=${work}/my-wall/`,
+      ],
+      stdin: "piped",
+      stdout: "piped",
+      stderr: "piped",
+    }).spawn();
+    let up = false;
+    for (let i = 0; i < 200 && !up; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      up = await fetch(`http://127.0.0.1:${port}/auth/me`).then((r) =>
+        r.body?.cancel().then(() =>
+          r.ok
+        ), () => false) ??
+        false;
+    }
+    await hub.stdin.close();
+    const done = await Promise.race([
+      hub.output(),
+      new Promise<null>((r) => setTimeout(() => r(null), 10000)),
+    ]);
+    if (!done) hub.kill();
+    assert(up && done, "the hub did not start, or did not stop");
+    const said = new TextDecoder().decode(done.stdout) + new TextDecoder().decode(done.stderr);
+    assert(said.includes("  screen one-fader") && said.includes("  screen my-wall"), said);
+    // Everything else the hub comes with was put in place. The one being worked on was not: the folder
+    // named is the one that runs, and nothing of that name was written beside the hub's data.
+    const kept = [];
+    for await (const e of Deno.readDir(`${data}/plugins`)) kept.push(e.name);
+    assert(kept.includes("controls") && kept.includes("canvas"), kept.join(" "));
+    assert(!kept.includes("one-fader") && !kept.includes("my-wall"), kept.join(" "));
+    await Deno.remove(data, { recursive: true }).catch(() => {});
+    await Deno.remove(work, { recursive: true }).catch(() => {});
+  },
+});

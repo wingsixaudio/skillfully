@@ -10,9 +10,10 @@ There are five things you can add. None needs a change to the hub.
 | Teach an agent a job         | [Skill](#a-skill)           | How to write the job down clearly                    |
 | Change how the hub looks     | [Theme](#a-theme)           | Which colors you want                                |
 
-Every plugin is a folder with a `plugin.json`. While you write one, put the folder in `plugins/` here. Check
-it with `deno task check-plugin plugins/<your-plugin>`, which tells you exactly what the hub would say. Then
-run `deno task hub` and the hub picks it up.
+Every plugin is a folder with a `plugin.json`, kept wherever you are writing it. Check it with
+`deno task check-plugin <your-folder>`, which tells you exactly what the hub would say. Then run
+`deno task hub --plugin=<your-folder>` and the hub loads it beside what it came with. A folder with the name
+of a screen the hub came with is the one that runs, so you can work on a copy of one.
 
 A finished driver, screen or skill is a pull request to the
 [store](https://github.com/wingsixaudio/skillfully-plugins), not to this repository. This one holds the hub
@@ -212,6 +213,39 @@ own folder; it cannot load one from anywhere else.
 
 When you show a value after setting it, show the `value` from the `ack`. That is what the device holds, which
 may differ from what was asked.
+
+### Testing a screen
+
+Two kinds of test, kept beside the screen:
+
+- **What the screen works out** (what a document means, where a piece goes, what a number is shown as). Keep
+  that in a script the page loads, apart from the page that draws it, and test the script with no hub at all.
+- **What a hub lets the person in front of it do.** For that there is a kit,
+  [`testkit/mod.ts`](testkit/mod.ts). It starts a hub in the test's own process with the simulated devices,
+  claimed by a superuser. You make roles from your screen's abilities and people with those roles, and a
+  `Phone` plays the hub's page with your screen open: it is told values, sets them, and asks for documents, as
+  your page would.
+
+```ts
+import { assertEquals, claimedHub, Phone, SIM_CONSOLE, until } from "<the platform>/testkit/mod.ts";
+
+Deno.test("a player sets their own send and nobody else's", async () => {
+  const hub = await claimedHub([{ dir: SIM_CONSOLE, mode: "act" }, { dir: import.meta.dirname! }]);
+  try {
+    const player = hub.role("Player", { "my-screen": ["adjust"] });
+    const sam = await hub.member("Sam", { roles: [player], slots: { ears: 1 } });
+    const phone = await Phone.connect(hub, sam, "my-screen");
+    await until("the board is told", () => "console/input/1/bus/1/level" in phone.state);
+    assertEquals((await phone.set("console/input/1/bus/1/level", -8)).ok, true);
+    assertEquals((await phone.set("console/input/1/bus/2/level", -8)).ok, false);
+  } finally {
+    await hub.stop();
+  }
+});
+```
+
+`tests/testkit_test.ts` uses nothing but the kit, as a test outside this repository does, and is the fuller
+example. The kit and `mod.ts` are the two files something outside this repository may import.
 
 ## A skill
 
