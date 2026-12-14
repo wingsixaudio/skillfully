@@ -31,6 +31,7 @@ import { Log } from "./log.ts";
 import { adminPage, authPage, fontFile, notePage, pageFile, pagePolicy, shellPage } from "./pages.ts";
 import { realPath } from "./paths.ts";
 import { inspectPlugin } from "./plugins.ts";
+import { Starter } from "./starter.ts";
 import { PluginGateway } from "./process.ts";
 import { serve } from "./serve.ts";
 import { Registry } from "./registry.ts";
@@ -62,6 +63,11 @@ export interface HubOptions {
   themesDir?: string;
   /** Where this hub keeps the devices a superuser adds. Without it, none can be added while it runs. */
   dataDir?: string;
+  /**
+   * What this hub comes with: the list (starter.json) and the folder its packages are in. Any it has never
+   * had are put in place as it starts. Without it, a hub comes with nothing but what `plugins` names.
+   */
+  starter?: { file: string; dir: string };
   /** Where the plugin store's list is published. Without it, this hub does not use a store. */
   storeUrl?: string;
   /**
@@ -124,6 +130,8 @@ export interface Hub {
   skillsKept: Skills;
   /** How a screen is added to this hub, replaced and taken away. */
   screensAdded: ScreensAdded;
+  /** What this hub comes with, and what of it was put in place. */
+  starter: Starter;
   stop(): Promise<void>;
 }
 
@@ -250,6 +258,18 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
       });
     }
   }
+  // What the hub comes with, for any of it this hub has never had. After what is already here was loaded,
+  // so nothing of the same name is put in twice.
+  const starter = new Starter({
+    db,
+    log,
+    screens,
+    screensAdded,
+    skills: skillsKept,
+    taken,
+    from: opts.starter,
+  });
+  await starter.seed();
   for (const host of hosts.values()) hubDevice.watch(host);
   await devices.startAll();
   await config.start();
@@ -309,6 +329,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
     rules,
     screens,
     screensAdded,
+    starter,
     skills: skillsKept,
     store,
     taken,
@@ -589,6 +610,7 @@ export async function startHub(opts: HubOptions): Promise<Hub> {
     skills,
     skillsKept,
     screensAdded,
+    starter,
     async stop() {
       automations.stop();
       meterHistory.stop();

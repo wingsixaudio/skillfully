@@ -42,7 +42,11 @@ async function patiently<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 const from = (origin: Origin) =>
-  origin.store ? `the store, built from ${origin.store.repo} at ${origin.store.commit}` : "a package file";
+  origin.store
+    ? `${
+      origin.starter ? "this hub's release" : "the store"
+    }, built from ${origin.store.repo} at ${origin.store.commit}`
+    : "a package file";
 
 const access = (a: Allows): string => (typeof a === "string" ? a : a.access);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -159,7 +163,26 @@ export class ScreensAdded {
    * folder. Nothing is decided for it: it has no devices, and no role allows anything on it. `taken` says
    * whether anything on this hub has its id.
    */
-  async add(pkg: Package, origin: Origin, taken: (id: string) => boolean, who: Who): Promise<Screen> {
+  add(pkg: Package, origin: Origin, taken: (id: string) => boolean, who: Who): Promise<Screen> {
+    return this.#put(pkg, origin, taken, who, false);
+  }
+
+  /**
+   * Keep a screen that comes with the hub. It is kept exactly as one that was added is, with one
+   * difference: what was decided for a screen of this name stays. A hub from before screens came this way
+   * held the same screens in its own folder, and its people's devices and roles for them are theirs.
+   */
+  adopt(pkg: Package, origin: Origin, taken: (id: string) => boolean, who: Who): Promise<Screen> {
+    return this.#put(pkg, origin, taken, who, true);
+  }
+
+  async #put(
+    pkg: Package,
+    origin: Origin,
+    taken: (id: string) => boolean,
+    who: Who,
+    keep: boolean,
+  ): Promise<Screen> {
     if (pkg.kind !== "screen") throw new Error("the package is not a screen");
     const id = pkg.about.id;
     const { screens } = this.deps;
@@ -173,8 +196,11 @@ export class ScreensAdded {
       if (checked.manifest.kind !== "screen") throw new Error("the package is not a screen");
       const screen = { manifest: checked.manifest, dir: checked.dir };
       // Whatever was once decided for something of this name is not carried over to this.
-      this.deps.approvals.set(who.actor ?? "core", id, []);
-      this.deps.accounts.forgetScreen(who.actor ?? "core", id, "a screen of that name was added");
+      // A screen that comes with the hub keeps it: see adopt.
+      if (!keep) {
+        this.deps.approvals.set(who.actor ?? "core", id, []);
+        this.deps.accounts.forgetScreen(who.actor ?? "core", id, "a screen of that name was added");
+      }
       this.#record(id, origin);
       screens.all.set(id, screen);
       this.deps.log.append({

@@ -5,6 +5,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
+# What a hub comes with is fetched from the store, if it is not here already.
+deno task starter >/dev/null
+
 browser=${1:-chromium}
 port=${PORT:-8099}
 data=$(mktemp -d)

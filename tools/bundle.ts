@@ -2,6 +2,10 @@
 // that nothing is fetched when it runs. Run from the root of the repository.
 //   deno run --allow-read --allow-write=dist --allow-run tools/bundle.ts [--url-base=<where packs are published>]
 //
+// What a hub comes with (starter.json) is not in this repository. Its packages are fetched here if they are
+// not already, each is held to the checksum the list gives, and they are packed beside the list, so a hub
+// has its screens on its first day with no network.
+//
 // It writes, into dist/:
 //   skillfully-hub-<number>.tgz   the pack
 //   latest.json                   the note about it, to be signed by the release step and by nothing else
@@ -9,6 +13,7 @@
 // The number is how many changes main has had. It only goes up, and anyone can work it out again.
 
 import { SHAPE } from "../core/shape.ts";
+import { parseStarter, starterPackage } from "../core/starter.ts";
 import { PACKS_FROM } from "../core/update.ts";
 
 const run = async (cmd: string, args: string[], cwd?: string) => {
@@ -27,6 +32,7 @@ const WHAT = [
   "launcher",
   "deno.json",
   "deno.lock",
+  "starter.json",
 ];
 
 const commit = await run("git", ["rev-parse", "HEAD"]);
@@ -52,6 +58,17 @@ await w.write(archive.stdout);
 await w.close();
 if (!(await untar.status).success) throw new Error("unpacking the archive failed");
 
+// What a hub comes with: the packages the list at this change names, and nothing else from that folder.
+await run(Deno.execPath(), ["task", "starter"]);
+const comes: Record<string, string> = {};
+await Deno.mkdir(`${stage}/starter`);
+for (const entry of parseStarter(await Deno.readTextFile(`${stage}/starter.json`)).plugins) {
+  const bytes = await Deno.readFile(`starter/${entry.id}.tgz`);
+  await starterPackage(entry, bytes);
+  await Deno.writeFile(`${stage}/starter/${entry.id}.tgz`, bytes);
+  comes[entry.id] = entry.version;
+}
+
 // Everything it imports from elsewhere is fetched now and kept beside the code.
 const config = JSON.parse(await Deno.readTextFile(`${stage}/deno.json`));
 config.vendor = true;
@@ -67,7 +84,7 @@ await run(Deno.execPath(), ["cache", ...entries], stage);
 const deno = Deno.version.deno.split(".").slice(0, 2).join(".");
 await Deno.writeTextFile(
   `${stage}/bundle.json`,
-  JSON.stringify({ number, commit, built, deno, shape: SHAPE }, null, 2) + "\n",
+  JSON.stringify({ number, commit, built, deno, shape: SHAPE, comes }, null, 2) + "\n",
 );
 
 const file = `skillfully-hub-${number}.tgz`;
@@ -99,5 +116,7 @@ await Deno.writeTextFile(
   ) + "\n",
 );
 console.log(
-  `Packed version ${number} (${commit.slice(0, 7)}): dist/${file}, ${(pack.length / 1e6).toFixed(1)} MB`,
+  `Packed version ${number} (${commit.slice(0, 7)}): dist/${file}, ${
+    (pack.length / 1e6).toFixed(1)
+  } MB, with ${Object.entries(comes).map(([id, v]) => `${id} ${v}`).join(", ")}`,
 );

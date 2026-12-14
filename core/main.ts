@@ -74,6 +74,8 @@ const hub = await startHub({
   port: portArg ? Number(portArg.slice(7)) : 8080,
   plugins,
   dataDir,
+  // The screens and skills a hub comes with: named in the list, carried beside it as packages.
+  starter: { file: `${root}/starter.json`, dir: `${root}/starter` },
   // --store=<address> reads another store's list, and --store-key=<its public key> says who signs it.
   // --no-store uses none: devices are then added from files.
   // --store-every=<seconds> says how often its list is read again. Five minutes unless told otherwise.
@@ -116,6 +118,14 @@ console.log(
 for (const h of hub.hosts.values()) console.log(`  driver ${h.id}: ${h.status}, mode ${h.mode}`);
 for (const id of hub.screens.keys()) console.log(`  screen ${id}`);
 for (const id of hub.skills.keys()) console.log(`  skill  ${id}`);
+// A hub run from its source carries no packages until they are fetched. Said here, where it is being run.
+if (hub.starter.missing.length) {
+  console.log(
+    `\nWhat a hub comes with is not here yet (${
+      hub.starter.missing.join(", ")
+    }). Fetch it with: deno task starter`,
+  );
+}
 // An installed hub's first owner is shown the code by the app that started it, which reads it from the
 // status file below. It is not also written where the hub's output is kept.
 if (hub.accounts.claimCode && !home) {

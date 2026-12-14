@@ -44,6 +44,10 @@ jobs:
           deno-version: v2.x
       - name: Every plugin in the repository is one the hub would accept
         run: deno task check-plugin --all plugins
+      - name: What a hub comes with is fetched from the store, and each is one this hub would accept
+        run: |
+          deno task starter
+          deno task check-plugin --all starter
       - name: Tests
         run: deno task test
       - name: Every driver in the repository keeps the contract
@@ -62,6 +66,10 @@ jobs:
           deno-version: v2.x
       - name: Every plugin in the repository is one the hub would accept
         run: deno task check-plugin --all plugins
+      - name: What a hub comes with is fetched from the store, and each is one this hub would accept
+        run: |
+          deno task starter
+          deno task check-plugin --all starter
       - name: Tests
         run: deno task test
       - name: Every driver in the repository keeps the contract

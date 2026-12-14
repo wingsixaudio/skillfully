@@ -4,12 +4,12 @@
 import { assert, assertEquals } from "./assert.ts";
 import {
   ASK,
+  CANVAS,
   CONTROLS,
   FIXTURES,
   hubWith,
   type Member,
   Phone,
-  ROOT,
   SIM,
   type TestHub,
   until,
@@ -24,7 +24,6 @@ import {
   uses,
 } from "./pretend_model.ts";
 
-const CANVAS = `${ROOT}/plugins/canvas`;
 const EARS = JSON.parse(await Deno.readTextFile(`${FIXTURES}/canvas/my-ears.json`));
 const save = (document: string, content: unknown, screen = "canvas") =>
   uses("save_document", { screen, document, content });
@@ -324,7 +323,7 @@ Deno.test("a screen whose words about its documents are too long is refused by n
   const { DOCUMENT_FILE_MAX, inspectPlugin } = await import("../core/plugins.ts");
   const { Capabilities, CAPABILITIES_DIR } = await import("../core/capabilities.ts");
   const capabilities = await Capabilities.load(CAPABILITIES_DIR);
-  const from = `${ROOT}/plugins/canvas`;
+  const from = CANVAS;
   // Canvas as it is passes, with room to grow.
   const about = await Deno.readTextFile(`${from}/README.md`);
   assert(new TextEncoder().encode(about).length <= DOCUMENT_FILE_MAX.about);

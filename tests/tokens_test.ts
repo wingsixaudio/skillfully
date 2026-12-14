@@ -3,69 +3,107 @@
 // nothing else here may hold a color, and every page and screen reads the one file.
 
 import { assert, assertEquals } from "./assert.ts";
-import { hubWith, ROOT, SIM } from "./helpers.ts";
+import {
+  declarations,
+  ownColors,
+  ownTypefaces,
+  screenLook,
+  type ShownFile,
+  stylesOf,
+  unlinked,
+} from "../core/look.ts";
+import { hubWith, ROOT, SIM, STARTER } from "./helpers.ts";
 
 const TOKENS = "core/web/tokens.css";
 const read = (path: string) => Deno.readTextFile(`${ROOT}/${path}`);
 
-/** Every stylesheet, page and script the hub and the plugins here put in front of a person. */
+/**
+ * Every stylesheet, page and script the hub puts in front of a person, and those of the screens it comes
+ * with. A screen is held to the same rules by the plugin checker wherever it is kept; here they are held
+ * together, as one hub shows them.
+ */
 async function shown(): Promise<string[]> {
   const found: string[] = [];
   for await (const f of Deno.readDir(`${ROOT}/core/web`)) if (f.isFile) found.push(`core/web/${f.name}`);
-  for await (const p of Deno.readDir(`${ROOT}/plugins`)) {
+  for await (const p of Deno.readDir(STARTER)) {
     if (!p.isDirectory) continue;
-    for await (const f of Deno.readDir(`${ROOT}/plugins/${p.name}`)) {
-      if (/\.(html|css|js)$/.test(f.name)) found.push(`plugins/${p.name}/${f.name}`);
+    for await (const f of Deno.readDir(`${STARTER}/${p.name}`)) {
+      if (/\.(html|css|js)$/.test(f.name)) found.push(`starter/${p.name}/${f.name}`);
     }
   }
   return found.filter((f) => f !== TOKENS).sort();
 }
+const files = async (paths: string[]): Promise<ShownFile[]> =>
+  await Promise.all(paths.map(async (path) => ({ path, text: await read(path) })));
 
 /** The names the one file gives, such as "--accent". */
 async function names(): Promise<string[]> {
   return [...(await read(TOKENS)).matchAll(/^\s*(--[a-z-]+):/gm)].map((m) => m[1]);
 }
-
-/** The styles in a file: all of a stylesheet, or what a page holds between its style tags. */
-function styles(path: string, text: string): string {
-  if (path.endsWith(".css")) return text;
-  if (path.endsWith(".html")) {
-    return [...text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");
-  }
-  return "";
-}
-
-/** What each declaration sets, without the selectors, so that an id like #add is not read as a color. */
-const values = (css: string) =>
-  [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/[{;]\s*([a-z-]+)\s*:\s*([^;{}]+)/g)].map((m) => ({
-    what: m[1],
-    value: m[2].trim(),
-  }));
-
-const WRITTEN = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/i;
-const NAMED = /\b(?:white|black|red|green|blue|yellow|orange|purple|pink|gr[ae]y|silver)\b/i;
+const styles = (path: string, text: string) => stylesOf({ path, text });
+const values = declarations;
 
 Deno.test("no stylesheet, page or script holds a color of its own", async () => {
-  const problems: string[] = [];
-  for (const path of await shown()) {
-    const text = await read(path);
-    for (const { what, value } of values(styles(path, text))) {
-      if (WRITTEN.test(value) || (NAMED.test(value) && !what.startsWith("--") && what !== "font-family")) {
-        problems.push(`${path}: ${what}: ${value}`);
-      }
-    }
-    // A color given to an element from a script, or written into a drawing in a page.
-    const outside = path.endsWith(".css") ? "" : text.replace(/<style[^>]*>[\s\S]*?<\/style>/g, "");
-    for (const m of outside.matchAll(/#(?:[0-9a-f]{8}|[0-9a-f]{6})\b|\b(?:rgba?|hsla?)\(/gi)) {
-      problems.push(
-        `${path}: ${outside.slice(Math.max(0, m.index - 30), m.index + 12).replace(/\s+/g, " ")}`,
-      );
-    }
-  }
+  const all = await shown();
+  assert(all.some((f) => f.startsWith("starter/")), "the screens a hub comes with were not looked at");
   assertEquals(
-    problems,
+    ownColors(await files(all)),
     [],
     `use a name from ${TOKENS} instead, as var(--accent). For a shade between two, mix them with color-mix()`,
+  );
+});
+
+Deno.test("the rules a screen's look is held to say what is wrong, and where", () => {
+  const page = (head: string, body = "") =>
+    `<!doctype html><html><head>${head}</head><body>${body}</body></html>`;
+  const link = '<link rel="stylesheet" href="/_hub/tokens.css">';
+  // One that keeps to it: the hub's colors first, then styles that only use names.
+  assertEquals(
+    screenLook([
+      {
+        path: "index.html",
+        text: page(
+          `${link}<style>p { color: var(--text); border-color: color-mix(in srgb, var(--accent) 40%, var(--surface)); }</style>`,
+        ),
+      },
+      { path: "page.js", text: 'el.style.color = "var(--accent)"; const id = "#add";' },
+    ]),
+    [],
+  );
+  // A color written out in a stylesheet, by name in a page, and from a script.
+  const colors = ownColors([
+    {
+      path: "look.css",
+      text: ".a { color: #fa0; } .b { background: rgb(0 0 0 / 50%); } #add { --mine: red; }",
+    },
+    { path: "index.html", text: page(`${link}<style>p { color: white; font-family: "Black Ops"; }</style>`) },
+    { path: "page.js", text: 'el.style.color = "#ff8800";' },
+  ]);
+  assertEquals(colors.length, 4, colors.join("\n"));
+  assert(colors[0].startsWith("look.css: color: #fa0") && colors[2].startsWith("index.html: color: white"));
+  assert(colors[3].startsWith("page.js:"));
+  // A page that never loads the hub's colors, and one that loads them after its own.
+  assertEquals(unlinked([{ path: "a.html", text: page("<style>p{}</style>") }]), [
+    "a.html does not link /_hub/tokens.css",
+  ]);
+  assertEquals(unlinked([{ path: "b.html", text: page(`<style>p{}</style>${link}`) }]), [
+    "b.html links the colors after its own styles",
+  ]);
+  // A part of a page, with no head of its own, is not a page.
+  assertEquals(unlinked([{ path: "bar.html", text: "<nav></nav>" }]), []);
+  // A typeface from somewhere else, or one brought along.
+  assertEquals(
+    ownTypefaces([
+      { path: "a.css", text: '@import url("https://fonts.googleapis.com/css2?family=X");' },
+      { path: "b.css", text: "@font-face { font-family: Mine; }" },
+    ]),
+    ["a.css asks somewhere else for a typeface", "b.css brings a typeface of its own"],
+  );
+  const told = screenLook([{ path: "index.html", text: page("<style>p { color: #123456; }</style>") }]);
+  assertEquals(told.length, 2);
+  assert(
+    /does not link/.test(told[0]) && /a color of its own.*var\(--accent\)/.test(told[1]),
+    told.join("\n"),
   );
 });
 
@@ -96,15 +134,7 @@ Deno.test("every name a hub stylesheet uses is one that exists", async () => {
 });
 
 Deno.test("every page of the hub and every screen here reads the one file, before its own styles", async () => {
-  const link = '<link rel="stylesheet" href="/_hub/tokens.css">';
-  for (const path of (await shown()).filter((f) => f.endsWith(".html"))) {
-    const text = await read(path);
-    if (!/<head>/.test(text)) continue; // a part of a page, such as the bar
-    const at = text.indexOf(link);
-    assert(at > 0, `${path} does not link /_hub/tokens.css`);
-    const other = text.search(/<style|<link rel="stylesheet" href="(?!\/_hub\/tokens\.css)/);
-    assert(other === -1 || at < other, `${path} links the colors after its own styles`);
-  }
+  assertEquals(unlinked(await files((await shown()).filter((f) => f.endsWith(".html")))), []);
 });
 
 Deno.test("the hub serves the colors, and lets a screen load them and nothing else of the hub's", async () => {
@@ -150,11 +180,7 @@ Deno.test("the typeface is kept with the hub, and nothing is fetched from outsid
     (await Deno.readTextFile(`${ROOT}/core/web/fonts/OFL.txt`)).includes("SIL OPEN FONT LICENSE Version 1.1"),
   );
   // And no page, stylesheet or script of the hub or of a screen here asks anywhere else for one.
-  for (const file of await shown()) {
-    const text = await Deno.readTextFile(`${ROOT}/${file}`);
-    assert(!/fonts\.(googleapis|gstatic)|@import\s+url\(\s*["']?https?:/.test(text), file);
-    if (file !== TOKENS) assert(!text.includes("@font-face"), `${file} brings a typeface of its own`);
-  }
+  assertEquals(ownTypefaces(await files(await shown())), []);
 });
 
 Deno.test("the hub serves the typeface to its pages and to a screen, and nothing else from that folder", async () => {
@@ -203,5 +229,65 @@ Deno.test("the hub serves the typeface to its pages and to a screen, and nothing
     assertEquals(rule(policy, "connect-src"), "connect-src 'none'");
   } finally {
     await hub.stop();
+  }
+});
+
+Deno.test("the plugin checker holds a screen to the hub's look, wherever the screen is kept", async () => {
+  const dir = await Deno.makeTempDir({ prefix: "skillfully-look-" });
+  const check = async (folder: string) => {
+    const out = await new Deno.Command(Deno.execPath(), {
+      args: ["run", "--allow-read", "--allow-env", "--allow-run", "core/check_plugin.ts", folder],
+      cwd: ROOT,
+      stdout: "piped",
+      stderr: "piped",
+    }).output();
+    return { code: out.code, said: new TextDecoder().decode(out.stdout) };
+  };
+  const screen = async (name: string, page: string, script = "") => {
+    await Deno.mkdir(`${dir}/${name}/parts`, { recursive: true });
+    await Deno.writeTextFile(
+      `${dir}/${name}/plugin.json`,
+      JSON.stringify({
+        kind: "screen",
+        id: name,
+        name: "Wall",
+        version: "1.0.0",
+        contract: "1",
+        entry: "index.html",
+        uses: { console: "read" },
+        abilities: [{ id: "watch", title: "See it", description: "See it.", allows: { console: "read" } }],
+      }),
+    );
+    await Deno.writeTextFile(`${dir}/${name}/index.html`, page);
+    // A script in a folder of its own is looked at too.
+    if (script) await Deno.writeTextFile(`${dir}/${name}/parts/draw.js`, script);
+    return `${dir}/${name}`;
+  };
+  const head = '<!doctype html><html><head><link rel="stylesheet" href="/_hub/tokens.css">';
+  try {
+    const good = await check(
+      await screen("good-wall", `${head}<style>p { color: var(--text); }</style></head></html>`),
+    );
+    assertEquals(good.code, 0, good.said);
+    assert(good.said.includes("OK    screen good-wall 1.0.0"));
+
+    const bad = await check(
+      await screen(
+        "bad-wall",
+        `${head}<style>p { color: #334455; }</style></head></html>`,
+        'ctx.fillStyle = "rgba(0, 0, 0, 0.5)";',
+      ),
+    );
+    assertEquals(bad.code, 1, bad.said);
+    assert(/FAIL .*bad-wall\n\s+it does not keep to the hub's look/.test(bad.said), bad.said);
+    assert(bad.said.includes("index.html: color: #334455") && bad.said.includes("parts/draw.js:"), bad.said);
+
+    const bare = await check(
+      await screen("bare-wall", "<!doctype html><html><head><title>Wall</title></head></html>"),
+    );
+    assertEquals(bare.code, 1);
+    assert(bare.said.includes("index.html does not link /_hub/tokens.css"), bare.said);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
   }
 });

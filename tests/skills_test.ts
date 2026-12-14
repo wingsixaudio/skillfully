@@ -5,10 +5,8 @@ import { lookSkills, offered, parts, SKILL_MAX, skillTools } from "../core/agent
 import { Capabilities, CAPABILITIES_DIR } from "../core/capabilities.ts";
 import { inspectPlugin } from "../core/plugins.ts";
 import { assert, assertEquals } from "./assert.ts";
-import { CONTROLS, hubWith, ROOT, SIM, type TestHub } from "./helpers.ts";
+import { CONTROLS, EXPLAIN, hubWith, SIM, type TestHub } from "./helpers.ts";
 import { pretendModel, type Reply, results, says, type Sent, uses } from "./pretend_model.ts";
-
-const EXPLAIN = `${ROOT}/plugins/explain-a-change`;
 
 /** A skill in a folder of its own, with whatever it says it needs. */
 async function skillIn(
@@ -125,7 +123,7 @@ Deno.test("the agent is offered the skills it can use, reads one, and what it re
     const notes = looked(hub).filter((d) => /skill/.test(String(d.tool)));
     assertEquals(notes.map((d) => [d.tool, d.skill ?? null, d.version ?? null, d.found ?? null]), [
       ["skills", null, null, 1],
-      ["read_skill", "explain-a-change", "0.1.0", null],
+      ["read_skill", "explain-a-change", hub.skills.get("explain-a-change")!.manifest.version, null],
       ["read_skill", null, null, 0],
     ]);
     assert(!/You only read/.test(JSON.stringify(hub.log.read({ limit: 500 }))));

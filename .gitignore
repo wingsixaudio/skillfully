@@ -6,3 +6,5 @@ node_modules/
 .DS_Store
 hub-signing-key.txt
 dist/
+# What a hub comes with, fetched from the store by `deno task starter`. Named in starter.json.
+starter/

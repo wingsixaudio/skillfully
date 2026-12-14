@@ -1564,9 +1564,10 @@ Removing a screen takes away what was decided for it: its devices, and what ever
 something added later under the same name starts with nothing. The same is done when one is added, for
 whatever a folder removed by hand left behind. The documents people saved with it are their work, kept where
 they are, and there again if the screen is. The five screens that come with the hub are not the hub's data:
-they are replaced with the hub, and a package under one of their names replaces nothing. From here on a new
-screen goes in the store and not in this repository. Not done: showing a screen's pages to a superuser before
-it is added, and telling them when the store has a newer one without their opening the page.
+they are replaced with the hub, and a package under one of their names replaces nothing. (That changed: see
+"The hub's repository holds no screens and no skills" below.) From here on a new screen goes in the store and
+not in this repository. Not done: showing a screen's pages to a superuser before it is added, and telling them
+when the store has a newer one without their opening the page.
 
 **A screen can ask how loud things were.** The hub has kept a summary of each half minute a meter was playing
 since it first heard one, and only the agent could read them. The first screen meant for the store is one that
@@ -1587,6 +1588,44 @@ done and written to the log as the thing it is, the way it would be from its own
 name that is already here is given the abilities and not made twice. Giving a role to people stays on the
 People page. A newer version is not asked about this way: what was decided stays, and anything new it offers
 does nothing until a role is given it.
+
+**The hub's repository holds no screens and no skills.** The project's owner kept coming back to one worry:
+apps were still being built into the platform's repository. Five screens and a skill lived here because the
+hub's tests used them and because a new hub has to have something to open. Neither is a reason for them to be
+the hub's code. They are plugins like any other, so they are the store's now, and this repository names them
+and holds none of them.
+
+What it names is exact. `starter.json` lists each by the package the store published for it: the store's
+repository, the change that package was built from, how it was built, and the checksum of its bytes. The list
+is a file in this repository and is reviewed like any change to it. A package is trusted because its bytes
+match the list, and for no other reason, so where the bytes came from does not matter: the store, a mirror, a
+folder. `deno task starter` fetches them for someone working here and for every check. A release carries them
+beside the list, which keeps the promise that a hub works on its first day with no network.
+
+A hub puts in place any of them it has never had when it starts, and records each exactly as if a superuser
+had added it from the store. That one choice is what makes the rest fall out with no second mechanism: the
+store's newer version is offered for it, a superuser can remove it, and the log says where it came from. Three
+things a hub never does on its own: put back one a superuser removed, touch one that came from a file or from
+another store, or let a newer one that could do more than the one here take its place. A newer one that asks
+for nothing more does take its place when a newer hub starts, as it always did when screens were the hub's.
+One that could do more waits, and is shown to a superuser the way one from the store is, whether or not the
+hub can reach a store.
+
+A hub from before this had the same screens in its own folder, with devices chosen for them and roles allowed
+on them. When it is updated they come from its release under the same names, and everything decided for them
+stays. Adding a screen from the store wipes whatever was decided for a screen of that name, and this is the
+one place that is not done, because here the name really is the same screen.
+
+The rule that a screen names no color of its own was a test in this repository over the screens kept here.
+With the screens gone it would have held nothing, so it moved into the plugin checker, which the store runs on
+every screen and an author runs on their own. A hub still shows a screen that breaks it: it is a rule for
+being in the store, not for being added from a file.
+
+The other way considered was a frozen copy of the screens left here, updated from the store. It was turned
+down because it is still apps in the platform's repository, and two places for one thing. Not done: the hub's
+own tests still start some of the real screens, from the copies the list names, where a made-up screen would
+do. The checks that are about a screen, not about the hub, belong with the screen, and the store cannot yet
+start a hub to run them.
 
 ## Open, and worth deciding before the next stage
 

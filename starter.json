@@ -1,0 +1,77 @@
+{
+  "store": "https://github.com/wingsixaudio/skillfully-plugins",
+  "plugins": [
+    {
+      "id": "ask",
+      "kind": "screen",
+      "version": "0.2.0",
+      "commit": "d32e9c3395c4631b5a91e1baa151c9eab0db5619",
+      "recipe": 1,
+      "license": "MIT",
+      "tested": "starts",
+      "url": "https://github.com/wingsixaudio/skillfully-plugins/releases/download/pkg-ask/d32e9c3395c4-r1.tgz",
+      "sha256": "78e21c7f4105a643903c96ac4ba19e4d3dae1b8aa0a7e5aac0d3236af9408757",
+      "bytes": 7153
+    },
+    {
+      "id": "canvas",
+      "kind": "screen",
+      "version": "0.4.0",
+      "commit": "d32e9c3395c4631b5a91e1baa151c9eab0db5619",
+      "recipe": 1,
+      "license": "MIT",
+      "tested": "starts",
+      "url": "https://github.com/wingsixaudio/skillfully-plugins/releases/download/pkg-canvas/d32e9c3395c4-r1.tgz",
+      "sha256": "22440ce7291461911cf2dcd834e809d45bc18b35a0aa0a48ef19f4a93437d6bf",
+      "bytes": 68995
+    },
+    {
+      "id": "controls",
+      "kind": "screen",
+      "version": "0.2.0",
+      "commit": "d32e9c3395c4631b5a91e1baa151c9eab0db5619",
+      "recipe": 1,
+      "license": "MIT",
+      "tested": "starts",
+      "url": "https://github.com/wingsixaudio/skillfully-plugins/releases/download/pkg-controls/d32e9c3395c4-r1.tgz",
+      "sha256": "f2d2b28e57b995589c278eba92dc99bab3a2c03ca8a4355eeb355dee74e00be1",
+      "bytes": 10135
+    },
+    {
+      "id": "explain-a-change",
+      "kind": "skill",
+      "version": "0.2.0",
+      "commit": "d32e9c3395c4631b5a91e1baa151c9eab0db5619",
+      "recipe": 1,
+      "license": "MIT",
+      "tested": "starts",
+      "url": "https://github.com/wingsixaudio/skillfully-plugins/releases/download/pkg-explain-a-change/d32e9c3395c4-r1.tgz",
+      "sha256": "c1a86a27949ac17be682b7e068e9afd4eacffa85c2951154d900fbccde6f8f72",
+      "bytes": 2486
+    },
+    {
+      "id": "one-fader",
+      "kind": "screen",
+      "version": "0.2.0",
+      "commit": "d32e9c3395c4631b5a91e1baa151c9eab0db5619",
+      "recipe": 1,
+      "license": "MIT",
+      "tested": "starts",
+      "url": "https://github.com/wingsixaudio/skillfully-plugins/releases/download/pkg-one-fader/d32e9c3395c4-r1.tgz",
+      "sha256": "bc4c377c2c2293a0d813a697cd7b804ee1655f78ac40a68594c08d6a93b31644",
+      "bytes": 7456
+    },
+    {
+      "id": "team",
+      "kind": "screen",
+      "version": "0.11.0",
+      "commit": "d32e9c3395c4631b5a91e1baa151c9eab0db5619",
+      "recipe": 1,
+      "license": "MIT",
+      "tested": "starts",
+      "url": "https://github.com/wingsixaudio/skillfully-plugins/releases/download/pkg-team/d32e9c3395c4-r1.tgz",
+      "sha256": "2e0cfedf4f1e1a24069189b5e20d22e3f5cbcb4dca65aa2cb264711594aa9c93",
+      "bytes": 48275
+    }
+  ]
+}

@@ -5,7 +5,20 @@
 
 import { assert, assertEquals } from "./assert.ts";
 import { startHub } from "../core/hub.ts";
-import { board, FADER, hubWith, LEVEL, ofType, Phone, ROOT, SIM, sleep, SWITCH, until } from "./helpers.ts";
+import {
+  board,
+  EXPLAIN,
+  FADER,
+  hubWith,
+  LEVEL,
+  ofType,
+  Phone,
+  ROOT,
+  SIM,
+  sleep,
+  SWITCH,
+  until,
+} from "./helpers.ts";
 
 const OUTLET = "switch/outlet/1/on";
 const BUS2 = "console/input/1/bus/2/level";
@@ -391,7 +404,7 @@ Deno.test("plugins of every kind are checked on the way in, and listed once they
   const hub = await hubWith([
     { dir: SIM },
     { dir: SWITCH },
-    { dir: `${ROOT}/plugins/explain-a-change` },
+    { dir: EXPLAIN },
     ...dirs.map((dir) => ({ dir })),
   ]);
   const refused = ofType(hub, "skillfully.plugin.refused").map((e) => String(e.data.message));

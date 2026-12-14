@@ -8,9 +8,15 @@ import { here } from "../core/paths.ts";
 export const ROOT = here("..", import.meta.url).replace(/\/$/, "");
 export const SIM = `${ROOT}/plugins/sim-console`;
 export const SWITCH = `${ROOT}/plugins/sim-switch`;
-export const FADER = `${ROOT}/plugins/one-fader`;
-export const CONTROLS = `${ROOT}/plugins/controls`;
-export const ASK = `${ROOT}/plugins/ask`;
+// What a hub comes with lives in the store. `deno task starter` fetches the packages starter.json names and
+// unpacks each here, and `deno task test` runs that first.
+export const STARTER = `${ROOT}/starter`;
+export const FADER = `${STARTER}/one-fader`;
+export const CONTROLS = `${STARTER}/controls`;
+export const ASK = `${STARTER}/ask`;
+export const CANVAS = `${STARTER}/canvas`;
+export const TEAM = `${STARTER}/team`;
+export const EXPLAIN = `${STARTER}/explain-a-change`;
 export const FIXTURES = `${ROOT}/tests/fixtures`;
 export const LEVEL = "console/input/1/bus/1/level";
 export const OWNER_PIN = "482915";

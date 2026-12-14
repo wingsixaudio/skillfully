@@ -1,0 +1,161 @@
+// Fetch what a hub comes with: the screens and skills starter.json names, which live in the store and
+// are kept out of this repository. Run from the root of the repository.
+//
+//   deno task starter                  fetch any package that is not here, hold each to starter.json, and
+//                                      unpack them into starter/<id>/ for the tests and for a hub run from
+//                                      its source
+//   deno task starter --from=<folder>  take the packages from a folder (<folder>/<id>.tgz), not the network
+//   deno task starter --check          fetch nothing. Exit 1 unless every package is here and is the one named
+//   deno task starter --pin            rewrite starter.json to what the store lists now for the same plugins
+//   deno task starter --pin --add=<id> the same, and name one more
+//
+// A package is trusted for one reason: its bytes have the checksum that starter.json gives, and that file
+// is reviewed like any other change here. Where the bytes came from does not matter, so a mirror or a copy
+// on a stick serves as well as the store.
+//
+// --pin reads the store's signed list with the hub's own reader, so a hub and this tool agree on what the
+// store says. It changes one file and fetches no package: run the plain command after it.
+
+import { createHash } from "node:crypto";
+import { writeScreenTo, writeSkillTo } from "../core/packages.ts";
+import { parseStarter, type StarterEntry, starterPackage, type StarterSet } from "../core/starter.ts";
+import { Store, STORE_KEYS, STORE_URL, type StoreModule } from "../core/store.ts";
+
+const arg = (name: string) => Deno.args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const LIST = "starter.json", DIR = "starter";
+/** Set once nothing at all could be reached, so the rest are not each waited for. */
+let unreachable = false;
+
+const set: StarterSet = parseStarter(await Deno.readTextFile(LIST));
+const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
+if (Deno.args.includes("--pin")) {
+  await pin();
+  Deno.exit(0);
+}
+
+const from = arg("from")?.replace(/[\\/]$/, "");
+const checkOnly = Deno.args.includes("--check");
+await Deno.mkdir(DIR, { recursive: true });
+let failed = 0;
+for (const entry of set.plugins) {
+  const file = `${DIR}/${entry.id}.tgz`;
+  try {
+    const here: Uint8Array | null = await Deno.readFile(file).catch(() => null);
+    // One that is here and is not the one named was pinned to something else since. Fetched again.
+    let bytes: Uint8Array, got = "already here";
+    if (here && sha(here) === entry.sha256) bytes = here;
+    else {
+      if (checkOnly) throw new Error("its package is not here, or is not the one starter.json names");
+      bytes = from ? await Deno.readFile(`${from}/${entry.id}.tgz`) : await fetched(entry);
+      got = from ? `from ${from}` : "fetched";
+    }
+    const pkg = await starterPackage(entry, bytes);
+    if (got !== "already here") {
+      // Written beside it and moved into place, so a fetch that is cut short leaves nothing that looks whole.
+      await Deno.writeFile(`${file}.part`, bytes);
+      await Deno.rename(`${file}.part`, file);
+    }
+    // Unpacked the way a hub writes one it is given, for the tests that start a hub with it. One that is
+    // already unpacked from this package is left alone, so running this again changes nothing.
+    const dir = `${DIR}/${entry.id}`, mark = `${DIR}/${entry.id}.unpacked`;
+    if (await Deno.readTextFile(mark).catch(() => "") !== entry.sha256) {
+      if (checkOnly) throw new Error("it is not unpacked from the package starter.json names");
+      await Deno.remove(dir, { recursive: true }).catch(() => {});
+      if (pkg.kind === "screen") await writeScreenTo(pkg, dir);
+      else await writeSkillTo(pkg, dir);
+      await Deno.writeTextFile(mark, entry.sha256);
+    }
+    console.log(`OK    ${entry.kind} ${entry.id} ${entry.version} (${got})`);
+  } catch (err) {
+    failed++;
+    console.log(`FAIL  ${entry.id}\n      ${(err as Error).message}`);
+  }
+}
+// Whatever else is in the folder was named once and is not now.
+const named = new Set(set.plugins.flatMap((p) => [p.id, `${p.id}.tgz`, `${p.id}.unpacked`]));
+for await (const e of Deno.readDir(DIR)) {
+  if (!named.has(e.name) && !checkOnly) await Deno.remove(`${DIR}/${e.name}`, { recursive: true });
+}
+if (failed) {
+  console.log(
+    `\n${failed} of what a hub comes with could not be put in place. The packages are kept at the addresses` +
+      ` in ${LIST}; with no network, take them from a folder with --from=<folder>.`,
+  );
+}
+Deno.exit(failed ? 1 : 0);
+
+/** One package from where the store keeps it. What arrives is checked by whoever asked. */
+async function fetched(entry: StarterEntry): Promise<Uint8Array> {
+  let last: unknown;
+  // Tried again, since one dropped connection should not fail a whole check. Once nothing at all could be
+  // reached, the rest are asked for once each, so a computer with no network is told so quickly.
+  for (let attempt = 0; attempt < (unreachable ? 1 : 3); attempt++) {
+    try {
+      const res = await fetch(entry.url, { signal: AbortSignal.timeout(60000) });
+      if (!res.ok) {
+        await res.body?.cancel();
+        throw new Error(`${entry.url} answered ${res.status}`);
+      }
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (bytes.length !== entry.bytes) {
+        throw new Error(`${entry.url} sent ${bytes.length} bytes, and ${LIST} says ${entry.bytes}`);
+      }
+      return bytes;
+    } catch (err) {
+      last = err;
+      if (!unreachable && attempt < 2) await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+    }
+  }
+  if (last instanceof TypeError) unreachable = true;
+  throw last;
+}
+
+/** Rewrite starter.json to the packages the store lists now. */
+async function pin(): Promise<void> {
+  const url = arg("store") ?? STORE_URL;
+  const keys = arg("store")
+    ? Deno.args.filter((a) => a.startsWith("--store-key=")).map((a) => a.slice(12))
+    : STORE_KEYS;
+  if (!keys.length) throw new Error("a store other than the hub's own needs --store-key=<its public key>");
+  const store = new Store(url, keys);
+  await store.list();
+  const kinds = new Map(set.plugins.map((p) => [p.id, p.kind]));
+  const add = arg("add");
+  const ids = [...new Set([...set.plugins.map((p) => p.id), ...(add ? [add] : [])])].sort();
+  const plugins: StarterEntry[] = [];
+  for (const id of ids) {
+    const screen = store.listedScreen(id), skill = store.listedSkill(id);
+    const listed: StoreModule | undefined = kinds.get(id) === "skill"
+      ? skill
+      : kinds.get(id) === "screen"
+      ? screen
+      : screen ?? skill;
+    if (!listed) throw new Error(`the store lists no screen or skill called ${id}`);
+    if (!listed.package.url) throw new Error(`the store does not say where the package for ${id} is kept`);
+    const was = set.plugins.find((p) => p.id === id);
+    const now: StarterEntry = {
+      id,
+      kind: listed === skill ? "skill" : "screen",
+      version: listed.version,
+      commit: listed.source.commit,
+      recipe: listed.recipe,
+      license: listed.license,
+      tested: listed.tested,
+      url: listed.package.url,
+      sha256: listed.package.sha256,
+      bytes: listed.package.bytes,
+    };
+    plugins.push(now);
+    console.log(
+      !was
+        ? `added    ${id} ${now.version}`
+        : was.sha256 === now.sha256
+        ? `the same ${id} ${now.version}`
+        : `changed  ${id} ${was.version} -> ${now.version}`,
+    );
+  }
+  // The store's repository, as its own list names it.
+  const repo = store.listedScreen(ids[0])?.source.repo ?? store.listedSkill(ids[0])?.source.repo ?? set.store;
+  await Deno.writeTextFile(LIST, JSON.stringify({ store: repo, plugins }, null, 2) + "\n");
+}
