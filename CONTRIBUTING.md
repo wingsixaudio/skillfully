@@ -253,6 +253,34 @@ Deno.test("a player sets their own send and nobody else's", async () => {
 `tests/testkit_test.ts` uses nothing but the kit, as a test outside this repository does, and is the fuller
 example. The kit and `mod.ts` are the two files something outside this repository may import.
 
+A screen that talks to the hub's agent is tested with a pretend model, which is in the kit too. The test says
+what the model answers each turn, `hub.agentWith(model, { roles })` gives the hub an agent that thinks with
+it, and the phone has what a conversation needs: `ask`, `ended`, `asked`, `answer(true)`, `said`.
+
+There is a third kind of test, for the page itself: **a real browser**. It is a story in Python, written with
+[`testkit/browser/kit.py`](testkit/browser/kit.py): it is handed a hub its superuser has just claimed, signed
+in on a phone-sized page, and checks what a person would see and do.
+
+```py
+from kit import browser_test
+
+async def story(t):
+    await t.give("my-screen", ["sim-console"])
+    frame = await t.screen("my-screen")      # opened as a person opens it, once the hub has told it who it is for
+    await frame.locator("#louder").click()
+    held = await t.state("sim-console")
+    t.check("the button turns input 1 up", held["console/input/1/fader"] > -90)
+
+browser_test(story)
+```
+
+```sh
+<the platform>/testkit/browser/run.sh chromium my_screen_browser_test.py "" --plugin=<your-folder>
+```
+
+That starts a fresh hub with the simulated devices and your folder, runs the story, and stops the hub. It
+needs Python and Playwright. `tests/browser/kit_selftest.py` is a short one that every check here runs.
+
 ## A skill
 
 A skill is a folder with a `SKILL.md` in the open [Agent Skills](https://agentskills.io/) format, plus a

@@ -1669,6 +1669,20 @@ not see it, and the test waited for good. The hub's silence is left as it is. A 
 Not done: Ask has no test against a hub, because the kit has no pretend model, and a screen's real-browser
 checks still live in this repository.
 
+**The kit reaches the agent and a real browser.** Two kinds of test still had to be written inside this
+repository. A screen that talks to the agent needs a model to talk to, and the pretend model lived among the
+hub's tests; it is part of the kit now, with one call that gives a hub an agent that thinks with it. And the
+page of a screen is only really tested in a browser, where all of those checks were one long story in this
+repository, most of it about Canvas and Team. So the kit has a browser half: a launcher that starts a fresh
+hub from the platform with the simulated devices and a plugin folder from anywhere, and a small Python module
+a story is written with. The story is handed a claimed hub with its superuser signed in, and the few things
+every story needs: giving a screen its devices, opening a screen and waiting until the hub has told it who it
+is for, reading what a device holds, asking as the superuser, keeping a picture. Python, because the checks
+that are to move are written in it and move nearly as they are. Team's whole story, a hundred checks, was
+lifted out and run this way against this change before it was proposed, and all of them passed. Not done: that
+story still lives here until the store has it, Canvas's is larger and other stories lean on it, and the
+launcher starts no pretend model or store yet, which Ask's page and a screen from the store would need.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or

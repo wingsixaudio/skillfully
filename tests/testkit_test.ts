@@ -12,12 +12,16 @@ import {
   ofType,
   OWNER_PIN,
   Phone,
+  pretendModel,
   repacked,
+  results,
+  says,
   SIM_CONSOLE,
   SIM_PLAN,
   SIM_SWITCH,
   tar,
   until,
+  uses,
 } from "../testkit/mod.ts";
 
 const LEVEL = "console/input/1/bus/1/level";
@@ -45,6 +49,12 @@ async function wall(): Promise<string> {
           title: "Set my own level",
           description: "Set input 1 into my own bus.",
           allows: { console: { access: "write", keys: ["input/1/bus/{ears}/level"] } },
+        },
+        {
+          id: "all",
+          title: "Set anything",
+          description: "Set anything on the board.",
+          allows: { console: "write" },
         },
       ],
     }),
@@ -113,6 +123,64 @@ Deno.test("a plugin's test starts a hub, makes people with roles, and plays a ph
   }
 });
 
+Deno.test("a screen that talks to the agent is tested with a pretend model: what it says, what it asks, and the yes", async () => {
+  // A screen for the agent, written for the test, and the wall beside it for the person's own reach.
+  const dir = await wall();
+  const talk = dir.replace(/wall$/, "talk");
+  await Deno.mkdir(talk);
+  await Deno.writeTextFile(
+    `${talk}/plugin.json`,
+    JSON.stringify({
+      kind: "screen",
+      id: "talk",
+      name: "Talk",
+      version: "1.0.0",
+      contract: "1",
+      entry: "index.html",
+      uses: { agent: "write" },
+      values: "asked",
+      abilities: [
+        { id: "ask", title: "Ask", description: "Ask the agent.", allows: { agent: "read" } },
+        { id: "act", title: "Act", description: "Have the agent do things.", allows: { agent: "write" } },
+      ],
+    }),
+  );
+  await Deno.writeTextFile(`${talk}/index.html`, PAGE);
+  // What the model answers, turn by turn: it asks for a change, then says what came of it.
+  const model = pretendModel((sent, nth) =>
+    nth === 1
+      ? [says("I will ask."), uses("set_value", { device: "sim-console", value: LEVEL, to: -8 })]
+      : [says(`Done: ${results(sent)[0].content}`)]
+  );
+  const hub = await claimedHub([{ dir: SIM_CONSOLE, mode: "act" }, { dir }, { dir: talk }], {
+    engine: { againMs: 10 },
+  });
+  try {
+    const player = hub.role("Player", { wall: ["watch", "own"], talk: ["ask", "act"] });
+    // The agent may set anything on the board. It does for a person no more than both of them may.
+    const robin = hub.agentWith(model, { roles: [hub.role("Operator", { wall: ["watch", "all"] })] });
+    assert(hub.accounts.person(robin), "the agent is someone on the hub");
+    const lee = await hub.member("Lee", { roles: [player], slots: { ears: 1 } });
+    const phone = await Phone.connect(hub, lee, "talk");
+    phone.ask("Bring input 1 up in my ears.");
+    await until("it stops to ask", () => phone.ended.length === 1);
+    assertEquals(phone.asked.length, 1, JSON.stringify(phone.ended.at(-1)).slice(0, 600));
+    assertEquals(board(hub).state.get(LEVEL) === -8, false, "nothing is changed before the yes");
+    phone.answer(true);
+    await until("it finishes", () => phone.ended.length === 2);
+    assertEquals(board(hub).state.get(LEVEL), -8);
+    assert(phone.said.includes("I will ask.") && phone.said.includes("Done:"), phone.said);
+    // What the model was sent can be read back: the person's words, and never the key's owner or their PIN.
+    assert(model.sent[0].text.includes("Bring input 1 up in my ears."));
+    assert(!model.sent.some((s) => s.text.includes(OWNER_PIN)));
+    await phone.close();
+  } finally {
+    await hub.stop();
+    await model.stop();
+    await Deno.remove(dir.replace(/[\\/]wall$/, ""), { recursive: true });
+  }
+});
+
 Deno.test("a role names only what a screen offers, and a hub can be left as one nobody has set up", async () => {
   const dir = await wall();
   const hub = await claimedHub([{ dir: SIM_CONSOLE }, { dir: SIM_PLAN }, { dir }], { approve: false });
@@ -152,6 +220,6 @@ Deno.test("the kit stands by itself: it reaches into nothing that is only here f
   const from = [...text.matchAll(/^(?:import|export)[^\n]* from "([^"]+)";$/gm)].map((m) => m[1]);
   assert(from.length > 0);
   for (const f of from) {
-    assert(/^node:|^\.\.\/(core|contract)\//.test(f), `the kit imports ${f}`);
+    assert(/^node:|^\.\.\/(core|contract)\/|^\.\/[a-z]+\.ts$/.test(f), `the kit imports ${f}`);
   }
 });
