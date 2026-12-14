@@ -7,6 +7,8 @@
 //   /admin/hub        Hub      the hub's own settings
 // The log is part of Home with an address of its own, /admin/log. It is drawn by log.js.
 let people = [], roles = [], offered = [], drivers = [], tags = [], agents = [], meId = "";
+// The skills this hub keeps, as the hub last said. Kept here so Home can say when one has a newer version.
+let skillsKept = [];
 /** People the devices know who have no account yet. */
 let found = [];
 let hiddenFound = [];
@@ -207,6 +209,7 @@ async function load(onTimer) {
   agents = r.agents || [];
   drawAgent(agents.find((a) => a.person.id === agentShown) || r.agent);
   drawVersion(r.version);
+  skillsKept = (r.skills && r.skills.kept) || [];
   drawSkills(r.skills);
   proposed = r.config || proposed;
   unlockedUntil = r.unlocked ? Date.now() + r.unlocked * 1000 : 0;
@@ -1578,6 +1581,24 @@ function needs() {
     }
     if (d.update && d.update.newer) {
       list.push({ d, text: "Update available for " + d.name + ": version " + d.update.version + "." });
+    }
+  }
+  // A screen or a skill with a newer version: said here, so nobody has to open its place to find out. It is
+  // looked at and taken there, where what a newer one could do that this one cannot is shown first.
+  for (const o of offered) {
+    if (o.update) {
+      list.push({
+        text: "Update available for " + o.name + ": version " + o.update.version + ".",
+        open: ["/admin/screens", "Open Screens"],
+      });
+    }
+  }
+  for (const k of skillsKept) {
+    if (k.update) {
+      list.push({
+        text: "Update available for the skill " + k.name + ": version " + k.update.version + ".",
+        open: ["/admin/hub", "Open Hub"],
+      });
     }
   }
   // What the files in the config folder propose is answered in the Hub place, where all of it is shown.

@@ -2,7 +2,8 @@
 // The package is the Companion module the tests use. It makes itself a key at start and prints the public
 // half, so the hub under test can be told who signs this store's list.
 // Asked for /publish-newer, it publishes version 1.1.0 of the same module, the way a store would after its
-// author released one. Asked for /publish-newer-screen, it publishes a newer version of its screen, one
+// author released one. Asked for /publish-newer-skill, it does the same for its skill. Asked for
+// /publish-newer-screen, it publishes a newer version of its screen, one
 // that can do more than the first.
 //   deno run --allow-net=127.0.0.1:7008 --allow-read testkit/browser/pretend_store.ts 7008
 import { createHash } from "node:crypto";
@@ -157,6 +158,31 @@ async function publishNewer(): Promise<void> {
   now = await signed(listed);
 }
 
+async function publishNewerSkill(): Promise<void> {
+  const newer = await repacked(skill, (files) => {
+    const about = JSON.parse(files["before-a-service/plugin.json"]);
+    about.version = "1.1.0";
+    files["before-a-service/plugin.json"] = JSON.stringify(about);
+    files["before-a-service/SKILL.md"] += "\nSay it in one line.\n";
+  });
+  packages.set("/packages/before-a-service-1.1.0.tgz", newer);
+  listed = {
+    ...listed,
+    generated: new Date().toISOString(),
+    skills: [{
+      ...index.skills[0],
+      version: "1.1.0",
+      source: { ...index.skills[0].source, commit: "5".repeat(40) },
+      package: {
+        path: "packages/before-a-service-1.1.0.tgz",
+        sha256: createHash("sha256").update(newer).digest("hex"),
+        bytes: newer.length,
+      },
+    }],
+  };
+  now = await signed(listed);
+}
+
 async function publishNewerScreen(): Promise<void> {
   const newer = await screenOf("1.1.0", "write");
   packages.set("/packages/stage-list-1.1.0.tgz", newer);
@@ -177,6 +203,10 @@ Deno.serve(
     if (path === "/publish-newer") {
       await publishNewer();
       return new Response("published 1.1.0");
+    }
+    if (path === "/publish-newer-skill") {
+      await publishNewerSkill();
+      return new Response("published the skill's 1.1.0");
     }
     if (path === "/publish-newer-screen") {
       await publishNewerScreen();

@@ -1439,6 +1439,18 @@ async def main():
         again = owner.locator("#skillShelf .skill[data-skill='before-a-service'] button")
         check("the store's list then says it is installed", await again.inner_text() == "Installed" and await again.is_disabled())
         await owner.keyboard.press("Escape"); await owner.wait_for_selector("#dlg:not([open])", state="attached")
+        # The store publishes a newer one. Home says so without the Hub place being opened, and leads there.
+        urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f"http://127.0.0.1:{os.environ.get('STORE_PORT', '7008')}/publish-newer-skill").read()
+        newer_skill = owner.locator("#needsList > *", has_text="Update available for the skill Before a service: version 1.1.0.")
+        for _ in range(40):
+            await owner.goto(base + "/admin"); await owner.wait_for_selector("#homeStatus")
+            await owner.wait_for_timeout(300)
+            if await newer_skill.count(): break
+            await owner.wait_for_timeout(300)
+        check("Home says a skill has a newer version in the store", await newer_skill.count() == 1, await owner.locator("#needsList").inner_text())
+        await newer_skill.locator("a", has_text="Open Hub").click(); await owner.wait_for_selector("#secSkills .skill[data-skill='before-a-service']")
+        added = owner.locator("#secSkills .skill[data-skill='before-a-service']")
+        check("and leads to where skills are kept, where the skill offers it", owner.url.endswith("/admin/hub") and await added.locator("button", has_text="Update to 1.1.0").count() == 1, await added.inner_text())
         await added.locator("button", has_text="Remove").click(); await ok_dialog()
         await owner.wait_for_function("() => !document.querySelector(\"#secSkills .skill[data-skill='before-a-service']\")")
         check("removed, it is gone and the one that came with the hub is still there", await owner.locator("#secSkills .skill").count() == 1)
@@ -1483,6 +1495,12 @@ async def main():
             if await up.count(): break
             await owner.wait_for_timeout(500)
         check("when the store has a newer one, the screen offers the update", await up.count() == 1)
+        # Nobody has to open Screens to find that out. Home says so, and leads there.
+        await owner.goto(base + "/admin"); await owner.wait_for_selector("#needs:not([hidden]) #needsList")
+        waiting = owner.locator("#needsList > *", has_text="Update available for Stage list: version 1.1.0.")
+        check("Home says a screen has a newer version in the store, among what needs attention", await waiting.count() == 1, await owner.locator("#needsList").inner_text())
+        await waiting.locator("a", has_text="Open Screens").click(); await owner.wait_for_selector("#screens .item[data-screen='stage-list']")
+        check("and leads to Screens, where it is looked at before it is taken", await places_shown() == ["screens"] and await up.count() == 1, owner.url)
         await up.click(); await owner.wait_for_selector("#screenRest h4")
         seen = await owner.locator("#screenRest").inner_text()
         check("before it is replaced, what the newer one could do that this one cannot is set out", "What changes: it can do more" in seen and "Can now use: Any device: read and change" in seen and "“See the list” would allow more" in seen and "replaces 1.0.0" in seen, seen)
@@ -1491,6 +1509,10 @@ async def main():
         await owner.wait_for_function("() => document.querySelector(\"#screens .item[data-screen='stage-list']\")?.textContent.includes('Version 1.1.0')")
         await stage.locator("#v", has_text="1.1.0").wait_for(timeout=15000)
         check("replaced, it keeps its device, and the page that had it open shows the new one by itself", await stage.locator("#devices li", has_text="Simulated board").count() == 1 and "Updated Stage list to 1.1.0." in await owner.locator("#screensMsg").inner_text())
+        await owner.goto(base + "/admin"); await owner.wait_for_selector("#homeStatus")
+        await owner.wait_for_timeout(300)
+        check("once it is taken, Home no longer says so", "Stage list" not in await owner.locator("#needsList").inner_text(), await owner.locator("#needsList").inner_text())
+        await owner.goto(base + "/admin/screens"); await owner.wait_for_selector("#screens .item[data-screen='stage-list']")
         await owner.locator("#screens .item[data-screen='stage-list'] button", has_text="Remove").click(); await ok_dialog()
         await owner.wait_for_function("() => !document.querySelector(\"#screens .item[data-screen='stage-list']\")")
         await watcher.wait_for_url(lambda u: "/s/stage-list" not in u, timeout=15000)
