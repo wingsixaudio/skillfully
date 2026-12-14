@@ -286,7 +286,9 @@ model for the agent, found by the story as `t.model`), `--with-store` (a pretend
 of the real one, with a lamp to add from it) and `--with-lamp` (that lamp, on the network). The hub it starts
 has only the plugins named with `--plugin`, so a story meets the same hub wherever it is run; `--with-starter`
 adds the screens a hub comes with. The hub's own browser test, `tests/browser/run.sh`, is that launcher with
-all four.
+all four. That test is the product's first hour: a hub with the screens its release carries, claimed, set up
+and used. What a screen's own page does is tested beside the screen, in the store, and those stories are run
+against every change here too.
 
 What a story can ask of the kit, beyond opening a screen:
 
