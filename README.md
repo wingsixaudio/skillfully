@@ -122,11 +122,11 @@ first.
 So are screens, under **Screens**. Before one is kept the page shows what it can ever use, and the same page
 is where you choose what it gets: its devices, which of your roles get each thing it offers, and whether to
 make a role it suggests. It gets only what you choose there. With nothing chosen, only a superuser can open
-it. When the store has a newer version, the page shows what the newer one could do that yours cannot before it
-takes its place, and whoever has the screen open is shown the new one by itself. Removing a screen takes away
-its devices and what roles allowed on it, and keeps the documents people saved with it. The screens a hub
-comes with are listed with the rest and work the same way. A newer hub brings newer ones with it, and one that
-could do more than yours waits for your yes like any other.
+it. When the store has a newer version of a screen or a skill, Home says so. The page shows what the newer one
+could do that yours cannot before it takes its place, and whoever has the screen open is shown the new one by
+itself. Removing a screen takes away its devices and what roles allowed on it, and keeps the documents people
+saved with it. The screens a hub comes with are listed with the rest and work the same way. A newer hub brings
+newer ones with it, and one that could do more than yours waits for your yes like any other.
 
 `deno task hub --no-store` runs a hub that never looks at the store. `--store=<address>` points it at another
 one, and `--store-key=<that store's public key>` says who signs its list. Without a key, a store's list is

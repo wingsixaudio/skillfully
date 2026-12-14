@@ -1693,6 +1693,24 @@ hub being changed. What is left of the hub's own browser test is the hub's first
 and Canvas, which are next. Canvas's leans on a device added from the pretend store, a second person and files
 written into the hub's data, all of which a story can now reach.
 
+**Home says when a screen or a skill has a newer version.** Every screen is the store's now, so a newer one is
+the ordinary way a screen changes, and the only place that said so was the Screens page, to whoever happened
+to open it. A device's newer version was already listed on Home under what needs attention. A screen's and a
+skill's are listed there the same way, each leading to the place it is looked at and taken: nothing is taken
+from Home, because before a newer screen takes an older one's place a superuser is shown what it could do that
+theirs cannot, and that is shown there. The same line appears for a newer one that came with a hub's release
+and waits, since the page is told of both the same way.
+
+**What the hub's browser test is for, now that screens have their own.** It is the product's first hour: a hub
+with exactly the screens and the skill its release carries, claimed, set up and used, in a real browser. That
+is the platform's to prove, because a release is the hub and those packages together. A screen's own page, on
+its own, is the screen's to prove, beside it in the store, and Team's is there. What is left in the hub's test
+of Canvas and Ask is woven through the hub's own story (a device added from the store drawn on a canvas, rules
+written against its values, the agent drawing a canvas that waits for a yes), and lifting it out means
+building that state again somewhere else. Not decided: whether the parts that are only about Canvas's page
+(every kind of piece, arranging, a layout for a desk) move to the store before Canvas's look is next worked
+on. They would have to change in the same pull request as the page, which argues for it.
+
 ## Open, and worth deciding before the next stage
 
 - **How long the log is kept.** It is append-only and nothing is removed. Now that a move is written as two or
