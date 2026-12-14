@@ -10,9 +10,15 @@ There are five things you can add. None needs a change to the hub.
 | Teach an agent a job         | [Skill](#a-skill)           | How to write the job down clearly                    |
 | Change how the hub looks     | [Theme](#a-theme)           | Which colors you want                                |
 
-Every plugin is a folder in `plugins/` with a `plugin.json`. Check it with
-`deno task check-plugin plugins/<your-plugin>`, which tells you exactly what the hub would say. Then run
-`deno task hub` and the hub picks it up. If the hub refuses it, the reason is in the log:
+Every plugin is a folder with a `plugin.json`. While you write one, put the folder in `plugins/` here. Check
+it with `deno task check-plugin plugins/<your-plugin>`, which tells you exactly what the hub would say. Then
+run `deno task hub` and the hub picks it up.
+
+A finished driver, screen or skill is a pull request to the
+[store](https://github.com/wingsixaudio/skillfully-plugins), not to this repository. This one holds the hub
+and the simulated devices its tests need, and no screens or skills. The ones a new hub comes with live in the
+store too: [`starter.json`](starter.json) names the package of each, and `deno task starter` fetches them into
+`starter/`, where the examples below point. If the hub refuses it, the reason is in the log:
 `http://127.0.0.1:8080/api/log?type=skillfully.plugin.refused`.
 
 Before you open a pull request, run `deno task test`. Every pull request is also checked automatically:
@@ -112,7 +118,7 @@ confirmed by reading back, it is granted the local network unless someone narrow
 
 A screen is a web page. Build it with anything; the hub serves the files in your folder.
 
-1. Copy `plugins/one-fader`.
+1. Copy `starter/one-fader` (run `deno task starter` first).
 2. In `plugin.json`, list what the screen needs under `uses`, and no more:
    `{ "console": "write", "log": "read" }`.
 3. List the **abilities** the screen offers. An ability is one thing a team might want to hand out or hold
@@ -168,11 +174,11 @@ for safety. The hub decides, and refuses and logs anything the person was not gr
 sends.
 
 A screen reaches only the connections a superuser gives it, so `m.plugins` may be empty on a new hub. Say so
-plainly when it is, as `plugins/controls` does.
+plainly when it is, as `starter/controls` does.
 
 To work with devices you did not write for, ask for `"any"` under `uses` and in an ability. The hub then hands
 you, in `m.capabilities`, the definition of every kind of device you can see: each value's title, kind, range
-and whether it can be set. `plugins/controls` draws its whole page from that. Asking for `any` is a large
+and whether it can be set. `starter/controls` draws its whole page from that. Asking for `any` is a large
 request and is flagged as one on your pull request, so use it only for a screen that is truly general.
 
 What a screen cannot do, by design: reach the network, load code from elsewhere, read the hub's pages or
@@ -195,8 +201,10 @@ button {
 
 `core/web/tokens.css` lists the names and says what each is for. A screen that uses them looks like the hub
 around it, and follows whichever [theme](#a-theme) is chosen with nothing more to do. For a shade between two,
-mix them: `color-mix(in srgb, var(--panel), var(--accent) 18%)`. A test fails for a screen in this repository
-that writes a color of its own.
+mix them: `color-mix(in srgb, var(--panel), var(--accent) 18%)`. `deno task check-plugin` holds a screen to
+this: a page that does not load the hub's colors, a color written out where a name belongs, or a typeface from
+elsewhere fails the check, here and in the store. A hub still shows such a screen if a superuser adds one from
+a file.
 
 The same file brings the hub's typeface. Use it as `font-family: var(--font)` and the screen is drawn in it on
 every device, with nothing fetched from outside. A screen that wants another typeface ships the file in its
@@ -210,7 +218,7 @@ may differ from what was asked.
 A skill is a folder with a `SKILL.md` in the open [Agent Skills](https://agentskills.io/) format, plus a
 `plugin.json` so the hub can list it. Nothing in a skill runs.
 
-1. Copy `plugins/explain-a-change`.
+1. Copy `starter/explain-a-change`.
 2. `SKILL.md` must open with a `name` and a `description` that says when to use it.
 3. Write the steps the way you would brief a careful new volunteer. Say what to read, what to conclude, and
    what never to do.
@@ -221,7 +229,8 @@ A skill is a folder with a `SKILL.md` in the open [Agent Skills](https://agentsk
 
 A superuser adds a skill under Settings, in Skills: from the store, or from a package file, which is the
 skill's folder packed with `tar -czf my-skill.tgz my-skill`. Before it is kept they are shown what it is for,
-what it needs and every word of it. A skill that comes with the hub cannot be removed from there.
+what it needs and every word of it. One that came with the hub is listed with the rest, and is replaced or
+removed the same way.
 
 A screen is added the same way, under Screens, from the store or from its folder packed with
 `tar -czf my-screen.tgz my-screen`. **A new screen belongs in the store, not in this repository.** The five

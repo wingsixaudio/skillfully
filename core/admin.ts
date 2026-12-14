@@ -30,6 +30,7 @@ import { json, notOurPage, outcome, readFile, readJson, refuse, sentence } from 
 import { networkNotes, type Package, readPackage } from "./packages.ts";
 import type { Origin } from "./registry.ts";
 import type { Screens } from "./screens.ts";
+import type { Starter } from "./starter.ts";
 import { reachesFurther, type ScreenChange, screenChange, type ScreensAdded } from "./screens_added.ts";
 import type { Store, StoreModule } from "./store.ts";
 import type { Themes } from "./themes.ts";
@@ -86,6 +87,7 @@ export interface AdminDeps {
   skills: Skills;
   /** How a screen is added to this hub, replaced and taken away. */
   screensAdded: ScreensAdded;
+  starter: Starter;
   /** Whether any plugin, of any kind, already has this id. */
   taken: (id: string) => boolean;
   /** The colors the hub can be shown in. */
@@ -110,13 +112,23 @@ export function adminApi(deps: AdminDeps) {
     rules,
     screens,
     screensAdded,
+    starter,
     skills,
     store,
     themes,
     updates,
   } = deps;
   /** The package each superuser is looking at, checked but not yet added. One each, for a few minutes. */
-  const looking = new Map<string, { pkg: Package; at: number; from?: StoreModule }>();
+  const looking = new Map<
+    string,
+    {
+      pkg: Package;
+      at: number;
+      from?: StoreModule;
+      /** For a package that came with this hub's release: where the hub's record says it came from. */
+      origin?: (added?: string) => Origin;
+    }
+  >();
   const kinds = (pkg: Package) => Object.keys((pkg.manifest.capabilities ?? {}) as Record<string, unknown>);
   const couldUse = (pkg: Package) => screens.fits(kinds(pkg)).map((m) => ({ id: m.id, name: m.name }));
   /** Only a list this hub knows the store signed can answer for a superuser in advance. */
@@ -281,6 +293,8 @@ export function adminApi(deps: AdminDeps) {
         version: s.manifest.version,
         needs: needsOf(s.manifest.uses),
         from: origin ? (origin.store ? "store" : "file") : "hub",
+        // It came with a hub's release. It is the store's all the same: replaced from it, and removable.
+        ...(origin?.starter ? { cameWith: true } : {}),
         ...(origin?.store ? { source: origin.store.repo, license: origin.store.license } : {}),
         ...(other ? { update: { version: other.listed.version } } : {}),
       });
@@ -294,6 +308,16 @@ export function adminApi(deps: AdminDeps) {
     if (!listed || !origin?.store) return undefined;
     const other = listed.source.commit !== origin.store.commit;
     return other || listed.recipe > (origin.store.recipe ?? 0) ? { listed, origin } : undefined;
+  };
+  /**
+   * The newer version of a screen there is to look at, when there is one: the store's, or failing that one
+   * that came with this hub's release and could do more than the one here, so it waits for a superuser.
+   */
+  const screenUpdate = (id: string): { version: string } | undefined => {
+    const listed = newerScreen(id);
+    if (listed) return { version: listed.listed.version };
+    const waits = starter.waiting(id);
+    return waits ? { version: waits.entry.version } : undefined;
   };
   /** What a screen says it can use, in words a superuser can weigh: each thing, and whether it can change it. */
   const screenUses = (uses: Record<string, string>): string[] =>
@@ -456,7 +480,8 @@ export function adminApi(deps: AdminDeps) {
         version: m.version,
         // Where it came from: with the hub, or added by a superuser from the store or from a file.
         from: screensAdded.origin(m.id) ? (screensAdded.origin(m.id)!.store ? "store" : "file") : "hub",
-        ...(newerScreen(m.id) ? { update: { version: newerScreen(m.id)!.listed.version } } : {}),
+        ...(screensAdded.origin(m.id)?.starter ? { cameWith: true } : {}),
+        ...(screenUpdate(m.id) ? { update: screenUpdate(m.id) } : {}),
         abilities: m.abilities.map((a) => ({
           id: a.id,
           title: a.title,
@@ -1230,9 +1255,19 @@ export function adminApi(deps: AdminDeps) {
         const came = screensAdded.origin(id);
         if (!came?.store) return refuse(400, "This screen was not installed from the store.");
         try {
+          // The store first, when it can be reached. A hub with no network still has what it came with.
+          let unread: unknown;
           store.forget();
-          await store.list();
-          if (!newerScreen(id)) return refuse(400, "Already up to date.");
+          await store.list().catch((err) => (unread = err));
+          if (!newerScreen(id)) {
+            const waits = starter.waiting(id);
+            if (waits) {
+              looking.set(me.id, { pkg: waits.pkg, at: Date.now(), origin: waits.origin });
+              return json(screenLooked(waits.pkg));
+            }
+            if (unread) throw unread;
+            return refuse(400, "Already up to date.");
+          }
           const got = await store.download(came.store.id, "screen");
           const pkg = await readPackage(got.bytes);
           if (pkg.kind !== "screen" || pkg.about.id !== id) {
@@ -1318,12 +1353,16 @@ export function adminApi(deps: AdminDeps) {
           try {
             const about = up.pkg.about;
             const added = came?.added ?? new Date().toISOString();
-            const origin: Origin = up.from ? { ...storeOrigin(up.from, up.pkg), added } : {
-              from: "file",
-              package: { id: about.id, name: about.name, version: about.version },
-              sha256: up.pkg.sha256,
-              added,
-            };
+            const origin: Origin = up.origin
+              ? up.origin(added)
+              : up.from
+              ? { ...storeOrigin(up.from, up.pkg), added }
+              : {
+                from: "file",
+                package: { id: about.id, name: about.name, version: about.version },
+                sha256: up.pkg.sha256,
+                added,
+              };
             const screen = has
               ? await screensAdded.update(id, up.pkg, origin, who)
               : await screensAdded.add(up.pkg, origin, deps.taken, who);

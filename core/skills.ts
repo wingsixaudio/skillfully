@@ -35,7 +35,11 @@ async function patiently<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 const from = (origin: Origin) =>
-  origin.store ? `the store, built from ${origin.store.repo} at ${origin.store.commit}` : "a package file";
+  origin.store
+    ? `${
+      origin.starter ? "this hub's release" : "the store"
+    }, built from ${origin.store.repo} at ${origin.store.commit}`
+    : "a package file";
 
 export class Skills {
   /** Every skill the hub keeps, by id: the ones it came with and the ones that were added. */

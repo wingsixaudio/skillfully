@@ -7,11 +7,17 @@ The first use is a band or production team: each person sets their own ear mix f
 hub is written for that use. A soundboard is one definition file, a switch is another, and every screen is a
 plugin.
 
-This repository holds the hub and what ships with it: simulated devices, five screens and one skill. Drivers
-for real equipment, more skills and more screens live in the store,
+This repository holds the hub, and the simulated devices its tests are written against. It holds no screens
+and no skills. Those, and drivers for real equipment, live in the store,
 [skillfully-plugins](https://github.com/wingsixaudio/skillfully-plugins), and a hub adds them from its own
 settings page. Today the store has a Behringer X32 or Midas M32, a Behringer WING, Planning Center Services,
-and three skills. A [Bitfocus Companion](https://bitfocus.io/companion) module runs as it is.
+six screens and four skills.
+
+A new hub still comes with something to use: five screens and one skill, named in
+[`starter.json`](starter.json) by the exact package the store published for each. A release carries those
+packages, so a hub works on its first day with no network. After that they are the store's like anything else:
+a superuser is offered a newer one, and can remove one a team does not use. A
+[Bitfocus Companion](https://bitfocus.io/companion) module runs as it is.
 
 **Little of this has met real equipment yet.** The X32 driver has run against one real X32. The WING driver
 has not run against a real WING. Much of the rest is proven only against simulated devices and stand-ins. Each
@@ -24,12 +30,12 @@ driver's README in the store says what has been tried.
 | **Capabilities** (`capabilities/`)                                            | What each kind of device is, as data: a soundboard, a switch, a plan, a set of people, and a device described only in its own words. The hub's own tags, rules and device status are the same kind of data. Adding a kind of device is adding a file.                                                                                           |
 | **A soundboard, on any make** (`capabilities/console.json`)                   | Inputs, buses and sends, and a board's mains, matrices, control groups and effects under the names the board has for them. Each says what kind of thing it is in words every board shares, where a send is taken, what goes to what, and which strips are stereo. A driver says which of these its board has.                                   |
 | **Drivers** (`plugins/sim-console`, `plugins/sim-switch`, `plugins/sim-plan`) | Each runs as its own process, limited to the addresses a superuser allowed it. Its manifest only asks. A driver can ship notes on its own values: what each is, its unit and range, how it behaves on that device, and for a word with a look, such as a label's color or icon, the color and a small picture of it. These three are simulated. |
-| **Team** (`plugins/team`)                                                     | The people of a team, the parts they play, and how each person's channels and ear mix are set, kept as profiles read from the board.                                                                                                                                                                                                            |
-| **Canvas** (`plugins/canvas`)                                                 | Screens put together from JSON: buttons, switches, sliders, meters and readouts on a grid, each tied to any device. A slider can be a whole channel strip, with the label the device shows and a meter beside it. A person or an agent can write one.                                                                                           |
-| **Controls** (`plugins/controls`)                                             | Every reading, value and action of a device as one plain list, with what its driver says each setting is and, where the driver says, what the word it holds looks like. It works with any kind of device, including ones nobody wrote a screen for.                                                                                             |
-| **Ask** (`plugins/ask`)                                                       | A screen for talking to the hub's agent, and having it do things after a yes, with a change of color or picture shown as well as said. It never reaches past the person asking.                                                                                                                                                                 |
-| **One fader** (`plugins/one-fader`)                                           | One ear-mix fader. The smallest screen that proves the path from a thumb to a board and back.                                                                                                                                                                                                                                                   |
-| **Skills** (`plugins/explain-a-change`, and the store)                        | Instructions an agent reads when they help: why something changed, what is not ready before people arrive, why something cannot be heard. A skill adds no reach. A superuser reads the whole text before adding one.                                                                                                                            |
+| **Team** (store, comes with a hub)                                            | The people of a team, the parts they play, and how each person's channels and ear mix are set, kept as profiles read from the board.                                                                                                                                                                                                            |
+| **Canvas** (store, comes with a hub)                                          | Screens put together from JSON: buttons, switches, sliders, meters and readouts on a grid, each tied to any device. A slider can be a whole channel strip, with the label the device shows and a meter beside it. A person or an agent can write one.                                                                                           |
+| **Controls** (store, comes with a hub)                                        | Every reading, value and action of a device as one plain list, with what its driver says each setting is and, where the driver says, what the word it holds looks like. It works with any kind of device, including ones nobody wrote a screen for.                                                                                             |
+| **Ask** (store, comes with a hub)                                             | A screen for talking to the hub's agent, and having it do things after a yes, with a change of color or picture shown as well as said. It never reaches past the person asking.                                                                                                                                                                 |
+| **One fader** (store, comes with a hub)                                       | One ear-mix fader. The smallest screen that proves the path from a thumb to a board and back.                                                                                                                                                                                                                                                   |
+| **Skills** (the store; one comes with a hub)                                  | Instructions an agent reads when they help: why something changed, what is not ready before people arrive, why something cannot be heard. A skill adds no reach. A superuser reads the whole text before adding one.                                                                                                                            |
 | **The agent** (`core/agent.ts`, `core/engine.ts`)                             | Someone on the team who is not a person: an account with roles like anyone's, and a key that is kept and never shown.                                                                                                                                                                                                                           |
 | **Automations** (`core/automations/`)                                         | Rules the hub runs by itself: when something happens, if conditions hold, do a list of steps. Each is JSON that is checked before it runs and approved by a superuser.                                                                                                                                                                          |
 | **Meters**                                                                    | How loud each strip is right now, sent to screens and not logged reading by reading. A rule can act on one, and the hub keeps a summary of each for 35 days.                                                                                                                                                                                    |
@@ -63,6 +69,7 @@ version, the hub says so and a superuser presses **Update**. `docs/mac.md` has t
 **From the source**, you need [Deno](https://deno.com) 2.2 or newer. Nothing else is installed.
 
 ```sh
+deno task starter      # once: fetch the screens and the skill a hub comes with
 deno task hub          # then open http://127.0.0.1:8080
 deno task hub --lan    # lets a phone on the same network connect
 ```
@@ -74,7 +81,7 @@ shows.
 
 ```sh
 deno task test                             # every test
-deno task check-plugin plugins/one-fader   # what the hub would say about a plugin
+deno task check-plugin starter/one-fader   # what the hub would say about a plugin
 deno task conformance plugins/sim-switch   # prove a driver keeps the contract
 tests/browser/run.sh chromium              # the real-browser test (needs Python and Playwright)
 tests/compat/kasa.sh                       # a real Companion module against a pretend plug (needs Node)
@@ -116,8 +123,9 @@ is where you choose what it gets: its devices, which of your roles get each thin
 make a role it suggests. It gets only what you choose there. With nothing chosen, only a superuser can open
 it. When the store has a newer version, the page shows what the newer one could do that yours cannot before it
 takes its place, and whoever has the screen open is shown the new one by itself. Removing a screen takes away
-its devices and what roles allowed on it, and keeps the documents people saved with it. The five screens that
-come with the hub change only with the hub.
+its devices and what roles allowed on it, and keeps the documents people saved with it. The screens a hub
+comes with are listed with the rest and work the same way. A newer hub brings newer ones with it, and one that
+could do more than yours waits for your yes like any other.
 
 `deno task hub --no-store` runs a hub that never looks at the store. `--store=<address>` points it at another
 one, and `--store-key=<that store's public key>` says who signs its list. Without a key, a store's list is
@@ -148,7 +156,9 @@ contract/      The contract: schemas (v1/), types, validators, and a plain-langu
 core/          The hub. Its own pages are ordinary files in core/web/
 launcher/      The small fixed part that starts a hub and is not itself updated
 runtimes/      What can run a driver: an ordinary program, or a Companion module
-plugins/       Drivers, screens and skills. One folder each, with a plugin.json
+plugins/       The simulated devices. A plugin under development can be put here: one folder, with a plugin.json
+starter.json   What a new hub comes with: screens and skills from the store, each by its package's checksum
+starter/       Those packages, fetched by `deno task starter`. Not kept in this repository
 sdk/           An optional helper for drivers written for Deno
 themes/        Other colors for the hub, as data. One file each
 tools/         What packs, signs and measures a release

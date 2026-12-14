@@ -2,10 +2,15 @@
 //   deno task check-plugin plugins/my-plugin
 //   deno task check-plugin --all plugins      every plugin in a folder
 // Exits 0 when the hub would accept it.
+//
+// A screen is held to one thing more than a hub holds it to when it is added: it looks like the hub. Its
+// pages load the hub's colors and name none of their own, so it follows whichever theme a team chose. A hub
+// still shows a screen that does not. This is where its author, and the store, find out.
 
 import process from "node:process";
 import * as fs from "node:fs/promises";
 import { Capabilities, CAPABILITIES_DIR } from "./capabilities.ts";
+import { screenLook, type ShownFile } from "./look.ts";
 import { inspectPlugin } from "./plugins.ts";
 import { runtimeOf } from "./runtimes.ts";
 
@@ -28,6 +33,18 @@ if (!dirs.length) {
   );
   process.exit(2);
 }
+/** Every page, stylesheet and script in a screen's folder, however deep. Its tests are not part of it. */
+async function shown(dir: string, under = ""): Promise<ShownFile[]> {
+  const found: ShownFile[] = [];
+  for (const e of await fs.readdir(`${dir}/${under}`, { withFileTypes: true })) {
+    const path = under ? `${under}/${e.name}` : e.name;
+    if (e.isDirectory()) found.push(...await shown(dir, path));
+    else if (/\.(html|css|js|mjs)$/.test(e.name)) {
+      found.push({ path, text: await fs.readFile(`${dir}/${path}`, "utf8") });
+    }
+  }
+  return found.sort((a, b) => a.path.localeCompare(b.path));
+}
 const capabilities = await Capabilities.load(CAPABILITIES_DIR);
 let failed = 0;
 for (const dir of dirs) {
@@ -35,6 +52,10 @@ for (const dir of dirs) {
     const { manifest, warnings, notes } = await inspectPlugin(dir, capabilities, {
       imports: true,
     });
+    if (manifest.kind === "screen") {
+      const look = screenLook(await shown(dir));
+      if (look.length) throw new Error(`it does not keep to the hub's look.\n      ${look.join("\n      ")}`);
+    }
     console.log(`OK    ${manifest.kind} ${manifest.id} ${manifest.version}`);
     if (manifest.kind === "driver") {
       console.log(`      implements: ${Object.keys(manifest.capabilities).join(", ")}`);

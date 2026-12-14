@@ -12,7 +12,7 @@ await Deno.writeTextFile(
   (await Deno.readTextFile(`${SIM}/main.ts`)).replaceAll('"../../', `"${ROOT}/`),
 );
 const hub = await hubWith([{ dir: board, mode: "act" }, { dir: SWITCH, mode: "act" }, { dir: CONTROLS }, {
-  dir: `${ROOT}/plugins/canvas`,
+  dir: `${ROOT}/starter/canvas`,
 }]);
 const by = hub.owner.id;
 const role = hub.accounts.saveRole(by, {

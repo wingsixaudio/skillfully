@@ -4,7 +4,8 @@
   },
   "tasks": {
     "hub": "deno run --allow-net --allow-read --allow-env=HOME,DENO_DIR,SYSTEMROOT,LOCALAPPDATA,USERPROFILE --allow-write=./data --allow-run core/main.ts --act=sim-console,sim-switch,sim-plan",
-    "test": "deno test --allow-net --allow-read --allow-write --allow-run --allow-env",
+    "starter": "deno run --allow-read --allow-write=starter,starter.json --allow-net tools/starter.ts",
+    "test": "deno task starter && deno test --allow-net --allow-read --allow-write --allow-run --allow-env",
     "conformance": "deno run --allow-net=127.0.0.1 --allow-read --allow-env=HOME,DENO_DIR,SYSTEMROOT,LOCALAPPDATA,USERPROFILE --allow-run conformance/run.ts",
     "check-plugin": "deno run --allow-read --allow-env=HOME,DENO_DIR,SYSTEMROOT,LOCALAPPDATA,USERPROFILE --allow-run core/check_plugin.ts",
     "check-theme": "deno run --allow-read --allow-env=HOME,DENO_DIR,SYSTEMROOT,LOCALAPPDATA,USERPROFILE core/check_theme.ts",
@@ -15,7 +16,8 @@
   "fmt": {
     "lineWidth": 110,
     "exclude": [
-      "tests/fixtures/companion/lamp-src/"
+      "tests/fixtures/companion/lamp-src/",
+      "starter/"
     ]
   },
   "lint": {
@@ -25,7 +27,8 @@
       ]
     },
     "exclude": [
-      "tests/fixtures/companion/lamp-src/"
+      "tests/fixtures/companion/lamp-src/",
+      "starter/"
     ]
   }
 }

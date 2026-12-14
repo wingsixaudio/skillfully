@@ -25,7 +25,7 @@ if (big) {
 const t0 = performance.now();
 const hub = await hubWith(
   [{ dir: board, mode: "act" }, { dir: SWITCH, mode: "act" }, { dir: CONTROLS }, {
-    dir: `${ROOT}/plugins/canvas`,
+    dir: `${ROOT}/starter/canvas`,
   }],
   `${dir}/hub.db`,
 );

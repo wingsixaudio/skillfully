@@ -7,7 +7,7 @@ import { readPackage } from "../core/packages.ts";
 import { newKey, sign } from "../core/signing.ts";
 import { assert, assertEquals } from "./assert.ts";
 import { startHub } from "../core/hub.ts";
-import { addingHub, gzipped, OWNER_PIN, ROOT, tar } from "./helpers.ts";
+import { addingHub, EXPLAIN, gzipped, OWNER_PIN, tar } from "./helpers.ts";
 
 /** A skill as a package: its files under one top folder, the way the store packs one. */
 async function packedSkill(
@@ -271,7 +271,7 @@ Deno.test("an added skill is there after the hub starts again, and one that came
   const start = (more: string[] = []) =>
     startHub({
       dbPath: `${dataDir}/hub.db`,
-      plugins: [{ dir: `${ROOT}/plugins/explain-a-change` }, ...more.map((dir) => ({ dir }))],
+      plugins: [{ dir: EXPLAIN }, ...more.map((dir) => ({ dir }))],
       dataDir,
     });
   let hub = await start();

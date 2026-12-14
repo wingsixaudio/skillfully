@@ -5,7 +5,7 @@
 import { assert, assertEquals } from "./assert.ts";
 import { checkCapabilityDef } from "../contract/mod.ts";
 import { Capabilities, CAPABILITIES_DIR, isInstant } from "../core/capabilities.ts";
-import "../plugins/canvas/canvas.js";
+import "../starter/canvas/canvas.js";
 import { hubWith, ROOT } from "./helpers.ts";
 
 // deno-lint-ignore no-explicit-any

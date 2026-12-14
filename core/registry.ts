@@ -25,6 +25,8 @@ export interface Origin {
   sha256?: string;
   store?: StoreOrigin;
   added: string;
+  /** It came with a hub's release, put in place when the hub started, not added by a superuser. */
+  starter?: true;
 }
 
 export interface DeviceRecord {

@@ -1073,7 +1073,7 @@ function drawScreens() {
     const from = o.from === "hub"
       ? "Included with Skillfully"
       : o.from === "store"
-      ? "From the store"
+      ? (o.cameWith ? "Came with Skillfully" : "From the store")
       : "From a file";
     const item = el(
       "div",
@@ -1964,7 +1964,7 @@ function drawSkills(s) {
     const from = k.from === "hub"
       ? "Included with Skillfully"
       : k.from === "store"
-      ? "From the store"
+      ? (k.cameWith ? "Came with Skillfully" : "From the store")
       : "From a file";
     const buttons = [];
     if (k.update) {
