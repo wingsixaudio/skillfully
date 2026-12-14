@@ -106,7 +106,7 @@ jobs:
       - name: The store's own browser stories of its screens, against this hub
         run: deno task downstream --browser=${{ matrix.browser }} --shots=shots/store
       - name: The browser kit a plugin's own test is written with, used the way the store uses it
-        run: testkit/browser/run.sh ${{ matrix.browser }} tests/browser/kit_selftest.py shots --plugin=tests/fixtures/screens/one-fader
+        run: testkit/browser/run.sh ${{ matrix.browser }} tests/browser/kit_selftest.py shots --plugin=tests/fixtures/screens/one-fader --with-store --with-lamp
       - uses: actions/upload-artifact@v4
         if: always()
         with:

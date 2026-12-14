@@ -130,3 +130,60 @@ Deno.test({
     await Deno.remove(work, { recursive: true }).catch(() => {});
   },
 });
+
+Deno.test({
+  name: "a hub started without what it comes with has only what is named, wherever it is run",
+  sanitizeResources: false,
+  sanitizeOps: false,
+  async fn() {
+    const data = await Deno.makeTempDir();
+    const port = 20000 + Math.floor(Math.random() * 20000);
+    const hub = new Deno.Command(Deno.execPath(), {
+      args: [
+        "run",
+        "--no-prompt",
+        "--allow-net",
+        "--allow-read",
+        "--allow-env=HOME,DENO_DIR,SYSTEMROOT,LOCALAPPDATA,USERPROFILE",
+        `--allow-write=${data}`,
+        "--allow-run",
+        `${ROOT}/core/main.ts`,
+        `--data=${data}`,
+        `--port=${port}`,
+        "--no-store",
+        "--no-updates",
+        "--no-starter",
+        "--stay-with-app",
+        `--plugin=${ROOT}/tests/fixtures/screens/controls`,
+      ],
+      stdin: "piped",
+      stdout: "piped",
+      stderr: "piped",
+    }).spawn();
+    let up = false;
+    for (let i = 0; i < 200 && !up; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      up = await fetch(`http://127.0.0.1:${port}/auth/me`).then((r) =>
+        r.body?.cancel().then(() =>
+          r.ok
+        ), () => false) ??
+        false;
+    }
+    await hub.stdin.close();
+    const done = await Promise.race([
+      hub.output(),
+      new Promise<null>((r) => setTimeout(() => r(null), 10000)),
+    ]);
+    if (!done) hub.kill();
+    assert(up && done, "the hub did not start, or did not stop");
+    const said = new TextDecoder().decode(done.stdout) + new TextDecoder().decode(done.stderr);
+    // The one screen named, and none of the screens a hub comes with, though their packages are here.
+    assertEquals(said.split("\n").filter((l) => l.startsWith("  screen ")), ["  screen controls"]);
+    assert(!said.includes("Fetch it with"), "it complained of missing what it was told to do without");
+    // Nothing was put beside its data.
+    const kept: string[] = [];
+    for await (const e of Deno.readDir(`${data}/plugins`)) kept.push(e.name);
+    assertEquals(kept, []);
+    await Deno.remove(data, { recursive: true }).catch(() => {});
+  },
+});

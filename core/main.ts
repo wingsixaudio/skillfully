@@ -3,6 +3,7 @@
 //   deno task hub --lan      listens on every address, so a phone on the same network can connect
 //   deno task hub --act=a,b  those drivers start in Act the first time this hub sees them
 //   deno task hub --no-automations  no rule runs, whatever is switched on
+//   deno task hub --no-starter      puts none of what a hub comes with in place: only what is named or kept
 //   deno task hub --plugin=<folder>  also loads a plugin from anywhere, for whoever is writing one. Given
 //                                   more than once, each is loaded. One with the name of something this hub
 //                                   already has is the one that runs.
@@ -85,8 +86,11 @@ const hub = await startHub({
   port: portArg ? Number(portArg.slice(7)) : 8080,
   plugins,
   dataDir,
-  // The screens and skills a hub comes with: named in the list, carried beside it as packages.
-  starter: { file: `${root}/starter.json`, dir: `${root}/starter` },
+  // The screens and skills a hub comes with: named in the list, carried beside it as packages. A test of
+  // one plugin starts a hub without them, so that it has the same hub wherever it is run.
+  ...(args.includes("--no-starter")
+    ? {}
+    : { starter: { file: `${root}/starter.json`, dir: `${root}/starter` } }),
   // --store=<address> reads another store's list, and --store-key=<its public key> says who signs it.
   // --no-store uses none: devices are then added from files.
   // --store-every=<seconds> says how often its list is read again. Five minutes unless told otherwise.
