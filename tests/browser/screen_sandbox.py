@@ -532,6 +532,7 @@ async def main():
         if shots: await owner.screenshot(path=f"{shots}/10-canvas-start.png")
         await cv.locator("#shelf .item", has_text="Stage lamp").get_by_role("button", name="Add").click()
         await cv.locator("#pages button", has_text="Power").click(timeout=8000)
+        await cv.locator("#board button.piece", has_text="Lamp on").wait_for(timeout=8000)
         check("a device added from the store can be put on a screen from the buttons its author gave it", await cv.locator("#name").inner_text() == "Stage lamp" and await cv.locator("#board button.piece", has_text="Lamp on").count() == 1)
         await cv.locator("#board button.piece", has_text="Lamp off").click()
         for _ in range(40):
@@ -911,7 +912,8 @@ async def main():
         await admin("/admin/api/person/disabled", {"id": sam_id, "disabled": False})
         await pg.goto(base + "/signin"); await pg.fill("#name", "Sam"); await pg.fill("#secret", SAM_PIN); await pg.click("#go")
         await pg.wait_for_url("**/s/one-fader")
-        check("turned back on, Sam signs in again and is home", await pg.inner_text("#barWho") == "S")
+        await pg.locator("#barWho", has_text="S").wait_for(timeout=8000)
+        check("turned back on, Sam signs in again and is home", "/s/one-fader" in pg.url and await pg.inner_text("#barWho") == "S")
 
         # --- Someone who can only write files proposes a change. The hub does what is safe, and asks about the rest ---
         await owner.goto(base + "/admin/hub"); await owner.wait_for_selector("#secConfig:not([hidden]) #configTrust")
