@@ -1736,7 +1736,10 @@ draws a board. The canvases the hub's browser test used to copy from `tests/fixt
 all but one that the test of saved documents still reads. One thing the moved part did quietly had to stay: it
 turned Sam back on and signed Sam in again, which later parts of the story rely on, so that is now a step of
 its own with a check. The hub's test went from 412 checks to 336, and Canvas's look can now be reworked in one
-pull request to the store.
+pull request to the store. Moving where the store's tests are taken from was the last step here and had no
+command of its own: `deno task starter --pin` reads the store's whole signed list to do it, which is more than
+is needed when only a plugin's tests changed. `deno task starter --source` moves that one line and touches
+nothing else, and it is what moved it in this change.
 
 ## Open, and worth deciding before the next stage
 

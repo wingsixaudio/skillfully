@@ -8,9 +8,12 @@
 //   deno task starter --check          fetch nothing. Exit 1 unless every package is here and is the one named
 //   deno task starter --pin            rewrite starter.json to what the store lists now for the same plugins
 //   deno task starter --pin --add=<id> the same, and name one more
+//   deno task starter --source         change only where the plugins' tests are taken from, to the store's
+//                                      newest change. For when a plugin's tests changed and its package did not
 //
 // --pin also writes down the store's newest change as the list's "source": where the plugins' own tests are
-// taken from when they are run against this hub (tools/downstream.ts). --source=<commit> names another.
+// taken from when they are run against this hub (tools/downstream.ts). --source=<commit> names another, with
+// --pin or alone. Alone, nothing else in the file is touched and the store's list is not read.
 //
 // A package is trusted for one reason: its bytes have the checksum that starter.json gives, and that file
 // is reviewed like any other change here. Where the bytes came from does not matter, so a mirror or a copy
@@ -34,6 +37,10 @@ const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("he
 
 if (Deno.args.includes("--pin")) {
   await pin();
+  Deno.exit(0);
+}
+if (Deno.args.includes("--source") || arg("source")) {
+  await moveSource();
   Deno.exit(0);
 }
 
@@ -162,22 +169,40 @@ async function pin(): Promise<void> {
   const repo = store.listedScreen(ids[0])?.source.repo ?? store.listedSkill(ids[0])?.source.repo ?? set.store;
   // Where the plugins' tests are taken from: the change named, or the newest on the store's main branch.
   let source = arg("source") ?? set.source;
-  if (!arg("source") && !arg("store")) {
-    const out = await new Deno.Command("git", {
-      args: ["ls-remote", repo, "refs/heads/main"],
-      stdout: "piped",
-    })
-      .output();
-    const newest = new TextDecoder().decode(out.stdout).split(/\s/)[0];
-    if (!out.success || !/^[0-9a-f]{40}$/.test(newest)) {
-      throw new Error(`the newest change to ${repo} could not be read`);
-    }
-    source = newest;
-  }
+  if (!arg("source") && !arg("store")) source = await newestChange(repo);
   if (source && !/^[0-9a-f]{40}$/.test(source)) throw new Error("--source is not one whole commit");
   await Deno.writeTextFile(
     LIST,
     JSON.stringify({ store: repo, ...(source ? { source } : {}), plugins }, null, 2) + "\n",
   );
   if (source) console.log(`tests     from ${source.slice(0, 12)}. Check them with: deno task downstream`);
+}
+
+/** The newest change on the main branch of the store's repository. */
+async function newestChange(repo: string): Promise<string> {
+  const out = await new Deno.Command("git", { args: ["ls-remote", repo, "refs/heads/main"], stdout: "piped" })
+    .output();
+  const newest = new TextDecoder().decode(out.stdout).split(/\s/)[0];
+  if (!out.success || !/^[0-9a-f]{40}$/.test(newest)) {
+    throw new Error(`the newest change to ${repo} could not be read`);
+  }
+  return newest;
+}
+
+/**
+ * Change only where the plugins' tests are taken from. The packages a hub comes with stay exactly as they
+ * are named, so this is the whole of what a hub needs when a plugin's tests changed and its package did not.
+ */
+async function moveSource(): Promise<void> {
+  const source = arg("source") ?? await newestChange(set.store);
+  if (!/^[0-9a-f]{40}$/.test(source)) throw new Error("--source is not one whole commit");
+  // The file as it is written, so nothing else in it moves.
+  const { store, source: was, plugins, ...rest } = JSON.parse(await Deno.readTextFile(LIST));
+  await Deno.writeTextFile(LIST, JSON.stringify({ store, source, plugins, ...rest }, null, 2) + "\n");
+  console.log(
+    was === source
+      ? `tests     already from ${source.slice(0, 12)}`
+      : `tests     from ${source.slice(0, 12)}${was ? `, were from ${String(was).slice(0, 12)}` : ""}. ` +
+        "Check them with: deno task downstream",
+  );
 }

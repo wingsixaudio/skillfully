@@ -648,6 +648,18 @@ Deno.test("pinning rewrites the list to what the store's signed list says now, a
     assertEquals(parseStarter(await fs.readFile(rel.file, "utf8")).source, B);
     const bad = await tool(rel.root, "--pin", store, `--store-key=${key.publicKey}`, "--source=main");
     assert(bad.code !== 0 && /--source is not one whole commit/.test(bad.said), bad.said);
+    // Where the tests are taken from can be moved alone: no store is read and no package named changes.
+    const before = JSON.parse(await fs.readFile(rel.file, "utf8"));
+    const moved = await tool(rel.root, `--source=${A}`);
+    assertEquals(moved.code, 0, moved.said);
+    assert(moved.said.includes(`from ${A.slice(0, 12)}, were from ${B.slice(0, 12)}`), moved.said);
+    assertEquals(JSON.parse(await fs.readFile(rel.file, "utf8")), { ...before, source: A });
+    const same = await tool(rel.root, `--source=${A}`);
+    assert(same.code === 0 && /already from/.test(same.said), same.said);
+    const half = await tool(rel.root, "--source=main");
+    assert(half.code !== 0 && /--source is not one whole commit/.test(half.said), half.said);
+    assertEquals(JSON.parse(await fs.readFile(rel.file, "utf8")).source, A);
+    assertEquals((await tool(rel.root, `--source=${B}`)).code, 0);
     // Something the store does not list cannot be named.
     const absent = await tool(
       rel.root,
