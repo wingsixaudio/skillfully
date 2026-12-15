@@ -108,6 +108,17 @@ async def main():
         # --- The owner sets up the hub ---
         owner_ctx = await b.new_context(**phone)
         owner = await owner_ctx.new_page()
+        # WebKit sometimes reports a page being opened as "interrupted by another navigation" to the very
+        # same address, when the size of the window was changed just before. The page is on its way to where
+        # it was sent, so that one report is waited out. Any other failure to open a page is still a failure.
+        opened = owner.goto
+        async def goto(url, **how):
+            try:
+                return await opened(url, **how)
+            except Exception as e:
+                if f'interrupted by another navigation to "{url}"' not in str(e): raise
+                await owner.wait_for_url(url, timeout=15000)
+        owner.goto = goto
         owner.on("pageerror", lambda e: errors.append(str(e)))
         await owner.goto(base + "/")
         check("a new hub sends everyone to setup", owner.url.endswith("/setup"), owner.url)
