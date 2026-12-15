@@ -29,7 +29,8 @@ its screens and skills run against your change (`deno task downstream`), their r
 That last one is what keeps a change here from breaking a screen a hub ships. The hub's own tests use stand-in
 screens (`tests/fixtures/screens`), so they say nothing about a real one. If your change is meant to alter
 what a screen's test expects, the test changes first, in the store, to accept both; then
-`deno task starter --pin` here moves where the tests are taken from; then your change.
+`deno task starter --source` here moves where the tests are taken from, and nothing else; then your change.
+(`deno task starter --pin` is for when a plugin's package changed: it also names the new package.)
 
 Each night the same tests also run several times over on every system with every processor kept busy
 (`.github/workflows/soak.yml`). That is where a test that only fails on a slow machine is found. To try one
@@ -286,7 +287,9 @@ model for the agent, found by the story as `t.model`), `--with-store` (a pretend
 of the real one, with a lamp to add from it) and `--with-lamp` (that lamp, on the network). The hub it starts
 has only the plugins named with `--plugin`, so a story meets the same hub wherever it is run; `--with-starter`
 adds the screens a hub comes with. The hub's own browser test, `tests/browser/run.sh`, is that launcher with
-all four.
+all four. That test is the product's first hour: a hub with the screens its release carries, claimed, set up
+and used. What a screen's own page does is tested beside the screen, in the store, and those stories are run
+against every change here too.
 
 What a story can ask of the kit, beyond opening a screen:
 

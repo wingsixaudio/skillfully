@@ -1707,9 +1707,8 @@ is the platform's to prove, because a release is the hub and those packages toge
 its own, is the screen's to prove, beside it in the store, and Team's is there. What is left in the hub's test
 of Canvas and Ask is woven through the hub's own story (a device added from the store drawn on a canvas, rules
 written against its values, the agent drawing a canvas that waits for a yes), and lifting it out means
-building that state again somewhere else. Not decided: whether the parts that are only about Canvas's page
-(every kind of piece, arranging, a layout for a desk) move to the store before Canvas's look is next worked
-on. They would have to change in the same pull request as the page, which argues for it.
+building that state again somewhere else. The parts that are only about Canvas's page (every kind of piece,
+arranging, a layout for a desk) have since moved to the store: see the two entries below.
 
 **Every screen has its own tests, found by their names, and a story says what it needs.** The project's owner
 put it plainly: every screen should have its own tests that get run, and which ones is up to the screen. That
@@ -1726,6 +1725,21 @@ shape of a plugin, how a screen talks to the hub, the look and the test kit are 
 in one. What it would add is a library for a screen's side of the messages, which every screen writes by hand
 today, a package with a version in place of a path into this repository, and one language for tests. None of
 that is built.
+
+**Canvas's own page checks have left the hub's browser test.** They are in the store beside Canvas, 81 checks
+that pass in Chromium and WebKit there, and every change to the hub still has to pass them, because the hub's
+browser job runs the store's stories. What the hub's test keeps of Canvas is what runs through the hub's own
+story, and no more: a device added from the store is put on a screen from the buttons its author gave it and
+one of them is pressed; the bar's full screen is tried on that screen; the agent draws a canvas that waits for
+a yes; a canvas written as a file shows a plan's times and its list; and the look is checked on a screen that
+draws a board. The canvases the hub's browser test used to copy from `tests/fixtures/canvas` went with them,
+all but one that the test of saved documents still reads. One thing the moved part did quietly had to stay: it
+turned Sam back on and signed Sam in again, which later parts of the story rely on, so that is now a step of
+its own with a check. The hub's test went from 412 checks to 336, and Canvas's look can now be reworked in one
+pull request to the store. Moving where the store's tests are taken from was the last step here and had no
+command of its own: `deno task starter --pin` reads the store's whole signed list to do it, which is more than
+is needed when only a plugin's tests changed. `deno task starter --source` moves that one line and touches
+nothing else, and it is what moved it in this change.
 
 ## Open, and worth deciding before the next stage
 
