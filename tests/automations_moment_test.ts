@@ -147,6 +147,9 @@ Deno.test("a restart does not make it fire again for a time it already fired for
   // A minute before a time 60.3 seconds away. It fires, and the time itself is still most of a minute off.
   await starts(first, inMs(60_300));
   await until("it fires", () => count(first) === 1);
+  // On a busy machine the first hub may itself reach the moment a little after it, and run it late. That is
+  // in the log the second hub reads too. What matters is that the second hub adds nothing.
+  const lateBefore = first.log.read({ type: "skillfully.automation.late", limit: 10 }).length;
   await first.stop();
 
   const hub = await startHub({
@@ -160,7 +163,7 @@ Deno.test("a restart does not make it fire again for a time it already fired for
   await sleep(600);
   assertEquals(count(hub), 1);
   assertEquals(hub.automations.views()[0].late, undefined);
-  assertEquals(hub.log.read({ type: "skillfully.automation.late", limit: 10 }).length, 0);
+  assertEquals(hub.log.read({ type: "skillfully.automation.late", limit: 10 }).length, lateBefore);
   await hub.stop();
   await Deno.remove(dir, { recursive: true });
 });
