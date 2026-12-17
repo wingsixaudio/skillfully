@@ -47,7 +47,12 @@ ws.onmessage = (e) => {
       hoard.push(chunk);
     }, 20);
   } else if (behavior === "spin") {
-    // Flat out, but still answering the hub now and then.
+    // Flat out on three threads: two that never stop, and this one, which still answers the hub now and
+    // then. On a machine where every processor is already busy, one thread spinning gets less than half a
+    // processor and the limit is rightly never hit; three together still use well over half of one.
+    // The threads are made from text, since this plugin may not read even its own folder.
+    const spinner = URL.createObjectURL(new Blob(["while (true);"], { type: "text/javascript" }));
+    for (let i = 0; i < 2; i++) new Worker(spinner, { type: "module" });
     setInterval(() => {
       const until = Date.now() + 45;
       while (Date.now() < until);

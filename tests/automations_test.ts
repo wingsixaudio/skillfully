@@ -403,7 +403,10 @@ Deno.test("steps run in order, wait between, and stop at the first that fails", 
 });
 
 Deno.test("holding for a time: a condition has to stay true, and one break starts the count again", async () => {
-  const hub = await hubWithTags();
+  // A slower second than the other tests use. Each check here is that something has not happened yet, so
+  // the time held has to be long beside what a busy machine can add between two lines of a test.
+  const second = 100;
+  const hub = await hubWithTags({ automations: { secondMs: second } });
   await rule(hub, "quiet", {
     when: [{
       holds: { all: [{ key: "tag/flag/live", is: false }, { key: "tag/number/count", "<": 5 }] },
@@ -412,15 +415,17 @@ Deno.test("holding for a time: a condition has to stay true, and one break start
     do: [{ key: "tag/text/note", value: "closed" }],
   });
   // True from the start: it counts from the moment the rule is on, and fires once it has seen the whole time.
-  await sleep(60);
+  await sleep(second);
   assertEquals(tag(hub, "tag/text/note"), "");
+  const broke = Date.now();
   await setTag(hub, "tag/number/count", 9);
   await setTag(hub, "tag/number/count", 1);
-  await sleep(60);
+  await sleep(second);
   assertEquals(tag(hub, "tag/text/note"), "", "a break started the count again");
   await until("it has held long enough", () => tag(hub, "tag/text/note") === "closed");
+  assert(Date.now() - broke >= 6 * second - 20, "and it counted the whole time again from the break");
   assertEquals(ran(hub, "fired", "quiet").length, 1);
-  await sleep(200);
+  await sleep(2 * second);
   assertEquals(ran(hub, "fired", "quiet").length, 1, "still true is not a new edge");
 
   // A part of the condition can be timed too.
@@ -432,9 +437,9 @@ Deno.test("holding for a time: a condition has to stay true, and one break start
   await setTag(hub, "tag/number/count", 2);
   await setTag(hub, "tag/number/count", 1);
   await setTag(hub, "tag/choice/phase", "message");
-  await sleep(40);
+  await sleep(second);
   assertEquals(tag(hub, "tag/text/note"), "closed", "the count has not been 1 for long enough");
-  await sleep(120);
+  await sleep(4 * second + 50);
   await setTag(hub, "tag/choice/phase", "music");
   await setTag(hub, "tag/choice/phase", "message");
   await until("now it has", () => tag(hub, "tag/text/note") === "settled");

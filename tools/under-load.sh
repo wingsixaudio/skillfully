@@ -7,9 +7,8 @@
 # fails on a busy one. This makes the machine busy on purpose, so that test is found on a schedule and
 # not by whoever opens the next pull request.
 #
-# One busy process per processor is the default. Much more than that and the test of the processor limit
-# cannot pass, and it is right not to: a plugin that spins is stopped for using half a processor, and on a
-# machine this crowded it never gets half of one.
+# One busy process per processor is the default. The test of the processor limit spins on three threads, so
+# it still gets well over half a processor at two or three busy processes per processor (BUSY_PER_CORE=3).
 set -uo pipefail
 
 cores=$(getconf _NPROCESSORS_ONLN 2>/dev/null || nproc 2>/dev/null || echo 2)

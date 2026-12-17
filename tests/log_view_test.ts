@@ -258,8 +258,13 @@ Deno.test("the log page's lines are a superuser's to read, with the hub's own na
     );
     // deno-lint-ignore no-explicit-any
     const trouble: any = await (await hub.get("/admin/api/log?kind=problems&device=sim-switch")).json();
+    // On Windows the hub cannot read a plugin's memory and processor use yet, and says so once for each
+    // device, as a problem, whenever its watch first gets that far. On a busy machine that is before this
+    // page is asked for. It is true and it is not what this test is about, so it is left out here.
     // deno-lint-ignore no-explicit-any
-    assertEquals(trouble.lines.map((l: any) => [l.title, l.about]), [[
+    const lines = trouble.lines.filter((l: any) => l.title !== "Device limits unreadable");
+    // deno-lint-ignore no-explicit-any
+    assertEquals(lines.map((l: any) => [l.title, l.about]), [[
       "Blocked",
       "On (outlet 1) on Simulated switch",
     ]]);
