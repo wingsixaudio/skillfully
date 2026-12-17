@@ -764,10 +764,13 @@ Deno.test("max steps and max output tokens are each agent's own settings, and re
 });
 
 Deno.test("a request that runs past its time limit is stopped, and says which limit and where to change it", async () => {
-  // Each answer comes quickly enough. It is the whole request, look after look, that takes too long.
+  // Each answer comes quickly enough. It is the whole request, look after look, that takes too long. The
+  // first answer comes at once, so the first look is made well inside the limit even on a busy machine, and
+  // the ones after it take long enough that the limit is reached a few looks in.
   const t = await withAgent(
-    () => new Promise((r) => setTimeout(() => r([uses("devices")]), 120)),
-    { engine: { runMs: 300 } },
+    (_sent, nth) =>
+      nth === 1 ? [uses("devices")] : new Promise((r) => setTimeout(() => r([uses("devices")]), 400)),
+    { engine: { runMs: 1500 } },
   );
   const { hub, model } = t;
   const r = await hub.engine.ask(person(hub, hub.owner), "Build everything.");
